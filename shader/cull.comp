@@ -1,0 +1,91 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "lights.glsl"
+
+layout(local_size_x = 64) in;
+layout(set = 0, binding = 0, std430) readonly buffer Models
+{
+    mat4 models[];
+};
+layout(set = 0, binding = 1, std430) writeonly buffer Visible
+{
+    uint visible[];
+};
+
+// NOTE: Match VkDrawIndexedIndirectCommand, including the signed vertex offset.
+struct Command
+{
+    uint indexCount;
+    uint instanceCount;
+    uint firstIndex;
+    int vertexOffset;
+    uint firstInstance;
+};
+layout(set = 0, binding = 2, std430) buffer Commands
+{
+    Command commands[2];
+};
+layout(push_constant) uniform Cull
+{
+    mat4 view;
+    vec4 center;
+    vec4 extent;
+    float nearZ;
+    float farZ;
+    uint count;
+    uint enabled;
+} batch;
+
+bool outside(vec3 center, mat3 axes, vec3 normal, float offset)
+{
+    // NOTE: Project the transformed box onto each plane, including nonuniform scale.
+    float radius = dot(abs(transpose(axes) * normal), batch.extent.xyz);
+    return dot(center, normal) + offset + radius < -0.0001;
+}
+
+bool inCamera(vec3 center, mat3 axes)
+{
+    vec2 k = lights.projection.xy;
+    return !outside(center, axes, vec3(0, 0, 1), -batch.nearZ) &&
+           !outside(center, axes, vec3(0, 0, -1), batch.farZ) &&
+           !outside(center, axes, vec3(k.x, 0, 1), 0.0) &&
+           !outside(center, axes, vec3(-k.x, 0, 1), 0.0) &&
+           !outside(center, axes, vec3(0, k.y, 1), 0.0) &&
+           !outside(center, axes, vec3(0, -k.y, 1), 0.0);
+}
+
+bool inShadow(vec3 center, mat3 axes)
+{
+    mat3 basis = shadowBasis();
+    vec3 extent = vec3(1, 1, 2) * lights.sunExtent.w;
+    for (int i = 0; i < 3; ++i)
+    {
+        float radius = dot(abs(transpose(axes) * basis[i]), batch.extent.xyz);
+        if (abs(dot(center, basis[i])) > extent[i] + radius + 0.0001)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+void main()
+{
+    uint id = gl_GlobalInvocationID.x;
+    if (id >= batch.count)
+    {
+        return;
+    }
+
+    mat4 transform = batch.view * models[id];
+    vec3 center = (transform * vec4(batch.center.xyz, 1.0)).xyz;
+    mat3 axes = mat3(transform);
+    if (batch.enabled == 0u || inCamera(center, axes))
+    {
+        visible[atomicAdd(commands[0].instanceCount, 1u)] = id;
+    }
+    if (lights.resolution != 0u && (batch.enabled == 0u || inShadow(center, axes)))
+    {
+        visible[batch.count + atomicAdd(commands[1].instanceCount, 1u)] = id;
+    }
+}

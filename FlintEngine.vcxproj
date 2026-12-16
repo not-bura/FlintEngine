@@ -105,6 +105,38 @@
       <GenerateDebugInformation>true</GenerateDebugInformation>
     </Link>
   </ItemDefinitionGroup>
+  <PropertyGroup>
+    <VulkanRoot>$(VULKAN_SDK)</VulkanRoot>
+    <VulkanRoot Condition="'$(VulkanRoot)'==''">$(ProjectDir)..\vulkan-sdk</VulkanRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <CustomBuild Include="shader\flat.vert;shader\flat.frag;shader\composite.vert;shader\composite.frag;shader\mesh.vert;shader\mesh.frag;shader\opaque.frag;shader\geometry.frag;shader\geometryTexture.frag;shader\lighting.frag;shader\shadow.vert;shader\bloom.frag;shader\cull.comp">
+      <AdditionalInputs>shader\instances.glsl;shader\lights.glsl;shader\light.glsl;shader\surface.glsl;%(AdditionalInputs)</AdditionalInputs>
+      <Command>"$(VulkanRoot)\Bin\glslc.exe" -mfmt=c "%(FullPath)" -o "$(IntDir)%(Filename)%(Extension).inc"</Command>
+      <Outputs>$(IntDir)%(Filename)%(Extension).inc</Outputs>
+    </CustomBuild>
+    <ClInclude Include="src\Infrastructure\GL\Renderer2D.h" />
+    <ClInclude Include="src\Infrastructure\GL\Camera3D.h" />
+    <ClInclude Include="src\Infrastructure\GL\RenderGraph.h" />
+    <ClInclude Include="src\Infrastructure\GL\Vulkan\Buffer.h" />
+    <ClInclude Include="src\Infrastructure\GL\Vulkan\Instances.h" />
+    <ClInclude Include="src\Infrastructure\GL\Renderer3D.h" />
+    <ClInclude Include="src\Infrastructure\GL\StreamingScene.h" />
+    <ClCompile Include="src\Infrastructure\GL\StreamingScene.cpp" />
+    <ClInclude Include="src\Presentation\TerrainDemo.h" />
+    <ClCompile Include="src\Presentation\TerrainDemo.cpp" />
+    <ClInclude Include="src\Infrastructure\GL\Material.h" />
+    <ClCompile Include="tests\RenderingTypes.cpp" />
+    <ClInclude Include="src\Domain\Color\Color.h" />
+    <ClInclude Include="src\Domain\Math\Point2D.h" />
+    <ClInclude Include="src\Domain\Math\Point2DConversions.h" />
+    <ClInclude Include="src\Domain\Math\XYTraits.h" />
+    <ClInclude Include="src\Infrastructure\GL\RenderContext.h" />
+    <ClInclude Include="src\Infrastructure\GL\GraphicsSettings.h" />
+    <ClInclude Include="src\Infrastructure\GL\RenderPipeline.h" />
+    <ClCompile Include="src\Infrastructure\GL\Renderer2D.cpp" />
+    <ClCompile Include="src\Infrastructure\GL\Vulkan\RenderContext.cpp" />
+  </ItemGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
@@ -112,13 +144,13 @@
       <PreprocessorDefinitions>_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalOptions> /utf-8 %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalIncludeDirectories>$(ProjectDir)\src;$(ProjectDir)\..\vulkan-sdk\Include</AdditionalIncludeDirectories>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalIncludeDirectories>$(ProjectDir)\src;$(VulkanRoot)\Include;$(IntDir)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalLibraryDirectories>$(ProjectDir)\..\vulkan-sdk\Lib</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>$(VulkanRoot)\Lib</AdditionalLibraryDirectories>
       <AdditionalDependencies>vulkan-1.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
@@ -131,12 +163,13 @@
       <PreprocessorDefinitions>NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir)\src;$(ProjectDir)\..\VulkanSDK\Include</AdditionalIncludeDirectories>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <AdditionalIncludeDirectories>$(ProjectDir)\src;$(VulkanRoot)\Include;$(IntDir)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
-      <SubSystem>Console</SubSystem>
+      <SubSystem>Windows</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalLibraryDirectories>E:\VulkanSDK\Lib;$(ProjectDir)\..\VulkanSDK\Lib</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>$(VulkanRoot)\Lib</AdditionalLibraryDirectories>
       <AdditionalDependencies>vulkan-1.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
