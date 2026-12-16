@@ -69,11 +69,10 @@ const UTF8Char UTF8Memory::operator [] (const ui8& index) const
 	return UTF8Char{ m_pointer + index };
 }
 
-UTF8Memory::operator LPCSTR() const noexcept
+UTF8Memory::operator const LPCSTR () const noexcept
 {
-	return (LPCSTR)m_pointer;
+	return reinterpret_cast<LPCSTR>(m_pointer);
 }
-
 
 //char8_t* UTF8Memory::begin() noexcept
 //{

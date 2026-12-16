@@ -13,13 +13,13 @@ namespace FlintEngine
 		ui4 m_length;
 
 	public:
-		Array(T* pointer, ui4 length)
+		Array(T* pointer, ui4 length) noexcept
 			: m_pointer(pointer)
 			, m_length(length)
 		{
 		}
 
-		Array(ui4 length)
+		Array(ui4 length) noexcept
 			: m_pointer(static_cast<T*>(OSAllocator::Alloc(sizeof(T)* length)))
 			, m_length(length)
 		{
@@ -34,7 +34,7 @@ namespace FlintEngine
 			other.m_pointer = nullptr;
 		}
 
-		~Array()
+		~Array() noexcept
 		{
 			if (m_pointer != nullptr)
 			{
@@ -48,7 +48,12 @@ namespace FlintEngine
 			return { nullptr, 0 };
 		}
 
-		constexpr T* Pointer() const noexcept
+		constexpr T* Pointer() noexcept
+		{
+			return m_pointer;
+		}
+
+		constexpr const T* Pointer() const noexcept
 		{
 			return m_pointer;
 		}

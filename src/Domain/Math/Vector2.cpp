@@ -45,22 +45,22 @@ Vector2Int::Vector2Int(const si4 x, const si4 y)
 {
 }
 
-Vector2Int Vector2Int::operator+(const Vector2Int& other) const
+Vector2Int Vector2Int::operator + (const Vector2Int& other) const
 {
 	return { X + other.X, Y + other.Y };
 }
 
-Vector2Int Vector2Int::operator-(const Vector2Int& other) const
+Vector2Int Vector2Int::operator - (const Vector2Int& other) const
 {
 	return { X - other.X, Y - other.Y };
 }
 
-Vector2Int Vector2Int::operator*(const si4 other) const
+Vector2Int Vector2Int::operator * (const si4 other) const
 {
 	return { X * other, Y * other };
 }
 
-Vector2Int Vector2Int::operator/(const si4 other) const
+Vector2Int Vector2Int::operator / (const si4 other) const
 {
 	return { X / other, Y / other };
 }

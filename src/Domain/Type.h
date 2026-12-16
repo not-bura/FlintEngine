@@ -1,18 +1,30 @@
 #pragma once
 
-#include <cstdint>
+using si1 = signed char;
+using si2 = short;
+using si4 = int;
+using si8 = long long;
 
-using si1 = int8_t;
-using si2 = int16_t;
-using si4 = int32_t;
-using si8 = int64_t;
-
-using ui1 = uint8_t;
-using ui2 = uint16_t;
-using ui4 = uint32_t;
-using ui8 = uint64_t;
+using ui1 = unsigned char;
+using ui2 = unsigned short;
+using ui4 = unsigned int;
+using ui8 = unsigned long long;
 
 using sf4 = float;
 using sf8 = double;
 
-using size = size_t;
+using size =
+#ifdef _WIN64
+	unsigned long long
+#else
+	unsigned int
+#endif
+	;
+
+using intptr =
+#ifdef _WIN64
+	long long
+#else
+	int
+#endif
+	;

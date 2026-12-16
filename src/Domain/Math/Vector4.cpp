@@ -63,12 +63,12 @@ Vector4Int Vector4Int::operator - (const Vector4Int& other) const
 	return { X - other.X, Y - other.Y, Z - other.Z, W - other.W };
 }
 
-Vector4Int Vector4Int::operator*(const si4 other) const
+Vector4Int Vector4Int::operator * (const si4 other) const
 {
 	return { X * other, Y * other, Z * other, W * other };
 }
 
-Vector4Int Vector4Int::operator/(const si4 other) const
+Vector4Int Vector4Int::operator / (const si4 other) const
 {
 	return { X / other, Y / other, Z / other, W / other };
 }
