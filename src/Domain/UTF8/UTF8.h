@@ -43,7 +43,7 @@ namespace FlintEngine
 		const UTF8Char operator [] (const ui4 index) const;
 		const UTF8Char operator [] (const ui8& index) const;
 
-		operator LPCSTR () const noexcept;
+		operator const LPCSTR () const noexcept;
 
 		//char8_t* begin() noexcept;
 		//char8_t* end() noexcept;
