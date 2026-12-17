@@ -2,3 +2,9 @@
 .vs/
 FlintEngine/
 x64/
+/android/.gradle/
+/android/.cxx/
+/android/build/
+/android/local.properties
+/android/.idea/
+/External/

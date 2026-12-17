@@ -1,18 +1,12 @@
-#include <windows.h>
-#include <sal.h>
-
 #include "GUI.h"
 #include "Application.h"
 
 using namespace FlintEngine;
 
-int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE, _In_ LPSTR lpCmdLine, _In_ int nCmdShow)
+int WINAPI wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE, _In_ PWSTR, _In_ int showCommand)
 {
-    GUI _instance{ hInstance };
-
-    auto _rect = RECT{ 100, 100, 1060, 640 };
-
-    if (auto _window = Window::TryCreate(hInstance, &_rect, nCmdShow))
+    const UTF8String _title{ u8"FlintEngine Window" };
+    if (auto _window = Window::TryCreate(instance, showCommand, _title, 960, 540))
     {
         return RunApplication(*_window);
     }

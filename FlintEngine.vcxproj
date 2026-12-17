@@ -106,10 +106,9 @@
     </Link>
   </ItemDefinitionGroup>
   <PropertyGroup>
-    <VulkanRoot>$(VULKAN_SDK)</VulkanRoot>
+    <VulkanRoot>$(ProjectDir)External\Vulkan\1.4.370.0</VulkanRoot>
     <ShaderOptions Condition="'$(Configuration)'=='Debug'">-DFLINT_DEBUG=1</ShaderOptions>
     <ShaderOptions Condition="'$(Configuration)'=='Release'">-O</ShaderOptions>
-    <VulkanRoot Condition="'$(VulkanRoot)'==''">$(ProjectDir)..\vulkan-sdk</VulkanRoot>
   </PropertyGroup>
   <ItemGroup>
     <CustomBuild Include="shader\flat.vert;shader\flat.frag;shader\composite.vert;shader\composite.frag;shader\mesh.vert;shader\mesh.frag;shader\opaque.frag;shader\geometry.frag;shader\geometryTexture.frag;shader\lighting.frag;shader\shadow.vert;shader\bloom.frag;shader\ink.frag;shader\ssao.frag;shader\soften.comp;shader\focus.comp;shader\focus.frag;shader\mask.frag;shader\vignette.frag;shader\cull.comp;shader\cornell.comp;shader\resolve.frag">
@@ -230,7 +229,6 @@
     <ClInclude Include="src\Presentation\CUI.h" />
     <ClCompile Include="src\Presentation\CUI.cpp" />
     <ClInclude Include="src\Presentation\GUI.h" />
-    <ClCompile Include="src\Presentation\GUI.cpp" />
     <ClCompile Include="src\Infrastructure\GL\ObjMesh.cpp" />
     <ClInclude Include="src\Infrastructure\GL\ObjMesh.h" />
     <ClCompile Include="src\Infrastructure\GL\Primitives.cpp" />

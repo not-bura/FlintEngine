@@ -1,15 +1,47 @@
 # FlintEngine
 my universal engine
 
+## エンジン開発環境のセットアップ
+
+Windows x64 の PowerShell でリポジトリ直下から実行します。引数なしでは Windows を選択します。
+
+~~~powershell
+./Setup.ps1 -Target Windows
+./Setup.ps1 -Target Android
+./Setup.ps1 -Target All
+~~~
+
+必要な行を一つ選びます。`-Build` を付けると準備後に Debug ビルドまで実行します。
+
+- Windows では Visual Studio 2026 または Build Tools の「C++ によるデスクトップ開発」(v145、Windows SDK) と 7z 対応の tar.exe が必要です。公式の Vulkan SDK 配布ファイルを SHA-256 で検証し、インストーラーを起動せずに glslc、ヘッダー、リンク用ライブラリ、ライセンスを展開します。
+- Android SDK と NDK は `External/Android` に取得します。`android/local.properties` に SDK、NDK、CMake のパスを指定している場合は解除してください。各 SDK の規約を確認し、同意する場合のみ進めてください。
+- JDK 17 は JAVA_HOME または PATH から探します。不足時の Temurin JDK 17 とプロジェクト用 Gradle 8.9 は `External/` に取得します。Setup.ps1 は Gradle のキャッシュ、Android の設定とデバッグ署名鍵、一時ファイルの保存先を `External/` 内に設定し、終了時に環境変数を戻します。直接 Gradle や Android Studio を使う場合は各ツールの保存先設定が適用されます。
+
 ## Vulkan
 
 Windows x64、Visual Studio (v145)、Vulkan SDK、Dynamic Rendering 対応の Vulkan 1.3 GPU と描画・Compute・表示を兼ねるキュー を使用します。
-SDK は環境変数 `VULKAN_SDK`、未設定時は `..\vulkan-sdk` を参照します。
+Visual Studio からも `External/Vulkan/1.4.370.0` を参照します。
 `FlintEngine.slnx` を x64 でビルドすると、glslc が shader/ の GLSL をコンパイルして実行ファイルに埋め込みます。
 
 ## サンプルと起動処理
 
-`src/Presentation/Entry.cpp` の WinMain はウィンドウを作成して `RunApplication(Window&)` に渡します。メッセージの取得・配送と最小化時の待機は `Window::Run` が担当します。描画やデモ選択のコードは `src/Samples` にまとめています。
+Windows と Android のアプリは `src/Presentation/Application.h` の `RunApplication(Window&)` を実装します。共通のフレームループは `return window.Run([&]() { /* 描画 */ });` です。
+
+Windows では `src/Presentation/Entry.cpp` の wWinMain がウィンドウを作成します。`Window::TryCreate` はタイトルの UTF8String を呼び出し中に UTF-16 に変換し、幅と高さをクライアント領域のピクセル数として扱います。Windows 専用の `Run(onMessage, onFrame)` では MSG を処理できます。最小化中は描画を休止します。
+
+### Android
+
+Android SDK 35、NDK 27.0.12077973、CMake 3.22.1 を使います。APK は `android/build/outputs/apk/debug/` に生成されます。
+
+~~~powershell
+./Setup.ps1 -Target Android -Build
+~~~
+
+Android 8.0 以降が対象です。`AndroidEntry.cpp` の android_main からアプリを呼び出します。起動直後には描画面がない場合があります。`Window::Run` は Activity が再開済みで描画面がある間だけフレームを実行します。`NativeHandle()` の ANativeWindow* は OS から借りたもので、フレームごとに取得してください。
+
+`AndroidSample.cpp` は画面の上下に紺色と青緑色を表示します。独自アプリでは android/CMakeLists.txt のこのソースを差し替えます。
+
+### Windows Vulkan サンプル
 
 | ファイル | 担当 |
 | --- | --- |
