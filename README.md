@@ -5,6 +5,9 @@ my universal engine
 
 Windows x64 の PowerShell でリポジトリ直下から実行します。引数なしでは Windows を選択します。
 
+> [!NOTE]
+> 初回実行時に「このシステムではスクリプトの実行が無効になっているため」と表示された場合は、[PowerShell の実行ポリシーで停止した場合](#powershell-policy)を参照してください。
+
 ~~~powershell
 ./Setup.ps1 -Target Windows
 ./Setup.ps1 -Target Android
@@ -16,6 +19,27 @@ Windows x64 の PowerShell でリポジトリ直下から実行します。引�
 - Windows では Visual Studio 2026 または Build Tools の「C++ によるデスクトップ開発」(v145、Windows SDK) と 7z 対応の tar.exe が必要です。公式の Vulkan SDK 配布ファイルを SHA-256 で検証し、インストーラーを起動せずに glslc、ヘッダー、リンク用ライブラリ、ライセンスを展開します。
 - Android SDK と NDK は `External/Android` に取得します。`android/local.properties` に SDK、NDK、CMake のパスを指定している場合は解除してください。各 SDK の規約を確認し、同意する場合のみ進めてください。
 - JDK 17 は JAVA_HOME または PATH から探します。不足時の Temurin JDK 17 とプロジェクト用 Gradle 8.9 は `External/` に取得します。Setup.ps1 は Gradle のキャッシュ、Android の設定とデバッグ署名鍵、一時ファイルの保存先を `External/` 内に設定し、終了時に環境変数を戻します。直接 Gradle や Android Studio を使う場合は各ツールの保存先設定が適用されます。
+
+<a id="powershell-policy"></a>
+
+### PowerShell の実行ポリシーで停止した場合
+
+次のエラーは、PowerShell が `Setup.ps1` の読み込みを拒否したときに表示されます。セットアップ処理はまだ始まっていません。
+
+> このシステムではスクリプトの実行が無効になっているため、ファイル …\Setup.ps1 を読み込むことができません。
+
+リポジトリの入手元と `Setup.ps1` の内容を確認し、信頼できる場合はリポジトリ直下で次のコマンドを実行してください。
+
+~~~powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\Setup.ps1 -Target All
+~~~
+
+この指定は起動した PowerShell プロセスの終了時に失効します。管理者権限や PC 全体の設定変更は不要です。PowerShell 7 を使う場合は `powershell.exe` を `pwsh` に置き換えてください。`-Target Windows`、`-Target Android`、`-Build` も同様に使えます。
+
+- ZIP から展開したファイルなどで「デジタル署名されていません」と表示される場合は、信頼できることを確認したうえで `Unblock-File -LiteralPath .\Setup.ps1` を実行し、上のコマンドを再試行してください。ブロック解除はこのファイルに残ります。
+- 引き続き実行できない場合は `Get-ExecutionPolicy -List` で設定を確認してください。`MachinePolicy` または `UserPolicy` が `Undefined` 以外の場合は組織のポリシーが優先されます。実行が制限されている場合は管理者に相談してください。
+
+詳細は Microsoft の [PowerShell の実行ポリシーについて](https://learn.microsoft.com/ja-jp/powershell/module/microsoft.powershell.core/about/about_execution_policies)を参照してください。
 
 ## Windows の CMake ビルド
 
