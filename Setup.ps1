@@ -88,8 +88,7 @@ function Initialize-FlintWindows {
     $message = 'Install Visual Studio 2026 or Build Tools with Desktop development with C++ (v145) and Windows SDK.'
     if (!(Test-Path $finder)) { throw $message }
     $vs = & $finder -latest -products '*' -version '[18.0,19.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-    $msbuild = "$vs\MSBuild\Current\Bin\MSBuild.exe"
-    if (!$vs -or !(Test-Path $msbuild)) { throw $message }
+    if (!$vs) { throw $message }
 
     $version = '1.4.370.0'
     $sdk = "$external\Vulkan\$version"
@@ -114,9 +113,21 @@ function Initialize-FlintWindows {
         }
     }
     Write-Host "Windows: $vs, Vulkan SDK: $sdk"
-    if ($Build) {
-        & $msbuild "$PSScriptRoot/FlintEngine.slnx" /m /p:Configuration=Debug /p:Platform=x64
-        if ($LASTEXITCODE) { throw "MSBuild failed ($LASTEXITCODE)" }
+    $cmake = "$vs\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"
+    if (!(Test-Path -LiteralPath $cmake)) {
+        $cmake = (Get-Command cmake.exe -CommandType Application -ErrorAction Stop).Source
+    }
+    Push-Location -LiteralPath $PSScriptRoot
+    try {
+        & $cmake --preset windows-x64
+        if ($LASTEXITCODE) { throw "CMake configure failed ($LASTEXITCODE)" }
+        if ($Build) {
+            & $cmake --build --preset windows-debug
+            if ($LASTEXITCODE) { throw "CMake build failed ($LASTEXITCODE)" }
+        }
+    }
+    finally {
+        Pop-Location
     }
 }
 

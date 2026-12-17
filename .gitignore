@@ -8,3 +8,5 @@ x64/
 /android/local.properties
 /android/.idea/
 /External/
+/out/build/
+/CMakeUserPresets.json

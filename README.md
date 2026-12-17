@@ -17,11 +17,44 @@ Windows x64 の PowerShell でリポジトリ直下から実行します。引�
 - Android SDK と NDK は `External/Android` に取得します。`android/local.properties` に SDK、NDK、CMake のパスを指定している場合は解除してください。各 SDK の規約を確認し、同意する場合のみ進めてください。
 - JDK 17 は JAVA_HOME または PATH から探します。不足時の Temurin JDK 17 とプロジェクト用 Gradle 8.9 は `External/` に取得します。Setup.ps1 は Gradle のキャッシュ、Android の設定とデバッグ署名鍵、一時ファイルの保存先を `External/` 内に設定し、終了時に環境変数を戻します。直接 Gradle や Android Studio を使う場合は各ツールの保存先設定が適用されます。
 
+## Windows の CMake ビルド
+
+Windows 版のビルド定義はリポジトリ直下の `CMakeLists.txt` で管理します。Visual Studio 2026 の「Windows 用 C++ CMake ツール」を導入し、次を実行してください。
+
+~~~powershell
+./Setup.ps1 -Target Windows -Build
+~~~
+
+Visual Studio では生成された `out/build/windows-x64/FlintEngine.slnx` を開きます。`-Build` を省くとソリューションの生成まで行います。リポジトリを「フォルダーを開く」で開き、CMake プリセットを選択して開発することもできます。
+
+- Windows 用の .cpp は `sources`、コンパイルするシェーダーは `shaders` に追加します。src 内の .h と .hpp、shader 直下の .glsl は自動検出します。
+- 生成済みの .vcxproj や .slnx は再生成されるため、ファイル追加や設定変更は CMakeLists.txt に記述します。
+
+Visual Studio 2026 付属の CMake を優先し、見つからなければ PATH 上の CMake を使います。プリセットは Visual Studio 18 2026 ジェネレーターと x64 を使用します。CMake が PATH にある開発者用 PowerShell では、セットアップ後に次のコマンドを直接実行できます。
+
+~~~powershell
+cmake --preset windows-x64
+cmake --build --preset windows-debug
+ctest --preset windows-debug
+cmake --build --preset windows-release
+~~~
+
+実行ファイルは `out/build/windows-x64/Debug/` または `out/build/windows-x64/Release/` に生成されます。CTest の WindowSmoke は非表示ウィンドウのタイトル、サイズ、終了処理を確認します。Android の APK ビルドは引き続き Gradle から `android/CMakeLists.txt` を使います。
+
+Ninja を使う場合は、セットアップ後に x64 の開発者用 PowerShell で次を実行します。日本語版 MSVC のヘッダー依存情報を正しく認識できるよう、構成とビルドは UTF-8 のシェルで行います。すでに別のコードページで構成した場合は、初回のみ `cmake --fresh --preset windows-ninja` で再構成してください。
+
+~~~powershell
+chcp 65001
+cmake --preset windows-ninja
+cmake --build out/build/windows-ninja --config Debug
+ctest --test-dir out/build/windows-ninja -C Debug --output-on-failure
+~~~
+
 ## Vulkan
 
 Windows x64、Visual Studio (v145)、Vulkan SDK、Dynamic Rendering 対応の Vulkan 1.3 GPU と描画・Compute・表示を兼ねるキュー を使用します。
 Visual Studio からも `External/Vulkan/1.4.370.0` を参照します。
-`FlintEngine.slnx` を x64 でビルドすると、glslc が shader/ の GLSL をコンパイルして実行ファイルに埋め込みます。
+Windows 版をビルドすると、glslc が shader/ の GLSL をコンパイルして実行ファイルに埋め込みます。
 
 ## サンプルと起動処理
 
