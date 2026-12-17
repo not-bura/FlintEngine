@@ -5,14 +5,29 @@ if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "Use Windows x64 for this target. For Android use android/CMakeLists.txt via Gradle.")
 endif()
 
-set(vulkan "${CMAKE_CURRENT_SOURCE_DIR}/External/Vulkan/1.4.370.0")
-foreach(file IN ITEMS Bin/glslc.exe Include/vulkan/vulkan.hpp Lib/vulkan-1.lib)
-    if(NOT EXISTS "${vulkan}/${file}")
-        message(FATAL_ERROR "Missing ${vulkan}/${file}. Run ./Setup.ps1 -Target Windows first.")
-    endif()
-endforeach()
+option(FLINT_BUILD_SAMPLES "Build the standalone Vulkan sample application" OFF)
+option(FLINT_BUILD_EDITOR "Build the desktop editor" ON)
+set(FLINT_EDITOR_RENDERER "Vulkan" CACHE STRING "Editor renderer")
+set_property(CACHE FLINT_EDITOR_RENDERER PROPERTY STRINGS Vulkan GDI)
+include(CTest)
+set_property(GLOBAL PROPERTY USE_FOLDERS ON)
+set_property(GLOBAL PROPERTY PREDEFINED_TARGETS_FOLDER "CMake")
+set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT CLI)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib/$<CONFIG>")
+if(MSVC)
+    add_compile_options(/utf-8 /permissive- /sdl)
+endif()
 
-set(sources
+function(flint_headers target directory)
+    file(GLOB_RECURSE headers CONFIGURE_DEPENDS "src/${directory}/*.h" "src/${directory}/*.hpp")
+    target_sources(${target} PRIVATE ${headers})
+    source_group(TREE "${CMAKE_SOURCE_DIR}/src/${directory}" FILES ${headers})
+endfunction()
+
+add_library(FlintDomain STATIC
     src/Domain/Collections/Query.cpp
     src/Domain/Math/Matrix4x4.cpp
     src/Domain/Math/Vector2.cpp
@@ -23,104 +38,86 @@ set(sources
     src/Domain/UTF8/UTF8Memory.cpp
     src/Domain/UTF8/UTF8String.cpp
     src/Domain/UTF8/UTF8StringBuilder.cpp
+)
+flint_headers(FlintDomain Domain)
+target_include_directories(FlintDomain PUBLIC src)
+
+add_library(FlintApplication STATIC src/Application/Editor/SceneSession.cpp)
+flint_headers(FlintApplication Application)
+target_link_libraries(FlintApplication PUBLIC FlintDomain)
+
+add_library(FlintInfrastructure STATIC
     src/Infrastructure/Allocator/OSAllocator.cpp
-    src/Infrastructure/GL/ObjMesh.cpp
-    src/Infrastructure/GL/Primitives.cpp
-    src/Infrastructure/GL/Renderer2D.cpp
-    src/Infrastructure/GL/StreamingScene.cpp
-    src/Infrastructure/GL/Vulkan/GL.cpp
-    src/Infrastructure/GL/Vulkan/RenderContext.cpp
     src/Infrastructure/IO/Timer.cpp
+    src/Infrastructure/IO/TextFile.cpp
     src/Infrastructure/VM/Stack.cpp
     src/Infrastructure/VM/VM.cpp
     src/Infrastructure/VM/VMCompiler.cpp
-    src/Presentation/CUI.cpp
-    src/Presentation/Entry.cpp
-    src/Presentation/Window.cpp
-    src/Samples/CornellSample.cpp
-    src/Samples/MeshSamples.cpp
-    src/Samples/SampleApplication.cpp
-    src/Samples/SampleControls.cpp
-    src/Samples/Shapes2D.cpp
-    src/Samples/StudioSample.cpp
-    src/Samples/TerrainDemo.cpp
 )
-file(GLOB_RECURSE headers CONFIGURE_DEPENDS "src/*.h" "src/*.hpp")
-source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}" FILES ${sources} ${headers})
-add_executable(FlintEngine WIN32
-    ${sources}
-    ${headers}
-    debug.natvis
-    $<$<CONFIG:Debug>:tests/RenderingTypes.cpp>
+foreach(directory IN ITEMS Allocator IO VM)
+    flint_headers(FlintInfrastructure Infrastructure/${directory})
+endforeach()
+target_link_libraries(FlintInfrastructure PUBLIC FlintDomain)
+set_target_properties(FlintDomain FlintApplication FlintInfrastructure PROPERTIES FOLDER "Libraries")
+
+add_library(FlintUI STATIC src/Presentation/UI/UI.cpp)
+flint_headers(FlintUI Presentation/UI)
+target_link_libraries(FlintUI PUBLIC FlintDomain)
+
+set(editor_layout FLINT_LAYOUT=L"${CMAKE_SOURCE_DIR}/assets/Editor/Workspace.ui")
+add_library(FlintWorkspace STATIC
+    src/Presentation/Editor/Layout.cpp
+    src/Presentation/Editor/Docking.cpp
+    src/Presentation/Editor/Menu.cpp
+    src/Presentation/Editor/WorkspaceFile.cpp
 )
-set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT FlintEngine)
-set_property(TARGET FlintEngine PROPERTY VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
-target_compile_features(FlintEngine PRIVATE cxx_std_20)
-target_compile_definitions(FlintEngine PRIVATE _CONSOLE)
-target_include_directories(FlintEngine PRIVATE src "${vulkan}/Include" "${CMAKE_CURRENT_BINARY_DIR}/shader/$<CONFIG>")
-target_link_libraries(FlintEngine PRIVATE "${vulkan}/Lib/vulkan-1.lib")
-if(MSVC)
-    target_compile_options(FlintEngine PRIVATE /utf-8 /permissive- /sdl)
-    if(CMAKE_GENERATOR MATCHES "Visual Studio")
-        target_compile_options(FlintEngine PRIVATE /MP)
-    endif()
+flint_headers(FlintWorkspace Presentation/Editor)
+target_include_directories(FlintWorkspace PUBLIC src/Presentation/Editor)
+target_compile_definitions(FlintWorkspace PRIVATE ${editor_layout})
+target_link_libraries(FlintWorkspace PUBLIC FlintUI FlintApplication PRIVATE FlintInfrastructure)
+
+if(FLINT_BUILD_SAMPLES OR (FLINT_BUILD_EDITOR AND FLINT_EDITOR_RENDERER STREQUAL "Vulkan"))
+    include(cmake/Vulkan.cmake)
 endif()
 
-set(shaders
-    shader/bloom.frag
-    shader/composite.frag
-    shader/composite.vert
-    shader/cornell.comp
-    shader/cull.comp
-    shader/flat.frag
-    shader/flat.vert
-    shader/focus.comp
-    shader/focus.frag
-    shader/geometry.frag
-    shader/geometryTexture.frag
-    shader/ink.frag
-    shader/lighting.frag
-    shader/mask.frag
-    shader/mesh.frag
-    shader/mesh.vert
-    shader/opaque.frag
-    shader/resolve.frag
-    shader/shadow.vert
-    shader/soften.comp
-    shader/ssao.frag
-    shader/vignette.frag
-)
-file(GLOB shader_includes CONFIGURE_DEPENDS "shader/*.glsl")
-target_sources(FlintEngine PRIVATE ${shaders} ${shader_includes})
-source_group("shader" FILES ${shaders} ${shader_includes})
-foreach(shader IN LISTS shaders)
-    get_filename_component(name "${shader}" NAME)
-    set(output "${CMAKE_CURRENT_BINARY_DIR}/shader/$<CONFIG>/${name}.inc")
-    add_custom_command(
-        OUTPUT "${output}"
-        COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/shader/$<CONFIG>"
-        COMMAND "${vulkan}/Bin/glslc.exe" "$<IF:$<CONFIG:Debug>,-DFLINT_DEBUG=1,-O>"
-                -mfmt=c "${CMAKE_CURRENT_SOURCE_DIR}/${shader}" -o "${output}"
-        DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${shader}" "${vulkan}/Bin/glslc.exe"
-                ${shader_includes}
-        VERBATIM
-    )
-    target_sources(FlintEngine PRIVATE "${output}")
-endforeach()
-
-include(CTest)
-if(BUILD_TESTING)
-    add_executable(WindowSmoke
-        tests/WindowSmoke.cpp
-        src/Presentation/Window.cpp
-        src/Domain/UTF8/UTF8Char.cpp
-        src/Domain/UTF8/UTF8String.cpp
-    )
-    target_include_directories(WindowSmoke PRIVATE src)
-    target_compile_features(WindowSmoke PRIVATE cxx_std_20)
-    if(MSVC)
-        target_compile_options(WindowSmoke PRIVATE /utf-8)
+if(FLINT_BUILD_EDITOR)
+    set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT Editor)
+    add_library(FlintEditorWindow STATIC src/Presentation/Editor/Editor.cpp)
+    target_compile_definitions(FlintEditorWindow PUBLIC UNICODE NOMINMAX)
+    target_link_libraries(FlintEditorWindow PUBLIC FlintWorkspace PRIVATE user32 gdi32 dwmapi)
+    if(FLINT_EDITOR_RENDERER STREQUAL "Vulkan")
+        target_sources(FlintEditorWindow PRIVATE src/Presentation/Editor/VulkanRenderer.cpp)
+        target_link_libraries(FlintEditorWindow PRIVATE FlintRendering)
+    elseif(FLINT_EDITOR_RENDERER STREQUAL "GDI")
+        target_sources(FlintEditorWindow PRIVATE src/Presentation/Editor/GdiRenderer.cpp)
+    else()
+        message(FATAL_ERROR "FLINT_EDITOR_RENDERER must be Vulkan or GDI")
     endif()
-    add_test(NAME WindowSmoke COMMAND WindowSmoke)
-    set_tests_properties(WindowSmoke PROPERTIES TIMEOUT 15)
+    set_target_properties(FlintEditorWindow PROPERTIES FOLDER "Libraries/Presentation")
+    add_executable(Editor WIN32 src/Presentation/Editor/Entry.cpp assets/Editor/Workspace.ui debug.natvis)
+    target_link_libraries(Editor PRIVATE FlintEditorWindow)
+endif()
+
+add_library(FlintWindow STATIC src/Presentation/Window.cpp src/Presentation/GUI.h)
+target_link_libraries(FlintWindow PUBLIC FlintDomain PRIVATE user32)
+set_target_properties(FlintUI FlintWorkspace FlintWindow PROPERTIES FOLDER "Libraries/Presentation")
+
+add_executable(CLI src/Presentation/CLI/Entry.cpp debug.natvis)
+target_link_libraries(CLI PRIVATE FlintWorkspace)
+set(apps CLI)
+if(TARGET Editor)
+    list(APPEND apps Editor)
+endif()
+set_target_properties(${apps} PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<CONFIG>"
+    VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+)
+install(TARGETS ${apps} RUNTIME DESTINATION .)
+install(FILES assets/Editor/Workspace.ui DESTINATION assets/Editor)
+
+if(FLINT_BUILD_SAMPLES)
+    include(cmake/Samples.cmake)
+endif()
+if(BUILD_TESTING)
+    add_subdirectory(tests)
 endif()

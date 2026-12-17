@@ -14,6 +14,7 @@ namespace FlintEngine
     }
 
     class Renderer2D;
+    struct MaskVertex;
     class Renderer3D;
     struct TraceScene;
     struct Vertex3D;
@@ -21,6 +22,13 @@ namespace FlintEngine
     enum class InstanceHandle : ui8;
     enum class MeshHandle : ui8;
     enum class TextureHandle : ui8;
+
+    struct MaskBatch
+    {
+        TextureHandle m_atlas;
+        std::span<const MaskVertex> m_vertices;
+        std::span<const ui4> m_indices;
+    };
 
     enum class TargetFormat
     {
@@ -100,6 +108,6 @@ namespace FlintEngine
         bool Render(Color01 background, std::span<const Renderer2D> scene, CompositeEffect effect,
                     std::span<const Renderer2D> overlays, const Renderer3D* opaque = nullptr,
                     const TraceScene* trace = nullptr, std::span<const PostPass> post = {},
-                    RenderGraph::DynamicGraph* graph = nullptr);
+                    RenderGraph::DynamicGraph* graph = nullptr, const MaskBatch* masks = nullptr);
     };
 }

@@ -3,6 +3,14 @@
 param(
     [ValidateSet('Windows', 'Android', 'All')]
     [string] $Target = 'Windows',
+    [ValidateSet('Debug', 'Release')]
+    [string] $Configuration = 'Debug',
+    [ValidateSet('Both', 'Editor', 'CLI')]
+    [string] $App = 'Both',
+    [ValidateSet('Vulkan', 'GDI')]
+    [string] $Renderer = 'Vulkan',
+    [switch] $Samples,
+    [switch] $Test,
     [switch] $Build
 )
 
@@ -90,6 +98,43 @@ function Initialize-FlintWindows {
     $vs = & $finder -latest -products '*' -version '[18.0,19.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
     if (!$vs) { throw $message }
 
+    Write-Host "Windows: $vs"
+    $enableEditor = if ($App -eq 'CLI' -and !$Test) { 'OFF' } else { 'ON' }
+    $backend = if ($Renderer -eq 'GDI') { 'GDI' } else { 'Vulkan' }
+    if ($Samples -or ($enableEditor -eq 'ON' -and $backend -eq 'Vulkan')) { Initialize-FlintVulkan }
+    $cmake = "$vs\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"
+    if (!(Test-Path -LiteralPath $cmake)) {
+        $cmake = (Get-Command cmake.exe -CommandType Application -ErrorAction Stop).Source
+    }
+    Push-Location -LiteralPath $PSScriptRoot
+    try {
+        $preset = "windows-$($Configuration.ToLowerInvariant())"
+        $enableSamples = if ($Samples) { 'ON' } else { 'OFF' }
+        & $cmake --preset windows-x64 "-DFLINT_BUILD_SAMPLES=$enableSamples" "-DFLINT_BUILD_EDITOR=$enableEditor" "-DFLINT_EDITOR_RENDERER=$backend" -DBUILD_TESTING=ON
+        if ($LASTEXITCODE) { throw "CMake configure failed ($LASTEXITCODE)" }
+        if ($Build -or $Test) {
+            $options = @('--build', '--preset', $preset)
+            if (!$Test) {
+                $options += '--target'
+                if ($App -ne 'CLI') { $options += 'Editor' }
+                if ($App -ne 'Editor') { $options += 'CLI' }
+                if ($Samples) { $options += 'Samples' }
+            }
+            & $cmake @options
+            if ($LASTEXITCODE) { throw "CMake build failed ($LASTEXITCODE)" }
+        }
+        if ($Test) {
+            $ctest = Join-Path (Split-Path -Parent $cmake) 'ctest.exe'
+            & $ctest --preset $preset
+            if ($LASTEXITCODE) { throw "CTest failed ($LASTEXITCODE)" }
+        }
+    }
+    finally {
+        Pop-Location
+    }
+}
+
+function Initialize-FlintVulkan {
     $version = '1.4.370.0'
     $sdk = "$external\Vulkan\$version"
     if (!(Test-Path -LiteralPath "$sdk\Bin\glslc.exe")) {
@@ -107,28 +152,12 @@ function Initialize-FlintWindows {
         if ((Get-FileHash $installer).Hash -ne $hash) { throw 'Vulkan SDK checksum mismatch.' }
         Expand-FlintVulkan $installer $sdk
     }
-    foreach ($file in 'Bin/glslc.exe', 'Include/vulkan/vulkan.h', 'Lib/vulkan-1.lib') {
+    foreach ($file in 'Bin/glslc.exe', 'Include/vulkan/vulkan.hpp', 'Lib/vulkan-1.lib') {
         if (!(Test-Path -LiteralPath "$sdk/$file")) {
             throw "Missing $sdk/$file."
         }
     }
-    Write-Host "Windows: $vs, Vulkan SDK: $sdk"
-    $cmake = "$vs\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"
-    if (!(Test-Path -LiteralPath $cmake)) {
-        $cmake = (Get-Command cmake.exe -CommandType Application -ErrorAction Stop).Source
-    }
-    Push-Location -LiteralPath $PSScriptRoot
-    try {
-        & $cmake --preset windows-x64
-        if ($LASTEXITCODE) { throw "CMake configure failed ($LASTEXITCODE)" }
-        if ($Build) {
-            & $cmake --build --preset windows-debug
-            if ($LASTEXITCODE) { throw "CMake build failed ($LASTEXITCODE)" }
-        }
-    }
-    finally {
-        Pop-Location
-    }
+    Write-Host "Vulkan SDK: $sdk"
 }
 
 function Initialize-FlintAndroid {
@@ -191,7 +220,7 @@ function Initialize-FlintAndroid {
     }
     Write-Host "Android SDK: $sdk, JDK: $jdk"
     if ($Build) {
-        & $gradle --no-daemon -p "$PSScriptRoot/android" assembleDebug
+        & $gradle --no-daemon -p "$PSScriptRoot/android" "assemble$Configuration"
         if ($LASTEXITCODE) { throw "Gradle failed ($LASTEXITCODE)" }
     }
 }
@@ -202,7 +231,8 @@ foreach ($key in 'TEMP','TMP','JAVA_HOME','JAVA_TOOL_OPTIONS','ANDROID_HOME','AN
 }
 try {
     $env:TEMP = $env:TMP = "$external\tmp"
-    New-Item -ItemType Directory -Force -Path $env:TEMP, "$external\home\.android" | Out-Null
+    New-Item -ItemType Directory -Force -Path $env:TEMP | Out-Null
+    if ($Target -ne 'Windows') { New-Item -ItemType Directory -Force -Path "$external\home\.android" | Out-Null }
     if ($Target -ne 'Android') { Initialize-FlintWindows }
     if ($Target -ne 'Windows') { Initialize-FlintAndroid }
 }

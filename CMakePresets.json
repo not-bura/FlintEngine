@@ -27,6 +27,16 @@
             "name": "windows-release",
             "configurePreset": "windows-x64",
             "configuration": "Release"
+        },
+        {
+            "name": "windows-ninja-debug",
+            "configurePreset": "windows-ninja",
+            "configuration": "Debug"
+        },
+        {
+            "name": "windows-ninja-release",
+            "configurePreset": "windows-ninja",
+            "configuration": "Release"
         }
     ],
     "testPresets": [
@@ -34,6 +44,30 @@
             "name": "windows-debug",
             "configurePreset": "windows-x64",
             "configuration": "Debug",
+            "output": {
+                "outputOnFailure": true
+            }
+        },
+        {
+            "name": "windows-release",
+            "configurePreset": "windows-x64",
+            "configuration": "Release",
+            "output": {
+                "outputOnFailure": true
+            }
+        },
+        {
+            "name": "windows-ninja-debug",
+            "configurePreset": "windows-ninja",
+            "configuration": "Debug",
+            "output": {
+                "outputOnFailure": true
+            }
+        },
+        {
+            "name": "windows-ninja-release",
+            "configurePreset": "windows-ninja",
+            "configuration": "Release",
             "output": {
                 "outputOnFailure": true
             }

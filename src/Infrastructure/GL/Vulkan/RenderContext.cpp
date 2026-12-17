@@ -169,6 +169,7 @@ namespace FlintEngine
         enum class PipelineKind
         {
             Flat,
+            Mask,
             Opaque,
             ForwardDepth,
             ForwardEqual,
@@ -221,6 +222,7 @@ namespace FlintEngine
             ;
 
         static_assert(sizeof(Vertex2D) == 24 && offsetof(Vertex2D, m_color) == 8);
+        static_assert(offsetof(MaskVertex, m_color) == offsetof(Vertex2D, m_color));
         static_assert(std::is_trivially_copyable_v<Vertex2D> && std::is_standard_layout_v<Vertex2D>);
 
         struct StaticMesh
@@ -795,6 +797,8 @@ namespace FlintEngine
         } m_commands;
         vk::UniquePipelineLayout m_layout;
         vk::UniquePipeline m_overlay;
+        vk::UniquePipelineLayout m_maskLayout;
+        vk::UniquePipeline m_maskPipeline;
         vk::UniquePipelineLayout m_meshLayout;
         struct SurfacePipelines
         {
@@ -926,6 +930,7 @@ namespace FlintEngine
                 m_device->allocateCommandBuffers({ *m_commands.m_pool, vk::CommandBufferLevel::ePrimary, 1 }).front();
             vk::PushConstantRange _constants(vertex, 0, sizeof(Point2D));
             m_layout = m_device->createPipelineLayoutUnique({ {}, 0, nullptr, 1, &_constants });
+            m_maskLayout = m_device->createPipelineLayoutUnique({ {}, 1, &*m_bindings.m_layout, 1, &_constants });
             m_acquired = m_device->createSemaphoreUnique({});
             m_finished = m_device->createFenceUnique({ vk::FenceCreateFlagBits::eSignaled });
 #ifdef _DEBUG
@@ -1520,6 +1525,7 @@ namespace FlintEngine
             const bool _equal = kind == PipelineKind::ForwardEqual;
             const bool _mesh = _shadow || _geometry || kind == PipelineKind::Opaque || _transparent || _depthOnly || _equal;
             const bool _fullscreen = kind == PipelineKind::Composite;
+            const bool _mask = kind == PipelineKind::Mask;
 
             auto _vs = m_device->createShaderModuleUnique({ {}, vertexShader.size_bytes(), vertexShader.data() });
             vk::UniqueShaderModule _fs;
@@ -1531,20 +1537,18 @@ namespace FlintEngine
                 { {}, vertex, *_vs, "main" }, { {}, vk::ShaderStageFlagBits::eFragment, _fs.get(), "main" }
             };
 
-            vk::VertexInputBindingDescription _binding(0, _mesh ? sizeof(Vertex3D) : sizeof(Vertex2D),
-                                                       vk::VertexInputRate::eVertex);
+            const auto _stride = _mesh ? sizeof(Vertex3D) : _mask ? sizeof(MaskVertex) : sizeof(Vertex2D);
+            vk::VertexInputBindingDescription _binding(0, static_cast<ui4>(_stride), vk::VertexInputRate::eVertex);
             vk::VertexInputAttributeDescription _attributes[] = {
                 { 0, 0, _mesh ? vk::Format::eR32G32B32Sfloat : vk::Format::eR32G32Sfloat, 0 },
                 { 1, 0, vk::Format::eR32G32B32A32Sfloat,
                   static_cast<ui4>(_mesh ? offsetof(Vertex3D, m_color) : offsetof(Vertex2D, m_color)) },
-                { 2, 0, vk::Format::eR32G32Sfloat, offsetof(Vertex3D, m_u) },
+                { 2, 0, vk::Format::eR32G32Sfloat,
+                  static_cast<ui4>(_mask ? offsetof(MaskVertex, m_uv) : offsetof(Vertex3D, m_u)) },
                 { 3, 0, vk::Format::eR32G32B32Sfloat, offsetof(Vertex3D, m_normal) }
             };
-            vk::PipelineVertexInputStateCreateInfo _input({}, _fullscreen ? 0u : 1u, &_binding,
-                                                          _fullscreen ? 0u
-                                                                      : (_shadow ? 1u
-                                                                         : _mesh ? 4u
-                                                                                 : 2u),
+            const ui4 _attributeCount = _fullscreen ? 0 : _shadow ? 1 : _mesh ? 4 : _mask ? 3 : 2;
+            vk::PipelineVertexInputStateCreateInfo _input({}, _fullscreen ? 0u : 1u, &_binding, _attributeCount,
                                                           _attributes);
             vk::PipelineInputAssemblyStateCreateInfo _assembly({}, vk::PrimitiveTopology::eTriangleList);
 
@@ -1557,7 +1561,8 @@ namespace FlintEngine
             vk::PipelineMultisampleStateCreateInfo _samples({}, samples);
 
             using Factor = vk::BlendFactor;
-            vk::PipelineColorBlendAttachmentState _blend(kind == PipelineKind::Flat || _transparent, Factor::eSrcAlpha,
+            const bool _alpha = kind == PipelineKind::Flat || _mask || _transparent;
+            vk::PipelineColorBlendAttachmentState _blend(_alpha, Factor::eSrcAlpha,
                                                          Factor::eOneMinusSrcAlpha, vk::BlendOp::eAdd, Factor::eOne,
                                                          Factor::eOneMinusSrcAlpha, vk::BlendOp::eAdd,
                                                          vk::ColorComponentFlags(0xf));
@@ -1761,6 +1766,7 @@ namespace FlintEngine
 
             if (_format.format != m_outputFormat)
             {
+                m_maskPipeline.reset();
                 m_overlay = CreatePipeline(_format.format, *m_layout, vertexCode, fragmentCode, PipelineKind::Flat);
                 m_composite.m_pipeline = CreatePipeline(_format.format, *m_composite.m_layout, compositeVertex,
                                                         compositeFragment, PipelineKind::Composite);
@@ -1980,7 +1986,7 @@ namespace FlintEngine
 
     bool RenderContext::Render(Color01 background, std::span<const Renderer2D> scene, CompositeEffect effect,
                                std::span<const Renderer2D> overlays, const Renderer3D* opaque, const TraceScene* trace,
-                               std::span<const PostPass> post, RenderGraph::DynamicGraph* graph)
+                               std::span<const PostPass> post, RenderGraph::DynamicGraph* graph, const MaskBatch* masks)
     {
         auto& _s = *m_state;
         auto& _swap = _s.m_swapchain;
@@ -2168,7 +2174,24 @@ namespace FlintEngine
             _s.m_lights.Update(_s.m_gpu, *_s.m_device, _s.m_depthFormat, *_s.m_lighting.m_nearest, _lights);
         }
         const auto& _pipelines = _s.m_variants[std::countr_zero(_s.m_display.m_samples)];
-        _frame.m_geometry.resize(_dynamicCount);
+        Texture* _atlas = nullptr;
+        if (masks && !masks->m_indices.empty())
+        {
+            _atlas = _s.m_textures.at(masks->m_atlas).get();
+            _frame.m_textures.push_back(_atlas);
+            if (!_s.m_maskPipeline)
+            {
+                static constexpr ui4 _maskVertex[] =
+#include "mask2d.vert.inc"
+                    ;
+                static constexpr ui4 _maskFragment[] =
+#include "mask2d.frag.inc"
+                    ;
+                _s.m_maskPipeline = _s.CreatePipeline(_s.m_outputFormat, *_s.m_maskLayout, _maskVertex,
+                                                       _maskFragment, PipelineKind::Mask);
+            }
+        }
+        _frame.m_geometry.resize(_dynamicCount + (_atlas ? 1 : 0));
         _frame.m_transfers.reserve(_meshCount * 2 + _frame.m_instances.size());
 
         // NOTE: Upload each dynamic mesh once before either pass consumes it.
@@ -2384,6 +2407,14 @@ namespace FlintEngine
                 for (size_t i = 0; i < overlays.size(); ++i)
                 {
                     _s.Draw2D(*_s.m_overlay, scene.size() + i, overlays[i].m_vertices, overlays[i].m_indices);
+                }
+                if (_atlas)
+                {
+                    const Point2D _scale{ 2.f / _swap.m_extent.width, 2.f / _swap.m_extent.height };
+                    _cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *_s.m_maskLayout, 0,
+                                            _atlas->m_nearest, {});
+                    _s.DrawIndexed(*_s.m_maskPipeline, _dynamicCount, masks->m_vertices, masks->m_indices,
+                                   *_s.m_maskLayout, _scale);
                 }
 
                 break;

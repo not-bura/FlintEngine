@@ -1,5 +1,132 @@
 # FlintEngine
-my universal engine
+Windows の通常構成は編集用の `Editor.exe` と自動化用の `CLI.exe` です。Vulkan 描画デモは任意の `Samples.exe`、Android は Gradle でビルドします。
+
+## Windows クイックスタート
+
+Visual Studio 2026 の C++ デスクトップ開発と CMake ツールを導入し、リポジトリ直下で実行します。既定の Editor は Vulkan SDK を使用します。実行には Vulkan 1.3 と Dynamic Rendering に対応した GPU とドライバーが必要です。CLI 単独と GDI 版はサンプルを含めなければ SDK 不要です。
+
+```powershell
+./Setup.ps1 -Build
+$bin = "./out/build/windows-x64/bin/Debug"
+& "$bin/CLI.exe" ui check
+& "$bin/Editor.exe"
+```
+
+| 操作 | コマンド |
+| --- | --- |
+| Editor だけ | `./Setup.ps1 -Build -App Editor` |
+| GDI 版 Editor | ./Setup.ps1 -Build -Renderer GDI |
+| CLI だけ | `./Setup.ps1 -Build -App CLI` |
+| 両アプリの Release | `./Setup.ps1 -Build -Configuration Release` |
+| 全ターゲットのビルドとテスト | `./Setup.ps1 -Test` |
+| Vulkan サンプルもビルド | `./Setup.ps1 -Build -Samples` |
+
+`-Test` は両アプリとテストをビルドして CTest を実行します。`-App` は通常の Windows ビルド対象を絞るオプションです。`-Samples` を省いて再構成するとサンプルが外れます。
+
+### CLI
+
+```powershell
+& "$bin/CLI.exe" --help
+& "$bin/CLI.exe" ui check ./assets/Editor/Workspace.ui
+& "$bin/CLI.exe" ui tree
+```
+
+`ui check` は UI の構文、ドックの構造、メニューコマンドを Editor と共通の処理で検証します。`ui tree` は検証後に要素名、ID、クラスを階層表示します。ファイル省略時は Editor と同じレイアウトを読みます。終了コードは成功が 0、読み込み・検証エラーが 1、引数エラーが 2 です。エラーは標準エラー出力に書き込みます。
+
+## Flint Editor（Windows x64）
+
+下記のセットアップ後、PowerShell で実行します。Win32 でウィンドウを管理し、Vulkan で UI を描画します。文字のマスクは GDI で生成してキャッシュします。Scene はグリッド、Game は仮表示で、カメラ映像の合成は未実装です。
+
+```powershell
+cmake --preset windows-x64
+cmake --build --preset windows-debug --target Editor
+./out/build/windows-x64/bin/Debug/Editor.exe
+```
+
+開発時は [assets/Editor/Workspace.ui](assets/Editor/Workspace.ui) を直接読みます。実行ファイルの隣に `assets/Editor/Workspace.ui` があれば、そちらが優先されます。
+UTF-8 で保存し、F5 で再読み込みします。選択・編集値・履歴は維持され、構文エラーの場合は行番号を表示して元の配置を維持します。
+
+```text
+row#root.dark
+    div#hierarchy
+        @ width 220px
+        button#camera "Camera"
+            @ height 30px
+    viewport#grid
+        @ background #161a21
+    label#selection "No selection"
+        @ width 25%
+```
+
+- ルートは1つ、インデントは4スペースです。`row` は横、それ以外は縦に配置します。要素名の後に任意の一意なID、クラス、引用符付き文字列を書けます。クラスは保存のみです。
+- `@ 名前 値` は子要素より前に1行ずつ書きます。幅と高さには非負の整数pxか0〜100%を指定できます。並び方向のサイズを省略した子は残りを均等に分けます。色は `color` と `background` に #RRGGBB で指定します。
+- `button#reload` は再読み込み用です。HierarchyのボタンIDはシーンのオブジェクトIDに対応します。`@ enabled false` でクリックを無効化できます。
+- Raw文字列、プロパティブロック、言語命令、コメントは未対応です。
+
+### ドッキングとメニュー
+
+タブをドラッグすると水色の枠で移動先を確認できます。中央に落とすとタブに加わり、四辺では領域を分割します。最後のタブを移すと空の領域は自動で閉じます。境界をドラッグすると比率が変わります。Esc でドラッグを取り消せます。
+
+Window からパネルを選択できます。Window → Reset Layout で読み込み時の配置に戻ります。配置変更はメモリ内のみで、F5 と再起動時には [Workspace.ui](assets/Editor/Workspace.ui) の配置になります。
+
+#### ウィンドウ分離
+
+- メインのタブをダブルクリックするか、ウィンドウ外の空き領域にドラッグすると分離できます。選択・Transform・Undo履歴は全ウィンドウで共有します。
+- メインと分離先のどちらもドロップ先にできます。パネル中央またはタブ列へのドロップでタブを追加し、四辺へのドロップで分割します。分離先同士でも移動でき、最後のパネルを移すと空のウィンドウは閉じます。
+- メインではメニュー、分離先ではタブがウィンドウ操作ボタンと同じ段に並びます。余白をドラッグするとウィンドウが移動し、余白のダブルクリックで最大化・復元できます。角の丸みはWindowsの標準設定に従います。
+- 分離先のタブをダブルクリックするとそのパネルだけがメインに戻ります。分離先の「×」ではそのウィンドウ内の全パネルがメインに戻ります。
+- Window メニューから分離中のパネルを選ぶと前面に出ます。Reset Layout または F5 の再読み込み成功時は、分離中のパネルもメインに戻ります。
+
+```text
+div#workspace
+    row
+        @ height 28px
+        menu "Window"
+            @ width 96px
+            menuitem "Scene"
+                @ command "show-scene"
+            menuitem "Reset Layout"
+                @ command "layout"
+        div
+    dock#main
+        horizontal
+            @ ratio 0.75
+            tabs
+                panel#scene "Scene"
+                    viewport#grid
+                panel#game "Game"
+                    label "Game preview"
+            tabs
+                panel#inspector "Inspector"
+                    label#selection
+```
+
+- `dock` の直下には1要素を置きます。`horizontal` は左右、`vertical` は上下に2要素を分けます。`ratio` は最初の領域の割合で、既定値は0.5です。`tabs` にはIDとタイトルを持つ `panel` を1つ以上並べます。
+- `menu` の下に `menuitem` を置きます。`@ command` は `reload`、`exit`、`undo`、`redo`、`reset`（Transform）、`layout`（配置）、`show-パネルID` に対応します。処理は [Menu.cpp](src/Presentation/Editor/Menu.cpp) で解決します。
+- F10 でメニューを開き、左右でメニュー、上下で項目を選択します。Enter で実行、Esc で閉じます。履歴のない Undo / Redo は選択できません。
+
+Scene / Game と Project / Console は独立して切り替えられます。Scene はグリッド表示です。
+選択したオブジェクトのXY位置を十字で表示します。Inspectorの各軸は左クリックで増加、右クリックで減少します。移動は0.5単位、回転は5度、拡縮は0.1単位です。Resetで初期姿勢に戻し、Ctrl+ZとCtrl+Yで編集を取り消し・再実行できます。
+
+シーンの型は `src/Domain/Scene`、サンプルシーンと編集履歴は `src/Application/Editor`、画面と入力は `src/Presentation/Editor` にあります。編集はメモリ内のみです。再生、Game描画、実ファイルやログとの連携は未実装です。
+
+### UIの所有関係と描画
+
+[FlintUI](src/Presentation/UI/UI.h) はOSや描画APIに依存しません。[読み込み側](src/Presentation/Editor/Layout.cpp) が生成した定義を複数のツリーで共有できます。
+定義は親が先に現れる順の要素配列と、クラス・プロパティの配列、文字列表を所有します。
+各ツリーは子と兄弟のインデックス、状態、計算済み矩形を持ちます。ハンドルは生成元のツリーでのみ有効です。
+
+```cpp
+using namespace FlintEngine::UI;
+Tree _tree(FlintEngine::Editor::Parse("div\n    @ background #204060"));
+DrawCommandBuffer _buffer;
+_tree.Arrange({ 0, 0, 320, 200 });
+_tree.Emit(_buffer);
+```
+
+`Emit` はバッファを毎回クリアし、矩形と文字の命令を描画順に格納します。容量は再利用され、不足時は vector が拡張します。
+バッファが定義を共有するためツリー破棄後も文字列を参照できます。命令への参照はバッファの更新・破棄まで有効です。
+[テスト](tests/EditorLayout.cpp) に最小構成の動作例があります。
 
 ## エンジン開発環境のセットアップ
 
@@ -16,7 +143,7 @@ Windows x64 の PowerShell でリポジトリ直下から実行します。引�
 
 必要な行を一つ選びます。`-Build` を付けると準備後に Debug ビルドまで実行します。
 
-- Windows では Visual Studio 2026 または Build Tools の「C++ によるデスクトップ開発」(v145、Windows SDK) と 7z 対応の tar.exe が必要です。公式の Vulkan SDK 配布ファイルを SHA-256 で検証し、インストーラーを起動せずに glslc、ヘッダー、リンク用ライブラリ、ライセンスを展開します。
+- Windows では Visual Studio 2026 または Build Tools の「C++ によるデスクトップ開発」(v145、Windows SDK) と CMake を使用します。Vulkan SDK を初回取得する場合は 7z 対応の tar.exe も必要です。配布ファイルを SHA-256 で検証して必要なファイルを展開します。
 - Android SDK と NDK は `External/Android` に取得します。`android/local.properties` に SDK、NDK、CMake のパスを指定している場合は解除してください。各 SDK の規約を確認し、同意する場合のみ進めてください。
 - JDK 17 は JAVA_HOME または PATH から探します。不足時の Temurin JDK 17 とプロジェクト用 Gradle 8.9 は `External/` に取得します。Setup.ps1 は Gradle のキャッシュ、Android の設定とデバッグ署名鍵、一時ファイルの保存先を `External/` 内に設定し、終了時に環境変数を戻します。直接 Gradle や Android Studio を使う場合は各ツールの保存先設定が適用されます。
 
@@ -51,7 +178,8 @@ Windows 版のビルド定義はリポジトリ直下の `CMakeLists.txt` で管
 
 Visual Studio では生成された `out/build/windows-x64/FlintEngine.slnx` を開きます。`-Build` を省くとソリューションの生成まで行います。リポジトリを「フォルダーを開く」で開き、CMake プリセットを選択して開発することもできます。
 
-- Windows 用の .cpp は `sources`、コンパイルするシェーダーは `shaders` に追加します。src 内の .h と .hpp、shader 直下の .glsl は自動検出します。
+- 共通ライブラリと両アプリは [CMakeLists.txt](CMakeLists.txt)、描画とシェーダー生成は [cmake/Vulkan.cmake](cmake/Vulkan.cmake)、テストは [tests/CMakeLists.txt](tests/CMakeLists.txt) に定義します。
+- Editor と CLI は `FlintWorkspace` を共有します。Win32 のエディタウィンドウと UI 描画は `FlintEditorWindow` に分離しています。CMake の `FLINT_EDITOR_RENDERER` でビルド時に Vulkan または GDI を選択します。CLI 単独では `-DFLINT_BUILD_EDITOR=OFF -DFLINT_BUILD_SAMPLES=OFF -DBUILD_TESTING=OFF` を指定します。Visual Studio の起動プロジェクトは Editor です。
 - 生成済みの .vcxproj や .slnx は再生成されるため、ファイル追加や設定変更は CMakeLists.txt に記述します。
 
 Visual Studio 2026 付属の CMake を優先し、見つからなければ PATH 上の CMake を使います。プリセットは Visual Studio 18 2026 ジェネレーターと x64 を使用します。CMake が PATH にある開発者用 PowerShell では、セットアップ後に次のコマンドを直接実行できます。
@@ -61,28 +189,35 @@ cmake --preset windows-x64
 cmake --build --preset windows-debug
 ctest --preset windows-debug
 cmake --build --preset windows-release
+ctest --preset windows-release
+cmake --install out/build/windows-x64 --config Release --prefix out/build/package
 ~~~
 
-実行ファイルは `out/build/windows-x64/Debug/` または `out/build/windows-x64/Release/` に生成されます。CTest の WindowSmoke は非表示ウィンドウのタイトル、サイズ、終了処理を確認します。Android の APK ビルドは引き続き Gradle から `android/CMakeLists.txt` を使います。
+`out/build/windows-x64/` 配下で、アプリは `bin/<構成>/`、静的ライブラリは `lib/<構成>/`、テストは `tests/<構成>/`、サンプルは `samples/<構成>/` に分けます。`cmake --install` は両アプリと UI 定義だけを指定先にまとめます。CTest は `-DBUILD_TESTING=OFF` で除外できます。Android の APK は Gradle から `android/CMakeLists.txt` を使います。
 
 Ninja を使う場合は、セットアップ後に x64 の開発者用 PowerShell で次を実行します。日本語版 MSVC のヘッダー依存情報を正しく認識できるよう、構成とビルドは UTF-8 のシェルで行います。すでに別のコードページで構成した場合は、初回のみ `cmake --fresh --preset windows-ninja` で再構成してください。
 
 ~~~powershell
 chcp 65001
 cmake --preset windows-ninja
-cmake --build out/build/windows-ninja --config Debug
-ctest --test-dir out/build/windows-ninja -C Debug --output-on-failure
+cmake --build --preset windows-ninja-debug
+ctest --preset windows-ninja-debug
 ~~~
 
-## Vulkan
+## Vulkan サンプル（任意）
+
+```powershell
+./Setup.ps1 -Build -Samples
+./out/build/windows-x64/samples/Debug/Samples.exe
+```
 
 Windows x64、Visual Studio (v145)、Vulkan SDK、Dynamic Rendering 対応の Vulkan 1.3 GPU と描画・Compute・表示を兼ねるキュー を使用します。
 Visual Studio からも `External/Vulkan/1.4.370.0` を参照します。
-Windows 版をビルドすると、glslc が shader/ の GLSL をコンパイルして実行ファイルに埋め込みます。
+`-DFLINT_BUILD_SAMPLES=ON` で有効にした Samples をビルドすると、glslc が shader/ の GLSL をコンパイルして実行ファイルに埋め込みます。
 
 ## サンプルと起動処理
 
-Windows と Android のアプリは `src/Presentation/Application.h` の `RunApplication(Window&)` を実装します。共通のフレームループは `return window.Run([&]() { /* 描画 */ });` です。
+Windows と Android のサンプルは `src/Presentation/Application.h` の `RunApplication(Window&)` を実装します。共通のフレームループは `return window.Run([&]() { /* 描画 */ });` です。
 
 Windows では `src/Presentation/Entry.cpp` の wWinMain がウィンドウを作成します。`Window::TryCreate` はタイトルの UTF8String を呼び出し中に UTF-16 に変換し、幅と高さをクライアント領域のピクセル数として扱います。Windows 専用の `Run(onMessage, onFrame)` では MSG を処理できます。最小化中は描画を休止します。
 

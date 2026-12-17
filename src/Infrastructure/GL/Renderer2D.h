@@ -12,6 +12,13 @@ namespace FlintEngine
         Color01 m_color;
     };
 
+    struct MaskVertex
+    {
+        Point2D m_position;
+        Color01 m_color;
+        Point2D m_uv;
+    };
+
     class Renderer2D
     {
         friend class RenderContext;
