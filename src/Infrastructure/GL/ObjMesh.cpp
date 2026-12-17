@@ -116,23 +116,23 @@ namespace FlintEngine
                 {
                     const auto _p = corner[0];
                     _sums[_p] = _sums[_p] + _cross;
-                    const auto [_entry, _added] = _lookup.try_emplace(corner, ui4(_mesh.m_vertices.size()));
+                    const auto [_entry, _added] = _lookup.try_emplace(corner, ui4(_mesh.vertices.size()));
                     if (_added)
                     {
                         Vertex3D _vertex{ _positions[_p], { 1.f, 1.f, 1.f, 1.f } };
                         if (corner[1] != SIZE_MAX)
                         {
-                            _vertex.m_u = _uv[corner[1]][0];
-                            _vertex.m_v = _uv[corner[1]][1];
+                            _vertex.u = _uv[corner[1]][0];
+                            _vertex.v = _uv[corner[1]][1];
                         }
-                        _mesh.m_vertices.push_back(_vertex);
+                        _mesh.vertices.push_back(_vertex);
                     }
-                    _mesh.m_indices.push_back(_entry->second);
+                    _mesh.indices.push_back(_entry->second);
                 }
             }
         }
 
-        if (_mesh.m_indices.empty() || _file.bad())
+        if (_mesh.indices.empty() || _file.bad())
         {
             throw std::runtime_error("Cannot read OBJ triangles");
         }
@@ -142,7 +142,7 @@ namespace FlintEngine
             const float _length = std::hypot(_n.X, _n.Y, _n.Z);
             if (_length > 0 && std::isfinite(_length))
             {
-                _mesh.m_vertices[index].m_normal = _n / _length;
+                _mesh.vertices[index].normal = _n / _length;
             }
         }
         return _mesh;

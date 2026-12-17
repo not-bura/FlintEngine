@@ -28,8 +28,8 @@ namespace FlintEngine
         CheckSegments(rings);
         CheckSegments(sides);
         MeshData _mesh;
-        _mesh.m_vertices.reserve((rings + 1) * (sides + 1));
-        _mesh.m_indices.reserve(rings * sides * 6);
+        _mesh.vertices.reserve((rings + 1) * (sides + 1));
+        _mesh.indices.reserve(rings * sides * 6);
         for (ui4 i = 0; i <= rings; ++i)
         {
             const float _a = Angle(i, rings);
@@ -40,12 +40,12 @@ namespace FlintEngine
                 const float _b = Angle(j, sides);
                 const Vector3 _n{ _x * std::cos(_b), std::sin(_b), _z * std::cos(_b) };
                 const Vector3 _p = Vector3{ _x, 0, _z } + _n * 0.38f;
-                _mesh.m_vertices.push_back({ _p, white, float(i) / rings, float(j) / sides, _n });
+                _mesh.vertices.push_back({ _p, white, float(i) / rings, float(j) / sides, _n });
                 if (i < rings && j < sides)
                 {
                     const ui4 _k = i * (sides + 1) + j;
                     const ui4 _next = _k + sides + 1;
-                    _mesh.m_indices.insert(_mesh.m_indices.end(),
+                    _mesh.indices.insert(_mesh.indices.end(),
                                            { _k, _k + 1, _next, _next, _k + 1, _next + 1 });
                 }
             }
@@ -57,8 +57,8 @@ namespace FlintEngine
     {
         CheckSegments(sides);
         MeshData _mesh;
-        auto& _v = _mesh.m_vertices;
-        auto& _idx = _mesh.m_indices;
+        auto& _v = _mesh.vertices;
+        auto& _idx = _mesh.indices;
         _v.reserve(2 + 4 * (sides + 1));
         _idx.reserve(12 * sides);
         const Vector3 _up{ 0, 1, 0 };
@@ -96,11 +96,11 @@ namespace FlintEngine
         const Vector3 _c{ -1.1691343f, -0.9f, 0.675f };
         const auto _face = [&](Vector3 a, Vector3 b, Vector3 c)
         {
-            const auto _k = ui4(_mesh.m_vertices.size());
-            _mesh.m_vertices.push_back({ a, white, 0, 1 });
-            _mesh.m_vertices.push_back({ b, white, 1, 1 });
-            _mesh.m_vertices.push_back({ c, white, 0.5f, 0 });
-            _mesh.m_indices.insert(_mesh.m_indices.end(), { _k, _k + 1, _k + 2 });
+            const auto _k = ui4(_mesh.vertices.size());
+            _mesh.vertices.push_back({ a, white, 0, 1 });
+            _mesh.vertices.push_back({ b, white, 1, 1 });
+            _mesh.vertices.push_back({ c, white, 0.5f, 0 });
+            _mesh.indices.insert(_mesh.indices.end(), { _k, _k + 1, _k + 2 });
         };
         _face(_a, _b, _c);
         _face(_b, _a, _tip);

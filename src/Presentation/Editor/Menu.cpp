@@ -7,21 +7,46 @@ namespace FlintEngine::Editor
     using namespace UI;
     namespace
     {
-        Command ResolveCommand(const Definition& source, const Element& item)
+        Command ResolveCommand(const Definition& source, const Element& item, Utf8Text& id)
         {
-            for (ui4 i = 0; i < item.m_propertyCount; ++i)
+            for (ui4 i = 0; i < item.propertyCount; ++i)
             {
-                const auto& _property = source.m_properties[item.m_propertyStart + i];
-                if (source.Get(_property.m_name) != "command")
+                const auto& _property = source.properties[item.propertyStart + i];
+                if (source.Get(_property.name) != "command")
                 {
                     continue;
                 }
-                const auto* _id = std::get_if<StringId>(&_property.m_value);
+                const auto* _id = std::get_if<StringId>(&_property.value);
                 if (!_id)
                 {
                     break;
                 }
                 const auto& _name = source.Get(*_id);
+                id = source.strings.at(_id->value);
+                if (_name == "shortcuts")
+                {
+                    return { Action::EditShortcuts };
+                }
+                if (_name == "new-project")
+                {
+                    return { Action::NewProject };
+                }
+                if (_name == "open-project")
+                {
+                    return { Action::OpenProject };
+                }
+                if (_name == "save-project")
+                {
+                    return { Action::SaveProject };
+                }
+                if (_name == "save-as")
+                {
+                    return { Action::SaveAs };
+                }
+                if (_name == "close-project")
+                {
+                    return { Action::CloseProject };
+                }
                 if (_name == "undo")
                 {
                     return { Action::Undo };
@@ -48,66 +73,68 @@ namespace FlintEngine::Editor
                 }
                 if (_name.starts_with("show-"))
                 {
-                    for (ui4 j = 0; j < source.m_elements.size(); ++j)
+                    for (ui4 j = 0; j < source.elements.size(); ++j)
                     {
-                        const auto& _node = source.m_elements[j];
-                        if (source.Get(_node.m_type) == "panel" && source.Get(_node.m_id) == _name.substr(5))
+                        const auto& _node = source.elements[j];
+                        if (source.Get(_node.type) == "panel" && source.Get(_node.id) == _name.substr(5))
                         {
                             return { Action::ShowPanel, { j } };
                         }
                     }
                 }
-                throw std::runtime_error("Unknown menu command: " + _name);
+                throw std::runtime_error("Unknown menu command: " + std::string(_name));
             }
             throw std::runtime_error("Expected command string on menuitem");
         }
 
         bool Inside(Rect bounds, si4 x, si4 y)
         {
-            return x >= bounds.m_x && y >= bounds.m_y && x < bounds.m_x + bounds.m_width &&
-                   y < bounds.m_y + bounds.m_height;
+            return x >= bounds.x && y >= bounds.y && x < bounds.x + bounds.width && y < bounds.y + bounds.height;
         }
     }
 
     MenuBar::MenuBar(const Definition& source, Tree& tree)
     {
-        for (ui4 i = 0; i < source.m_elements.size(); ++i)
+        for (ui4 i = 0; i < source.elements.size(); ++i)
         {
-            const auto& _node = source.m_elements[i];
-            const auto& _type = source.Get(_node.m_type);
+            const auto& _node = source.elements[i];
+            const auto& _type = source.Get(_node.type);
             if (_type == "menu")
             {
                 m_menus.push_back({ { i }, {} });
             }
             else if (_type == "menuitem")
             {
-                if (m_menus.empty() || m_menus.back().m_index != _node.m_parent || !_node.m_text.m_value)
+                if (m_menus.empty() || m_menus.back().index != _node.parent || !_node.text.value)
                 {
                     throw std::runtime_error("Expected titled menuitem under menu");
                 }
-                auto& _items = m_menus.back().m_items;
-                _items.push_back({ { i }, _node.m_text, ResolveCommand(source, _node) });
-                // NOTE: Popups are painted last and do not participate in normal hit testing.
-                tree.Resolve(tree.Handle({ i }))->m_placement = Rect{};
+                auto& _items = m_menus.back().items;
+                Utf8Text _id;
+                const auto _command = ResolveCommand(source, _node, _id);
+                _items.push_back({ { i }, _node.text, _command, std::move(_id) });
+                // NOTE: Popup items belong to a separate window.
+                tree.Resolve(tree.Handle({ i }))->placement = Rect{};
             }
         }
     }
 
     void MenuBar::Arrange(Tree& tree, Rect bounds, bool undo, bool redo)
     {
-        const auto _width = std::min(222, bounds.m_width);
+        m_itemHeight = tree.StyleOf("popupItem").PixelHeight(ItemHeight);
+        const auto _width = std::min(278, bounds.width);
         for (auto& menu : m_menus)
         {
-            const auto _header = tree.Bounds(menu.m_index);
-            auto _y = _header.m_y + _header.m_height;
-            const auto _x = std::min(_header.m_x, bounds.m_x + bounds.m_width - _width);
-            for (auto& item : menu.m_items)
+            const auto _header = tree.Bounds(menu.index);
+            auto _y = _header.y + _header.height;
+            const auto _x = std::min(_header.x, bounds.x + bounds.width - _width);
+            for (auto& item : menu.items)
             {
-                item.m_bounds = { _x, _y, _width, 28 };
-                _y += 28;
-                item.m_enabled = tree.Resolve(tree.Handle(item.m_index))->m_style.m_enabled &&
-                                 (item.m_command.m_action != Action::Undo || undo) &&
-                                 (item.m_command.m_action != Action::Redo || redo);
+                item.bounds = { _x, _y, _width, m_itemHeight };
+                _y += m_itemHeight;
+                item.enabled = tree.Resolve(tree.Handle(item.index))->style.enabled &&
+                               (item.command.action != Action::Undo || undo) &&
+                               (item.command.action != Action::Redo || redo);
             }
         }
     }
@@ -116,7 +143,7 @@ namespace FlintEngine::Editor
     {
         for (auto& menu : m_menus)
         {
-            if (menu.m_index == m_open)
+            if (menu.index == m_open)
             {
                 return &menu;
             }
@@ -127,7 +154,7 @@ namespace FlintEngine::Editor
     bool MenuBar::HeaderAt(const Tree& tree, si4 x, si4 y) const
     {
         return std::any_of(m_menus.begin(), m_menus.end(),
-                           [&](const Menu& menu) { return Inside(tree.Bounds(menu.m_index), x, y); });
+                           [&](const Menu& menu) { return Inside(tree.Bounds(menu.index), x, y); });
     }
 
     bool MenuBar::Open() const
@@ -139,7 +166,7 @@ namespace FlintEngine::Editor
     {
         if (Open())
         {
-            tree.Resolve(tree.Handle(m_open))->m_selected = false;
+            tree.Resolve(tree.Handle(m_open))->selected = false;
         }
         m_open = {};
         m_hover = {};
@@ -149,13 +176,13 @@ namespace FlintEngine::Editor
     {
         if (auto* _menu = Current())
         {
-            for (const auto& item : _menu->m_items)
+            for (const auto& item : _menu->items)
             {
-                if (Inside(item.m_bounds, x, y))
+                if (Inside(item.bounds, x, y))
                 {
-                    if (item.m_enabled)
+                    if (item.enabled)
                     {
-                        command = item.m_command;
+                        command = item.command;
                         Close(tree);
                     }
                     return true;
@@ -166,12 +193,12 @@ namespace FlintEngine::Editor
         Close(tree);
         for (const auto& menu : m_menus)
         {
-            if (Inside(tree.Bounds(menu.m_index), x, y))
+            if (Inside(tree.Bounds(menu.index), x, y))
             {
-                if (_previous != menu.m_index)
+                if (_previous != menu.index)
                 {
-                    m_open = menu.m_index;
-                    tree.Resolve(tree.Handle(m_open))->m_selected = true;
+                    m_open = menu.index;
+                    tree.Resolve(tree.Handle(m_open))->selected = true;
                 }
                 return true;
             }
@@ -179,29 +206,31 @@ namespace FlintEngine::Editor
         return _previous != Index{};
     }
 
-    void MenuBar::Move(Tree& tree, si4 x, si4 y)
+    bool MenuBar::Move(Tree& tree, si4 x, si4 y)
     {
         if (!Open())
         {
-            return;
+            return false;
         }
         for (const auto& menu : m_menus)
         {
-            if (menu.m_index != m_open && Inside(tree.Bounds(menu.m_index), x, y))
+            if (menu.index != m_open && Inside(tree.Bounds(menu.index), x, y))
             {
                 Command _unused;
                 Press(tree, x, y, _unused);
-                return;
+                return true;
             }
         }
+        const auto _previous = m_hover;
         m_hover = {};
-        for (const auto& item : Current()->m_items)
+        for (const auto& item : Current()->items)
         {
-            if (item.m_enabled && Inside(item.m_bounds, x, y))
+            if (item.enabled && Inside(item.bounds, x, y))
             {
-                m_hover = item.m_index;
+                m_hover = item.index;
             }
         }
+        return _previous != m_hover;
     }
 
     void MenuBar::Navigate(Tree& tree, si4 horizontal, si4 vertical)
@@ -215,16 +244,16 @@ namespace FlintEngine::Editor
             const auto _count = static_cast<si4>(m_menus.size());
             const auto _index = Open() ? static_cast<si4>(Current() - m_menus.data()) : 0;
             Close(tree);
-            m_open = m_menus[(_index + horizontal + _count) % _count].m_index;
-            tree.Resolve(tree.Handle(m_open))->m_selected = true;
+            m_open = m_menus[(_index + horizontal + _count) % _count].index;
+            tree.Resolve(tree.Handle(m_open))->selected = true;
             vertical = 1;
         }
-        const auto& _items = Current()->m_items;
+        const auto& _items = Current()->items;
         const auto _count = static_cast<si4>(_items.size());
         si4 _index = vertical < 0 ? 0 : -1;
         for (si4 i = 0; i < _count; ++i)
         {
-            if (_items[i].m_index == m_hover)
+            if (_items[i].index == m_hover)
             {
                 _index = i;
                 break;
@@ -233,9 +262,9 @@ namespace FlintEngine::Editor
         for (si4 i = 0; i < _count; ++i)
         {
             _index = (_index + vertical + _count) % _count;
-            if (_items[_index].m_enabled)
+            if (_items[_index].enabled)
             {
-                m_hover = _items[_index].m_index;
+                m_hover = _items[_index].index;
                 break;
             }
         }
@@ -245,33 +274,110 @@ namespace FlintEngine::Editor
     {
         if (const auto* _menu = Current())
         {
-            for (const auto& item : _menu->m_items)
+            for (const auto& item : _menu->items)
             {
-                if (item.m_index == m_hover && item.m_enabled)
+                if (item.index == m_hover && item.enabled)
                 {
                     Close(tree);
-                    return item.m_command;
+                    return item.command;
                 }
             }
         }
         return {};
     }
 
-    void MenuBar::Emit(DrawCommandBuffer& buffer) const
+    Rect MenuBar::ActiveHeader(const Tree& tree) const
+    {
+        return Open() ? tree.Bounds(m_open) : Rect{};
+    }
+
+    Rect MenuBar::PopupBounds()
+    {
+        const auto* _menu = Current();
+        if (!_menu || _menu->items.empty())
+        {
+            return {};
+        }
+        auto _rect = _menu->items.front().bounds;
+        _rect.height = static_cast<si4>(_menu->items.size()) * m_itemHeight;
+        return _rect;
+    }
+
+    void MenuBar::PositionPopup(si4 x, si4 y)
+    {
+        if (auto* _menu = Current())
+        {
+            for (auto& item : _menu->items)
+            {
+                item.bounds.x = x;
+                item.bounds.y = y;
+                y += m_itemHeight;
+            }
+        }
+    }
+
+    std::vector<MenuBar::Entry> MenuBar::Entries(const Definition& source) const
+    {
+        std::vector<Entry> _entries;
+        for (const auto& menu : m_menus)
+        {
+            for (const auto& item : menu.items)
+            {
+                _entries.push_back({ item.id, source.strings.at(item.title.value) });
+            }
+        }
+        return _entries;
+    }
+
+    Command MenuBar::Lookup(const Shortcuts& shortcuts, const Utf8Text& key) const
     {
         for (const auto& menu : m_menus)
         {
-            if (menu.m_index != m_open)
+            for (const auto& item : menu.items)
             {
-                continue;
+                const auto _keys = shortcuts.ActiveKeys(item.id);
+                if (item.enabled && std::ranges::find(_keys, key) != _keys.end())
+                {
+                    return item.command;
+                }
             }
-            for (const auto& item : menu.m_items)
+        }
+        return {};
+    }
+
+    void MenuBar::EmitPopup(DrawCommandBuffer& buffer, const Tree& tree, const Shortcuts& shortcuts)
+    {
+        buffer.commands.clear();
+        const auto* _menu = Current();
+        if (!_menu)
+        {
+            return;
+        }
+        si4 _y = 0;
+        for (const auto& item : _menu->items)
+        {
+            const Rect _row{ 0, _y, item.bounds.width, m_itemHeight };
+            auto _style = tree.StyleOf("popupItem");
+            if (!item.enabled)
             {
-                const auto _bg = item.m_index == m_hover ? Color32{ 36, 88, 100, 255 } : Color32{ 49, 55, 65, 255 };
-                const auto _fg = item.m_enabled ? Color32{ 236, 241, 248, 255 } : Color32{ 132, 139, 150, 255 };
-                buffer.m_commands.emplace_back(DrawRectangle{ item.m_bounds, _bg });
-                buffer.m_commands.emplace_back(TextCommand{ item.m_bounds, _fg, item.m_title });
+                _style.color = tree.StyleOf("popupDisabled").color;
             }
+            const bool _hover = item.index == m_hover;
+            auto _label = _row;
+            const auto _keys = shortcuts.ActiveKeys(item.id);
+            if (!_keys.empty())
+            {
+                _label.width /= 2;
+                const Rect _key{ _label.width, _y, _row.width - _label.width, m_itemHeight };
+                auto _hint = std::string(_keys.front().View());
+                if (_keys.size() > 1)
+                {
+                    _hint += "  +" + std::to_string(_keys.size() - 1);
+                }
+                buffer.Add(_key, _style, std::make_shared<const Utf8Text>(std::move(_hint)), _hover);
+            }
+            buffer.Add(_label, _style, item.title, _hover);
+            _y += m_itemHeight;
         }
     }
 }

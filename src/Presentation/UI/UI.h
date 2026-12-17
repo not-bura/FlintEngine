@@ -1,5 +1,7 @@
 #pragma once
 #include "Domain/Color/Color.h"
+#include "Domain/UTF8/Utf8Text.h"
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -10,116 +12,121 @@ namespace FlintEngine::UI
 {
     struct Rect
     {
-        si4 m_x, m_y, m_width, m_height;
+        si4 x, y, width, height;
     };
 
     struct Index
     {
-        ui4 m_value = ~ui4{};
+        ui4 value = ~ui4{};
         bool operator==(const Index&) const = default;
     };
 
     struct ElementHandle
     {
-        Index m_index;
-        ui8 m_generation = 0;
+        Index index;
+        ui8 generation = 0;
         bool operator==(const ElementHandle&) const = default;
     };
 
     struct StringId
     {
-        ui4 m_value = 0;
+        ui4 value = 0;
     };
 
     struct Pixels
     {
-        si4 m_value;
+        si4 value;
     };
 
     struct Percent
     {
-        sf4 m_value;
+        sf4 value;
     };
 
     using Value = std::variant<bool, si4, sf4, Pixels, Percent, Color32, StringId>;
 
     struct Property
     {
-        StringId m_name;
-        Value m_value;
+        StringId name;
+        Value value;
     };
 
     struct Element
     {
-        Index m_parent;
-        StringId m_type, m_id, m_text;
-        ui4 m_classStart = 0, m_classCount = 0;
-        ui4 m_propertyStart = 0, m_propertyCount = 0;
+        Index parent;
+        StringId type, id, text;
+        ui4 classStart = 0, classCount = 0;
+        ui4 propertyStart = 0, propertyCount = 0;
     };
 
     // NOTE: Store parents before children, in paint order.
     struct Definition
     {
-        std::vector<std::string> m_strings{ "" };
-        std::vector<Element> m_elements;
-        std::vector<StringId> m_classes;
-        std::vector<Property> m_properties;
+        std::vector<Utf8Text> strings{ Utf8Text{} };
+        std::vector<Element> elements;
+        std::vector<StringId> classes;
+        std::vector<Property> properties;
 
         StringId AddString(std::string text);
-        const std::string& Get(StringId id) const;
+        std::string_view Get(StringId id) const;
     };
 
     struct Style
     {
-        Color32 m_background{ 31, 35, 43, 255 };
-        Color32 m_color{ 134, 207, 211, 255 };
-        std::variant<std::monostate, Pixels, Percent> m_width, m_height;
-        bool m_horizontal = false;
-        bool m_enabled = true;
+        Color32 background{ 31, 35, 43, 255 };
+        Color32 color{ 134, 207, 211, 255 };
+        std::variant<std::monostate, Pixels, Percent> width, height;
+        si4 PixelHeight(si4 fallback) const;
+        si4 PixelWidth(si4 fallback) const;
+        bool horizontal = false;
+        bool enabled = true;
     };
 
-    using Text = std::variant<StringId, std::shared_ptr<const std::string>>;
+    using Text = std::variant<StringId, std::shared_ptr<const Utf8Text>>;
 
     struct State
     {
-        std::optional<Rect> m_placement;
-        Style m_style;
-        Text m_text;
-        bool m_selected = false;
+        std::optional<Rect> placement;
+        Style style;
+        Text text;
+        bool selected = false;
     };
 
     struct DrawRectangle
     {
-        Rect m_bounds;
-        Color32 m_color;
+        Rect bounds;
+        Color32 color;
     };
 
     struct TextCommand
     {
-        Rect m_bounds;
-        Color32 m_color;
-        Text m_text;
+        Rect bounds;
+        Color32 color;
+        Text text;
     };
 
     using DrawCommand = std::variant<DrawRectangle, TextCommand>;
 
     struct DrawCommandBuffer
     {
-        std::shared_ptr<const Definition> m_source;
-        std::vector<DrawCommand> m_commands;
+        std::shared_ptr<const Definition> source;
+        std::vector<DrawCommand> commands;
+        void Add(Rect bounds, const Style& style, Text text = StringId{}, bool selected = false);
     };
 
     class Tree
     {
         struct Layout
         {
-            Rect m_bounds{};
-            si4 m_free = 0, m_flexible = 0, m_offset = 0;
+            Rect bounds{};
+            si4 free = 0, flexible = 0, offset = 0;
         };
 
         std::shared_ptr<const Definition> m_source;
         ui8 m_generation;
         std::vector<State> m_states;
+        std::map<std::string_view, Index, std::less<>> m_ids;
+        std::vector<bool> m_templates;
         std::vector<Layout> m_layouts;
         std::vector<Index> m_first, m_next;
 
@@ -131,6 +138,8 @@ namespace FlintEngine::UI
         ElementHandle Handle(Index index) const;
         State* Resolve(ElementHandle handle);
         Rect Bounds(Index index) const;
+        Rect BoundsOf(std::string_view id) const;
+        const Style& StyleOf(std::string_view id) const;
         void Arrange(Rect bounds);
         ElementHandle HitTest(si4 x, si4 y) const;
         void Emit(DrawCommandBuffer& buffer) const;

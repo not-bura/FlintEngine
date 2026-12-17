@@ -6,7 +6,7 @@ namespace FlintEngine
 {
     struct MeshData
     {
-        std::vector<Vertex3D> m_vertices;
-        std::vector<ui4> m_indices;
+        std::vector<Vertex3D> vertices;
+        std::vector<ui4> indices;
     };
 }

@@ -7,10 +7,10 @@ namespace FlintEngine
 {
     template <> struct XYTraits<Point2D>
     {
-        using XType = decltype(Point2D::m_x);
-        using YType = decltype(Point2D::m_y);
-        static constexpr auto m_xOffset = offsetof(Point2D, m_x);
-        static constexpr auto m_yOffset = offsetof(Point2D, m_y);
+        using XType = decltype(Point2D::x);
+        using YType = decltype(Point2D::y);
+        static constexpr auto m_xOffset = offsetof(Point2D, x);
+        static constexpr auto m_yOffset = offsetof(Point2D, y);
     };
 
     template <> struct XYTraits<Vector2>

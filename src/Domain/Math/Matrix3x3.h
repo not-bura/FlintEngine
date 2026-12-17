@@ -8,7 +8,7 @@ namespace FlintEngine
     // NOTE: Column-major homogeneous coordinates. The rightmost transform runs first.
     struct Matrix3x3
     {
-        float m_values[9] =
+        float values[9] =
         {
             1, 0, 0,
             0, 1, 0,
@@ -17,7 +17,7 @@ namespace FlintEngine
 
         constexpr bool IsAffine() const noexcept
         {
-            return m_values[2] == 0 && m_values[5] == 0 && m_values[8] == 1;
+            return values[2] == 0 && values[5] == 0 && values[8] == 1;
         }
 
         static constexpr Matrix3x3 Translation(float x, float y) noexcept
@@ -40,13 +40,13 @@ namespace FlintEngine
         constexpr Matrix3x3 operator*(const Matrix3x3& rhs) const noexcept
         {
             Matrix3x3 _result;
-            const auto& _b = rhs.m_values;
+            const auto& _b = rhs.values;
             for (int i = 0; i < 9; i += 3)
             {
                 for (int j = 0; j < 3; ++j)
                 {
-                    _result.m_values[i + j] = m_values[j] * _b[i] + m_values[j + 3] * _b[i + 1] +
-                                              m_values[j + 6] * _b[i + 2];
+                    _result.values[i + j] = values[j] * _b[i] + values[j + 3] * _b[i + 1] +
+                                              values[j + 6] * _b[i + 2];
                 }
             }
             return _result;
@@ -56,8 +56,8 @@ namespace FlintEngine
         {
             return
             {
-                m_values[0] * p.m_x + m_values[3] * p.m_y + m_values[6],
-                m_values[1] * p.m_x + m_values[4] * p.m_y + m_values[7]
+                values[0] * p.x + values[3] * p.y + values[6],
+                values[1] * p.x + values[4] * p.y + values[7]
             };
         }
 
@@ -65,8 +65,8 @@ namespace FlintEngine
         {
             return
             {
-                m_values[0] * v.m_x + m_values[3] * v.m_y,
-                m_values[1] * v.m_x + m_values[4] * v.m_y
+                values[0] * v.x + values[3] * v.y,
+                values[1] * v.x + values[4] * v.y
             };
         }
     };

@@ -1,9 +1,9 @@
 #pragma once
-#include <filesystem>
+#include "Domain/IO/Path.h"
 #include <string>
 
 namespace FlintEngine::IO
 {
-    std::filesystem::path ExecutableDirectory();
-    std::string ReadText(const std::filesystem::path& path);
+    Path ExecutableDirectory();
+    Utf8Text ReadText(const Path& path);
 }

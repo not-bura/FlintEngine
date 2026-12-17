@@ -1,0 +1,19 @@
+row
+    @ height 26px
+    button#projectUp "Up"
+        @ width 54px
+    button#projectRefresh "Refresh"
+        @ width 88px
+    label#projectPath
+        @ color #dce4ef
+list#assetList
+    @ background #191e26
+    template#assetRow
+        @ height 23px
+        @ background #202631
+        @ color #dce4ef
+    template#folderRow
+        @ color #edc378
+label#projectInfo
+    @ height 26px
+    @ background #292f38

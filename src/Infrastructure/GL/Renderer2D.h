@@ -1,5 +1,5 @@
 #pragma once
-#include "Domain/Color/Color.h"
+#include "Domain/Graphics/MaskVertex.h"
 #include "Domain/Math/Matrix3x3.h"
 #include "Domain/Type.h"
 #include <vector>
@@ -8,15 +8,8 @@ namespace FlintEngine
 {
     struct Vertex2D
     {
-        Point2D m_position;
-        Color01 m_color;
-    };
-
-    struct MaskVertex
-    {
-        Point2D m_position;
-        Color01 m_color;
-        Point2D m_uv;
+        Point2D position;
+        Color01 color;
     };
 
     class Renderer2D

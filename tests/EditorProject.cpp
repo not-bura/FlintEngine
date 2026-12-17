@@ -1,0 +1,118 @@
+#include "Infrastructure/IO/ProjectFiles.h"
+#include "Infrastructure/IO/TextFile.h"
+#include <windows.h>
+#include <stdexcept>
+#include <iostream>
+
+using namespace FlintEngine;
+using namespace FlintEngine::Editor;
+
+namespace
+{
+    void Check(bool value, const char* message)
+    {
+        if (!value)
+        {
+            throw std::runtime_error(message);
+        }
+    }
+
+    void Run(const std::filesystem::path& root)
+    {
+        IO::ProjectFiles _files;
+        Check(IO::ProjectFiles::RecoveryDirectory() == IO::ExecutableDirectory().Join(Utf8Text("Recovery")),
+              "Recovery location");
+        const auto _recovery = Path::FromNative(root / "Recovery");
+        const auto _first = Path::FromNative(root / L"テスト.flint");
+        const auto _other = Path::FromNative(root / "Second.flint");
+        SceneSession _scene;
+        ProjectSession _project(_scene, _files, _recovery);
+        Check(!_scene.Active() && !_project.Dirty(), "Expected Empty");
+        _scene = SceneSession{};
+        _scene.Select(2);
+        _scene.Change({ { 7.5f, 0, 0 } });
+        _project.Save(_first, true);
+        Check(_scene.Selected().id == "camera" && !_project.Dirty(), "New project");
+        _scene.Change({ { 6, 2, 1 } });
+        _project.Open({});
+        Check(_scene.Selected().id == "cube" && _scene.Selected().transform.position.X == 7.5f, "Draft lost");
+        SceneSession _restored;
+        ProjectSession _next(_restored, _files, _recovery);
+        Check(_scene.Snapshot() == _restored.Snapshot(), "Restart");
+        const auto _moved = root / "Moved";
+        std::filesystem::create_directory(_moved);
+        std::filesystem::copy(_recovery.Native(), _moved / "Recovery", std::filesystem::copy_options::recursive);
+        std::filesystem::copy_file(_first.Native(), _moved / _first.Native().filename());
+        SceneSession _portable;
+        ProjectSession _copy(_portable, _files, Path::FromNative(_moved / "Recovery"));
+        Check(_portable.Snapshot() == _scene.Snapshot(), "Moved Empty draft");
+        _copy.Open(Path::FromNative(_moved / _first.Native().filename()));
+        Check(_copy.Dirty() && _portable.Selected().transform.position.X == 6, "Moved project draft");
+        _next.Open(_first);
+        Check(_next.Dirty() && _restored.Selected().transform.position.X == 6, "Recover project");
+        Check(SceneSession::Restore(_files.Read(_first)).Selected().transform.position.X == 0, "Implicit save");
+        _next.Save(_first);
+        Check(!_next.Dirty(), "Save");
+        _restored.Create(true);
+        _restored.Rename(Utf8Text("子オブジェクト"));
+        _next.Checkpoint();
+        _next.Open({});
+        _next.Open(_first);
+        Check(_restored.Selected().depth == 1 && _restored.Selected().name == "子オブジェクト", "Recover hierarchy");
+        _next.Save(_first);
+        Check(SceneSession::Restore(_files.Read(_first)).Snapshot() == _restored.Snapshot(), "Save hierarchy");
+        _next.Open({});
+        _next.Save(_other);
+        _next.Open({});
+        Check(!_restored.Active(), "Promoted draft still active");
+        _next.Open(_other);
+        Check(_restored.Selected().id == "cube", "Save As");
+        _files.Write(_recovery.Join(Utf8Text("Empty.draft")), Utf8Text("broken draft"), true);
+        SceneSession _clean;
+        ProjectSession _fresh(_clean, _files, _recovery);
+        Check(!_clean.Active() && !_files.Exists(_recovery.Join(Utf8Text("Empty.draft"))),
+              "Broken draft blocked startup");
+        const auto _bad = Path::FromNative(root / "Invalid.flint");
+        _files.Write(_bad, Utf8Text("FlintProject 1 1 500"), false);
+        for (auto create : { true, false })
+        {
+            try
+            {
+                if (create)
+                {
+                    _next.Save(_first, true);
+                }
+                else
+                {
+                    _next.Open(_bad);
+                }
+                throw std::logic_error("Invalid operation accepted");
+            }
+            catch (const std::runtime_error&)
+            {
+                Check(_next.File() == _other && _restored.Selected().id == "cube", "Lost active project");
+            }
+        }
+    }
+}
+
+int main()
+{
+    const auto _root =
+        std::filesystem::temp_directory_path() / ("FlintProjectTest-" + std::to_string(GetCurrentProcessId()));
+    if (!std::filesystem::create_directory(_root))
+    {
+        return 1;
+    }
+    try
+    {
+        Run(_root);
+    }
+    catch (const std::exception& error)
+    {
+        std::cerr << error.what() << '\n';
+        return 2;
+    }
+    std::filesystem::remove_all(_root);
+    return 0;
+}

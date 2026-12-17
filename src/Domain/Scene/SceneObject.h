@@ -1,14 +1,15 @@
 #pragma once
 #include "Domain/Scene/Transform.h"
-#include <string>
+#include "Domain/UTF8/Utf8Text.h"
 
 namespace FlintEngine
 {
     struct SceneObject
     {
-        std::string m_id;
-        std::string m_name;
-        std::string m_component;
-        Transform m_transform;
+        Utf8Text id;
+        Utf8Text name;
+        Utf8Text component;
+        Transform transform;
+        ui4 depth = 0;
     };
 }

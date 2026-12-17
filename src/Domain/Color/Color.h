@@ -29,32 +29,32 @@ namespace FlintEngine
 
     struct Color24
     {
-        ui1 m_r, m_g, m_b;
+        ui1 r, g, b;
     };
 
     struct Color32
     {
-        ui1 m_r, m_g, m_b, m_a;
+        ui1 r, g, b, a;
 
         constexpr Color32(ui1 r, ui1 g, ui1 b, ui1 a) noexcept
-            : m_r(r)
-            , m_g(g)
-            , m_b(b)
-            , m_a(a)
+            : r(r)
+            , g(g)
+            , b(b)
+            , a(a)
         {
         }
 
         constexpr Color32(Color24 color, ui1 a) noexcept
-            : m_r(color.m_r)
-            , m_g(color.m_g)
-            , m_b(color.m_b)
-            , m_a(a)
+            : r(color.r)
+            , g(color.g)
+            , b(color.b)
+            , a(a)
         {
         }
 
         constexpr Color24 ToColor24() const noexcept
         {
-            return { m_r, m_g, m_b };
+            return { r, g, b };
         }
     };
 
@@ -73,17 +73,17 @@ namespace FlintEngine
         }
 
         constexpr explicit Color01(Color32 c) noexcept
-            : m_r(ColorDetail::Normalize(c.m_r))
-            , m_g(ColorDetail::Normalize(c.m_g))
-            , m_b(ColorDetail::Normalize(c.m_b))
-            , m_a(ColorDetail::Normalize(c.m_a))
+            : m_r(ColorDetail::Normalize(c.r))
+            , m_g(ColorDetail::Normalize(c.g))
+            , m_b(ColorDetail::Normalize(c.b))
+            , m_a(ColorDetail::Normalize(c.a))
         {
         }
 
         constexpr Color01(Color24 c, float a) noexcept
-            : m_r(ColorDetail::Normalize(c.m_r))
-            , m_g(ColorDetail::Normalize(c.m_g))
-            , m_b(ColorDetail::Normalize(c.m_b))
+            : m_r(ColorDetail::Normalize(c.r))
+            , m_g(ColorDetail::Normalize(c.g))
+            , m_b(ColorDetail::Normalize(c.b))
             , m_a(ColorDetail::Saturate(a))
         {
         }
@@ -134,13 +134,13 @@ namespace FlintEngine
 
     struct ColorHDR
     {
-        float m_r, m_g, m_b, m_a;
+        float r, g, b, a;
 
         constexpr ColorHDR(float r, float g, float b, float a) noexcept
-            : m_r(r)
-            , m_g(g)
-            , m_b(b)
-            , m_a(a)
+            : r(r)
+            , g(g)
+            , b(b)
+            , a(a)
         {
         }
 
@@ -149,9 +149,9 @@ namespace FlintEngine
         {
             return
             {
-                ColorDetail::Normalize(c.m_r),
-                ColorDetail::Normalize(c.m_g),
-                ColorDetail::Normalize(c.m_b),
+                ColorDetail::Normalize(c.r),
+                ColorDetail::Normalize(c.g),
+                ColorDetail::Normalize(c.b),
                 a
             };
         }
@@ -160,10 +160,10 @@ namespace FlintEngine
         {
             return
             {
-                ColorDetail::Normalize(c.m_r),
-                ColorDetail::Normalize(c.m_g),
-                ColorDetail::Normalize(c.m_b),
-                ColorDetail::Normalize(c.m_a)
+                ColorDetail::Normalize(c.r),
+                ColorDetail::Normalize(c.g),
+                ColorDetail::Normalize(c.b),
+                ColorDetail::Normalize(c.a)
             };
         }
 
@@ -171,9 +171,9 @@ namespace FlintEngine
         {
             return
             {
-                ColorDetail::PackHDR(m_r),
-                ColorDetail::PackHDR(m_g),
-                ColorDetail::PackHDR(m_b)
+                ColorDetail::PackHDR(r),
+                ColorDetail::PackHDR(g),
+                ColorDetail::PackHDR(b)
             };
         }
 
@@ -181,10 +181,10 @@ namespace FlintEngine
         {
             return
             {
-                ColorDetail::PackHDR(m_r),
-                ColorDetail::PackHDR(m_g),
-                ColorDetail::PackHDR(m_b),
-                ColorDetail::PackHDR(m_a)
+                ColorDetail::PackHDR(r),
+                ColorDetail::PackHDR(g),
+                ColorDetail::PackHDR(b),
+                ColorDetail::PackHDR(a)
             };
         }
         // clang-format on
@@ -196,7 +196,7 @@ namespace FlintEngine
 
         constexpr Color01 Saturated() const noexcept
         {
-            return { m_r, m_g, m_b, m_a };
+            return { r, g, b, a };
         }
     };
 

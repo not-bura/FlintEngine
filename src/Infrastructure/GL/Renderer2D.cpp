@@ -16,7 +16,7 @@ namespace FlintEngine
     void Renderer2D::SetTransform(const Matrix3x3& transform)
     {
         if (!transform.IsAffine() ||
-            !std::ranges::all_of(transform.m_values, [](float value) { return std::isfinite(value); }))
+            !std::ranges::all_of(transform.values, [](float value) { return std::isfinite(value); }))
         {
             throw std::invalid_argument("Expected an affine 2D transform");
         }
@@ -42,14 +42,14 @@ namespace FlintEngine
 
     void Renderer2D::Rect(Point2D p, float width, float height, Color01 color)
     {
-        Point2D _q{ p.m_x + width, p.m_y + height };
+        Point2D _q{ p.x + width, p.y + height };
 
-        Quad(p, { _q.m_x, p.m_y }, _q, { p.m_x, _q.m_y }, color);
+        Quad(p, { _q.x, p.y }, _q, { p.x, _q.y }, color);
     }
 
     void Renderer2D::Line(Point2D a, Point2D b, float width, Color01 color)
     {
-        float _dx = b.m_x - a.m_x, _dy = b.m_y - a.m_y;
+        float _dx = b.x - a.x, _dy = b.y - a.y;
 
         float _length = std::hypot(_dx, _dy);
         if (!_length || width <= 0)
@@ -60,8 +60,8 @@ namespace FlintEngine
         // NOTE: Offset both sides by half the stroke width along the normal.
         float _x = -_dy * width / (2 * _length), _y = _dx * width / (2 * _length);
 
-        Quad({ a.m_x + _x, a.m_y + _y }, { a.m_x - _x, a.m_y - _y }, { b.m_x - _x, b.m_y - _y },
-             { b.m_x + _x, b.m_y + _y }, color);
+        Quad({ a.x + _x, a.y + _y }, { a.x - _x, a.y - _y }, { b.x - _x, b.y - _y },
+             { b.x + _x, b.y + _y }, color);
     }
 
     void Renderer2D::Circle(Point2D center, float radius, Color01 color, unsigned segments)
@@ -77,7 +77,7 @@ namespace FlintEngine
         for (unsigned i = 0; i < segments; ++i)
         {
             float _angle = 2 * std::numbers::pi_v<float> * i / segments;
-            const Point2D _point{ center.m_x + radius * std::cos(_angle), center.m_y + radius * std::sin(_angle) };
+            const Point2D _point{ center.x + radius * std::cos(_angle), center.y + radius * std::sin(_angle) };
             m_vertices.push_back({ Position(_point), color });
 
             // NOTE: Close the fan by reusing the first rim vertex.

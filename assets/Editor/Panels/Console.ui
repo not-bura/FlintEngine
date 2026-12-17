@@ -1,0 +1,14 @@
+row
+    @ height 26px
+    button#clearLog "Clear"
+        @ width 76px
+    button#filterLog "All"
+        @ width 110px
+    label#logCount
+list#logList
+    @ background #191e26
+    template#logRow
+        @ height 23px
+        @ color #b5dac6
+    template#errorRow
+        @ color #ff8d8d

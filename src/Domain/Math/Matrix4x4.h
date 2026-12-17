@@ -8,7 +8,7 @@ namespace FlintEngine
     // NOTE: Column vectors, matching GLSL mat4. Keep 4-byte alignment for packed push constants.
     struct Matrix4x4
     {
-        float m_values[16] =
+        float values[16] =
         {
             1, 0, 0, 0,
             0, 1, 0, 0,
@@ -18,14 +18,14 @@ namespace FlintEngine
 
         constexpr bool IsAffine() const noexcept
         {
-            return m_values[3] == 0 && m_values[7] == 0 && m_values[11] == 0 && m_values[15] == 1;
+            return values[3] == 0 && values[7] == 0 && values[11] == 0 && values[15] == 1;
         }
 
         constexpr void SetTranslation(float x, float y, float z) noexcept
         {
-            m_values[12] = x;
-            m_values[13] = y;
-            m_values[14] = z;
+            values[12] = x;
+            values[13] = y;
+            values[14] = z;
         }
 
         static constexpr Matrix4x4 Translation(float x, float y, float z) noexcept
@@ -38,9 +38,9 @@ namespace FlintEngine
         static constexpr Matrix4x4 Scale(float x, float y, float z) noexcept
         {
             Matrix4x4 _result;
-            _result.m_values[0] = x;
-            _result.m_values[5] = y;
-            _result.m_values[10] = z;
+            _result.values[0] = x;
+            _result.values[5] = y;
+            _result.values[10] = z;
             return _result;
         }
 
@@ -64,9 +64,9 @@ namespace FlintEngine
         {
             return
             {
-                m_values[0] * v.X + m_values[4] * v.Y + m_values[8] * v.Z,
-                m_values[1] * v.X + m_values[5] * v.Y + m_values[9] * v.Z,
-                m_values[2] * v.X + m_values[6] * v.Y + m_values[10] * v.Z
+                values[0] * v.X + values[4] * v.Y + values[8] * v.Z,
+                values[1] * v.X + values[5] * v.Y + values[9] * v.Z,
+                values[2] * v.X + values[6] * v.Y + values[10] * v.Z
             };
         }
 
@@ -74,9 +74,9 @@ namespace FlintEngine
         {
             return
             {
-                m_values[0] * p.X + m_values[4] * p.Y + m_values[8] * p.Z + m_values[12],
-                m_values[1] * p.X + m_values[5] * p.Y + m_values[9] * p.Z + m_values[13],
-                m_values[2] * p.X + m_values[6] * p.Y + m_values[10] * p.Z + m_values[14]
+                values[0] * p.X + values[4] * p.Y + values[8] * p.Z + values[12],
+                values[1] * p.X + values[5] * p.Y + values[9] * p.Z + values[13],
+                values[2] * p.X + values[6] * p.Y + values[10] * p.Z + values[14]
             };
         }
 
@@ -86,13 +86,13 @@ namespace FlintEngine
         constexpr Matrix4x4 MultiplyScalar(const Matrix4x4& rhs) const noexcept
         {
             Matrix4x4 _result;
-            const auto& _b = rhs.m_values;
+            const auto& _b = rhs.values;
             for (int i = 0; i < 16; i += 4)
             {
                 for (int j = 0; j < 4; ++j)
                 {
-                    _result.m_values[i + j] = m_values[j] * _b[i] + m_values[j + 4] * _b[i + 1] +
-                                              m_values[j + 8] * _b[i + 2] + m_values[j + 12] * _b[i + 3];
+                    _result.values[i + j] = values[j] * _b[i] + values[j + 4] * _b[i + 1] +
+                                              values[j + 8] * _b[i + 2] + values[j + 12] * _b[i + 3];
                 }
             }
             return _result;

@@ -9,27 +9,27 @@ namespace FlintEngine::Samples
         switch (key)
         {
         case 'M':
-            trace.m_material = trace.m_material == SphereMaterial::Glass    ? SphereMaterial::Mirror
-                               : trace.m_material == SphereMaterial::Mirror ? SphereMaterial::Matte
+            trace.material = trace.material == SphereMaterial::Glass    ? SphereMaterial::Mirror
+                               : trace.material == SphereMaterial::Mirror ? SphereMaterial::Matte
                                                                             : SphereMaterial::Glass;
             break;
         case 'U':
-            trace.m_ior = trace.m_ior == 1.5f ? 1.33f : trace.m_ior == 1.33f ? 2.4f : 1.5f;
+            trace.ior = trace.ior == 1.5f ? 1.33f : trace.ior == 1.33f ? 2.4f : 1.5f;
             break;
         case 'O':
-            trace.m_apertureRadius = trace.m_apertureRadius == 0.f ? 0.15f : 0.f;
+            trace.apertureRadius = trace.apertureRadius == 0.f ? 0.15f : 0.f;
             break;
         case 'Y':
-            trace.m_sampleLimit = trace.m_sampleLimit == 2048 ? 1 : trace.m_sampleLimit == 1 ? 64 : 2048;
+            trace.sampleLimit = trace.sampleLimit == 2048 ? 1 : trace.sampleLimit == 1 ? 64 : 2048;
             break;
         case 'I':
-            trace.m_bounces = trace.m_bounces == 8 ? 1 : trace.m_bounces == 1 ? 4 : 8;
+            trace.bounces = trace.bounces == 8 ? 1 : trace.bounces == 1 ? 4 : 8;
             break;
         case 'J':
-            trace.m_power = trace.m_power == 12.f ? 25.f : 12.f;
+            trace.power = trace.power == 12.f ? 25.f : 12.f;
             break;
         case 'L':
-            trace.m_lightSize = trace.m_lightSize == 0.46f ? 0.75f : 0.46f;
+            trace.lightSize = trace.lightSize == 0.46f ? 0.75f : 0.46f;
             break;
         default:
             return false;
@@ -45,12 +45,12 @@ namespace FlintEngine::Samples
         std::snprintf(_title, sizeof(_title),
                       "FlintEngine Window | Cornell | %s | %u/%u spp | %u diffuse | IOR %.2f | Lens "
                       "%.2f | %ux%u | %+.1f EV",
-                      _names[ui4(trace.m_material)], display.m_traceSamples, trace.m_sampleLimit, trace.m_bounces,
-                      trace.m_ior, trace.m_apertureRadius, display.m_sceneWidth, display.m_sceneHeight, exposure);
-        if (display.m_timings.m_valid)
+                      _names[ui4(trace.material)], display.traceSamples, trace.sampleLimit, trace.bounces,
+                      trace.ior, trace.apertureRadius, display.sceneWidth, display.sceneHeight, exposure);
+        if (display.timings.valid)
         {
             const auto _length = std::strlen(_title);
-            std::snprintf(_title + _length, sizeof(_title) - _length, " | Trace %.2f ms", display.m_timings.m_sceneMs);
+            std::snprintf(_title + _length, sizeof(_title) - _length, " | Trace %.2f ms", display.timings.sceneMs);
         }
         SetWindowTextA(window, _title);
     }

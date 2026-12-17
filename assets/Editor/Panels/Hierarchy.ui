@@ -1,0 +1,17 @@
+label#sceneTitle "Untitled"
+    @ height 28px
+    @ color #e1e5ea
+button#createScene "+  Create Scene"
+    @ height 28px
+row#objectTools
+    @ height 26px
+    button#addObject "+ New"
+    button#addChild "+ Child"
+    button#duplicateObject "Copy"
+    button#deleteObject "Delete"
+list#objectList
+    @ background #191e26
+    template#objectRow
+        @ height 25px
+        @ background #202631
+        @ color #dce4ef

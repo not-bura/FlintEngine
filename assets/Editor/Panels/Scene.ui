@@ -1,0 +1,9 @@
+row
+    @ height 26px
+    label "XY    /    1 unit per cell"
+        @ color #b8c3d0
+    label "Grid"
+        @ width 85px
+        @ color #b8c3d0
+viewport#grid
+    @ background #191e26

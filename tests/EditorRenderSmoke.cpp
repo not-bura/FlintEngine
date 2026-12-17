@@ -1,7 +1,9 @@
-#include "EditorRenderer.h"
+#include "Win32Renderer.h"
 #include "WorkspaceFile.h"
+#include "ShortcutPanel.h"
+#include "Infrastructure/IO/ProjectFiles.h"
 #include <chrono>
-#include <fstream>
+#include <algorithm>
 #include <iostream>
 
 using namespace FlintEngine;
@@ -9,21 +11,30 @@ using namespace FlintEngine::Editor;
 
 namespace
 {
-    void DrawFrames(HWND window, HDC target, HGDIOBJ previous, const char* preview)
+    void DrawFrames(HWND window)
     {
         SceneSession _session;
-        Workspace _workspace(LoadLayout(DefaultLayout()), _session);
+        const auto _source = LoadLayout(DefaultLayout());
+        Workspace _workspace(_source, _session);
         UI::DrawCommandBuffer _commands;
         _workspace.Arrange({ 0, 0, 1280, 800 });
         _workspace.Emit(_commands);
-        EditorRenderer _renderer(window);
+        const auto _text = CreateDirectWriteRasterizer();
+        for (const auto* _label : { "File", "Hierarchy and Inspector", "シーン" })
+        {
+            const auto _mask = _text->Rasterize(_label, 64);
+            if (_mask.width > 64 || std::ranges::none_of(_mask.coverage, [](ui1 a) { return a != 0; }))
+            {
+                throw std::runtime_error("Invalid text coverage");
+            }
+        }
+        auto _renderer = CreateWindowRenderer(window);
         const auto _draw = [&]()
         {
-            if (!_renderer.Draw(target, _commands) && !_renderer.Draw(target, _commands))
+            if (!_renderer->Draw(_commands) && !_renderer->Draw(_commands))
             {
                 throw std::runtime_error("No frame presented");
             }
-            GdiFlush();
         };
         _draw();
         constexpr si4 _frames = 30;
@@ -33,49 +44,22 @@ namespace
             _draw();
         }
         const std::chrono::duration<sf8, std::milli> _elapsed = std::chrono::steady_clock::now() - _start;
-        std::cout << _commands.m_commands.size() << " commands, " << _frames << " frames, "
+        std::cout << _commands.commands.size() << " commands, " << _frames << " frames, "
                   << _elapsed.count() / _frames << " ms/frame (submission including waits)\n";
 
-#ifdef FLINT_TEST_GDI
-        if (GetPixel(target, 10, 10) == CLR_INVALID)
-        {
-            throw std::runtime_error("Cannot read GDI output");
-        }
-        if (preview)
-        {
-            BITMAPINFO _info{};
-            _info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
-            _info.bmiHeader.biWidth = 1280;
-            _info.bmiHeader.biHeight = 800;
-            _info.bmiHeader.biPlanes = 1;
-            _info.bmiHeader.biBitCount = 32;
-            std::vector<ui4> _pixels(1280 * 800);
-            const auto _bitmap = static_cast<HBITMAP>(GetCurrentObject(target, OBJ_BITMAP));
-            SelectObject(target, previous);
-            if (GetDIBits(target, _bitmap, 0, 800, _pixels.data(), &_info, DIB_RGB_COLORS) != 800)
-            {
-                throw std::runtime_error("Cannot read GDI bitmap");
-            }
-            SelectObject(target, _bitmap);
-            BITMAPFILEHEADER _header{};
-            _header.bfType = 0x4d42;
-            _header.bfOffBits = sizeof(_header) + sizeof(_info.bmiHeader);
-            _header.bfSize = _header.bfOffBits + static_cast<DWORD>(_pixels.size() * sizeof(ui4));
-            std::ofstream _file(preview, std::ios::binary);
-            _file.exceptions(std::ios::badbit | std::ios::failbit);
-            _file.write(reinterpret_cast<const char*>(&_header), sizeof(_header));
-            _file.write(reinterpret_cast<const char*>(&_info.bmiHeader), sizeof(_info.bmiHeader));
-            _file.write(reinterpret_cast<const char*>(_pixels.data()), _pixels.size() * sizeof(ui4));
-        }
-#endif
         SetWindowPos(window, nullptr, 0, 0, 960, 600, SWP_NOZORDER | SWP_NOACTIVATE);
+        IO::ProjectFiles _files;
+        Shortcuts _keys(_files);
+        ShortcutPanel _panel(_keys);
+        _panel.Refresh(_workspace.menu, *_source);
+        _workspace.docking.Isolate(_panel.Panel());
         _workspace.Arrange({ 0, 0, 960, 600 });
-        _workspace.Emit(_commands);
+        _workspace.Emit(_commands, &_panel);
         _draw();
     }
 }
 
-int main(int count, char** args)
+int main()
 {
     const auto _window = CreateWindowW(L"STATIC", L"Editor renderer test", WS_POPUP, 0, 0, 1280, 800, nullptr, nullptr,
                                        GetModuleHandleW(nullptr), nullptr);
@@ -83,24 +67,24 @@ int main(int count, char** args)
     {
         return 1;
     }
-    const auto _dc = GetDC(_window);
-    const auto _target = CreateCompatibleDC(_dc);
-    const auto _bitmap = CreateCompatibleBitmap(_dc, 1280, 800);
-    const auto _previous = SelectObject(_target, _bitmap);
     si4 _result = 0;
     try
     {
-        DrawFrames(_window, _target, _previous, count == 2 ? args[1] : nullptr);
+        DrawFrames(_window);
+        SetWindowLongPtrW(_window, GWL_EXSTYLE,
+                          WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
+        if (!SetLayeredWindowAttributes(_window, 0, 162, LWA_ALPHA))
+        {
+            throw std::runtime_error("Cannot configure preview surface");
+        }
+        SetWindowPos(_window, nullptr, 0, 0, 1280, 800, SWP_NOZORDER | SWP_NOACTIVATE);
+        DrawFrames(_window);
     }
     catch (const std::exception& error)
     {
         std::cerr << error.what() << '\n';
         _result = 2;
     }
-    SelectObject(_target, _previous);
-    DeleteObject(_bitmap);
-    DeleteDC(_target);
-    ReleaseDC(_window, _dc);
     DestroyWindow(_window);
     return _result;
 }

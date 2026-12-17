@@ -7,26 +7,26 @@ namespace FlintEngine
 {
     struct Camera3D
     {
-        float m_x = 0;
-        float m_y = 0;
-        float m_z = 0;
-        float m_yaw = 0;
-        float m_pitch = 0;
-        float m_verticalFov = 1.04719755f;
+        float x = 0;
+        float y = 0;
+        float z = 0;
+        float yaw = 0;
+        float pitch = 0;
+        float verticalFov = 1.04719755f;
 
         // NOTE: Positive yaw turns right and positive pitch looks down.
         Matrix4x4 View() const noexcept
         {
-            const float _c = std::cos(m_yaw);
-            const float _s = std::sin(m_yaw);
-            const float _u = std::cos(m_pitch);
-            const float _v = std::sin(m_pitch);
-            const float _z = _s * m_x + _c * m_z;
+            const float _c = std::cos(yaw);
+            const float _s = std::sin(yaw);
+            const float _u = std::cos(pitch);
+            const float _v = std::sin(pitch);
+            const float _z = _s * x + _c * z;
             const Matrix4x4 _view
             {
                 {
                     _c, _s * _v, _s * _u, 0, 0, _u, -_v, 0, -_s, _c * _v, _c * _u, 0,
-                    _s * m_z - _c * m_x, -_u * m_y - _v * _z, _v * m_y - _u * _z, 1
+                    _s * z - _c * x, -_u * y - _v * _z, _v * y - _u * _z, 1
                 }
             };
             return _view;
@@ -40,12 +40,12 @@ namespace FlintEngine
 
         void Move(float right, float up, float forward) noexcept
         {
-            const float _c = std::cos(m_yaw);
-            const float _s = std::sin(m_yaw);
-            const float _horizontal = forward * std::cos(m_pitch);
-            m_x += right * _c + _horizontal * _s;
-            m_y += up - forward * std::sin(m_pitch);
-            m_z += -right * _s + _horizontal * _c;
+            const float _c = std::cos(yaw);
+            const float _s = std::sin(yaw);
+            const float _horizontal = forward * std::cos(pitch);
+            x += right * _c + _horizontal * _s;
+            y += up - forward * std::sin(pitch);
+            z += -right * _s + _horizontal * _c;
         }
     };
 }

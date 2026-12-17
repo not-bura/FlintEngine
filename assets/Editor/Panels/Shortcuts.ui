@@ -1,0 +1,27 @@
+row#shortcutHeader
+    @ height 30px
+    @ background #2c333e
+    @ color #7adbe5
+table#shortcutRows
+    @ background #1d2129
+    @ color #e4eaf1
+    template#shortcutRow
+        @ height 24px
+        @ width 164px
+        @ background #242932
+        @ color #94a1b2
+    template#shortcutLayer
+        @ width 42px
+    template#shortcutKey
+        @ width 36px
+        @ background #205563
+    template#shortcutAdd
+        @ width 30px
+    template#shortcutConflict
+        @ background #6a3134
+    template#shortcutRecording
+        @ background #5d4d2b
+label#shortcutFooter
+    @ height 24px
+    @ background #2c333e
+    @ color #7adbe5

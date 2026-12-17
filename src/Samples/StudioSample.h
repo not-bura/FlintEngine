@@ -30,7 +30,7 @@ namespace FlintEngine::Samples
         void RecordFocus();
 
     public:
-        RenderPipeline m_pipeline{};
+        RenderPipeline pipeline{};
 
         StudioSample(RenderContext& context, const Camera3D& camera, RenderPipeline::Pass3D lights);
         StudioSample(const StudioSample&) = delete;
@@ -39,7 +39,7 @@ namespace FlintEngine::Samples
         bool HandleKey(ui4 key);
         void SetShading(ShadingModel model)
         {
-            m_finish.m_shading = model;
+            m_finish.shading = model;
         }
     };
 }

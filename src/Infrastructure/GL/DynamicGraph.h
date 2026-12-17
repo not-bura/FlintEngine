@@ -22,24 +22,24 @@ namespace FlintEngine::RenderGraph
 
     struct TargetSize
     {
-        ui4 m_width = 0;
-        ui4 m_height = 0;
-        ui4 m_divisor = 1;
+        ui4 width = 0;
+        ui4 height = 0;
+        ui4 divisor = 1;
 
         constexpr bool operator==(const TargetSize&) const = default;
 
         constexpr bool IsValid() const noexcept
         {
-            return m_width && m_height ? m_divisor == 1 : !m_width && !m_height && m_divisor;
+            return width && height ? divisor == 1 : !width && !height && divisor;
         }
 
-        constexpr TargetSize Resolve(ui4 width, ui4 height) const noexcept
+        constexpr TargetSize Resolve(ui4 inputWidth, ui4 inputHeight) const noexcept
         {
-            if (m_width)
+            if (width)
             {
                 return *this;
             }
-            return { 1 + (width - 1) / m_divisor, 1 + (height - 1) / m_divisor };
+            return { 1 + (inputWidth - 1) / divisor, 1 + (inputHeight - 1) / divisor };
         }
     };
 
@@ -47,8 +47,8 @@ namespace FlintEngine::RenderGraph
 
     struct TextureDesc
     {
-        TargetSize m_size;
-        TargetFormat m_format = TargetFormat::RGBA16Float;
+        TargetSize size;
+        TargetFormat format = TargetFormat::RGBA16Float;
     };
 
     enum class PassKind
@@ -99,12 +99,12 @@ namespace FlintEngine::RenderGraph
 
         void UseGBuffer() requires (Kind == PassKind::Raster)
         {
-            m_pass.m_input = PostInput::RequireGBuffer;
+            m_pass.input = PostInput::RequireGBuffer;
         }
 
         void SetParameters(float x, float y = 0.f, float z = 0.f, float w = 0.f)
         {
-            m_pass = { m_pass.m_shader, { x, y, z, w }, m_pass.m_input };
+            m_pass = { m_pass.shader, { x, y, z, w }, m_pass.input };
         }
     };
 
@@ -113,23 +113,23 @@ namespace FlintEngine::RenderGraph
     public:
         struct Step
         {
-            PostPass m_pass{};
-            TargetSize m_size;
-            TargetFormat m_format;
+            PostPass pass{};
+            TargetSize size;
+            TargetFormat format;
             // NOTE: Zero selects the original scene. Other indices refer to earlier steps plus one.
-            std::array<size_t, 3> m_sources{};
-            PassKind m_kind = PassKind::Automatic;
-            size_t m_lastUse = 0;
-            size_t m_owner = 0;
+            std::array<size_t, 3> sources{};
+            PassKind kind = PassKind::Automatic;
+            size_t lastUse = 0;
+            size_t owner = 0;
 #ifdef _DEBUG
-            std::string m_name;
-            ui4 m_bindings = 0;
+            std::string name;
+            ui4 bindings = 0;
 #endif
         };
 
         TextureHandle CreateTexture(TextureDesc desc = {})
         {
-            return CreateTarget(desc.m_size, desc.m_format);
+            return CreateTarget(desc.size, desc.format);
         }
 
         template <class Setup>
@@ -171,7 +171,7 @@ namespace FlintEngine::RenderGraph
         void AddPass(Target output, PostPass pass, std::array<Target, 3> inputs = {})
         {
             auto& _node = m_nodes[Find(output)];
-            if (_node.m_pass.m_shader != PostShader::Invalid || pass.m_shader == PostShader::Invalid)
+            if (_node.pass.shader != PostShader::Invalid || pass.shader == PostShader::Invalid)
             {
                 throw std::invalid_argument("Expected one valid writer per target");
             }
@@ -186,33 +186,33 @@ namespace FlintEngine::RenderGraph
                     Find(input);
                 }
             }
-            _node.m_kind = PassKind::Automatic;
+            _node.kind = PassKind::Automatic;
 #ifdef _DEBUG
-            _node.m_name.clear();
-            _node.m_bindings = 7;
+            _node.name.clear();
+            _node.bindings = 7;
 #endif
-            _node.m_inputs = inputs;
-            _node.m_pass = pass;
+            _node.inputs = inputs;
+            _node.pass = pass;
             m_dirty = true;
         }
 
         void SetParameters(Target output, float x, float y = 0.f, float z = 0.f, float w = 0.f)
         {
             auto& _node = m_nodes[Find(output)];
-            if (_node.m_pass.m_shader == PostShader::Invalid)
+            if (_node.pass.shader == PostShader::Invalid)
             {
                 throw std::invalid_argument("Missing render target writer");
             }
-            _node.m_pass = { _node.m_pass.m_shader, { x, y, z, w }, _node.m_pass.m_input };
-            if (!m_dirty && _node.m_slot)
+            _node.pass = { _node.pass.shader, { x, y, z, w }, _node.pass.input };
+            if (!m_dirty && _node.slot)
             {
-                m_steps[_node.m_slot - 1].m_pass = _node.m_pass;
+                m_steps[_node.slot - 1].pass = _node.pass;
             }
         }
 
         void RemovePass(Target output)
         {
-            m_nodes[Find(output)].m_pass = {};
+            m_nodes[Find(output)].pass = {};
             m_dirty = true;
         }
 
@@ -229,7 +229,7 @@ namespace FlintEngine::RenderGraph
 
         std::span<const Step> Compile(bool deferred)
         {
-            if (!m_enabled || m_nodes.front().m_pass.m_shader == PostShader::Invalid)
+            if (!m_enabled || m_nodes.front().pass.shader == PostShader::Invalid)
             {
                 return {};
             }
@@ -258,20 +258,20 @@ namespace FlintEngine::RenderGraph
             for (size_t i = 0; i < _steps.size(); ++i)
             {
                 const auto& _step = _steps[i];
-                const auto _size = _step.m_size.Resolve(width, height);
-                const auto* _kind = _step.m_kind == PassKind::Compute ? "Compute"
-                                  : _step.m_kind == PassKind::Raster  ? "Raster"
+                const auto _size = _step.size.Resolve(width, height);
+                const auto* _kind = _step.kind == PassKind::Compute ? "Compute"
+                                  : _step.kind == PassKind::Raster  ? "Raster"
                                                                        : "Auto";
-                _text << i + 1 << ". " << _step.m_name << "  [" << _kind << "]  " << _size.m_width << " x "
-                      << _size.m_height << "\n    Inputs:";
-                for (ui4 j = 0; j < _step.m_sources.size(); ++j)
+                _text << i + 1 << ". " << _step.name << "  [" << _kind << "]  " << _size.width << " x "
+                      << _size.height << "\n    Inputs:";
+                for (ui4 j = 0; j < _step.sources.size(); ++j)
                 {
-                    if (_step.m_bindings & (1u << j))
+                    if (_step.bindings & (1u << j))
                     {
                         _text << "  t" << j << "=";
-                        if (_step.m_sources[j])
+                        if (_step.sources[j])
                         {
-                            _text << "#" << _step.m_sources[j];
+                            _text << "#" << _step.sources[j];
                         }
                         else
                         {
@@ -279,7 +279,7 @@ namespace FlintEngine::RenderGraph
                         }
                     }
                 }
-                if (!_step.m_bindings)
+                if (!_step.bindings)
                 {
                     _text << " none";
                 }
@@ -289,8 +289,8 @@ namespace FlintEngine::RenderGraph
                 }
                 else
                 {
-                    _images += _step.m_owner == i;
-                    _text << "    -> Image " << _step.m_owner + 1 << "    Last read: #" << _step.m_lastUse + 1
+                    _images += _step.owner == i;
+                    _text << "    -> Image " << _step.owner + 1 << "    Last read: #" << _step.lastUse + 1
                           << "\n\n";
                 }
             }
@@ -302,16 +302,16 @@ namespace FlintEngine::RenderGraph
     private:
         struct Writer
         {
-            Target m_target;
-            TargetSize m_size;
-            TargetFormat m_format = TargetFormat::RGBA16Float;
-            PostPass m_pass{};
-            std::array<Target, 3> m_inputs{};
-            size_t m_slot = 0;
-            PassKind m_kind = PassKind::Automatic;
+            Target target;
+            TargetSize size;
+            TargetFormat format = TargetFormat::RGBA16Float;
+            PostPass pass{};
+            std::array<Target, 3> inputs{};
+            size_t slot = 0;
+            PassKind kind = PassKind::Automatic;
 #ifdef _DEBUG
-            std::string m_name;
-            ui4 m_bindings = 0;
+            std::string name;
+            ui4 bindings = 0;
 #endif
         };
 
@@ -319,22 +319,22 @@ namespace FlintEngine::RenderGraph
         void Declare([[maybe_unused]] std::string_view name, PostShader shader, Setup&& setup)
         {
             PassBuilder<Kind> _builder;
-            _builder.m_pass.m_shader = shader;
+            _builder.m_pass.shader = shader;
             std::forward<Setup>(setup)(_builder);
             if (_builder.m_output == Target::Scene)
             {
                 throw std::invalid_argument("Graph pass has no output");
             }
             auto& _node = m_nodes[Find(_builder.m_output)];
-            if (Kind == PassKind::Compute && _node.m_format != TargetFormat::RGBA16Float)
+            if (Kind == PassKind::Compute && _node.format != TargetFormat::RGBA16Float)
             {
                 throw std::invalid_argument("Compute output must be RGBA16Float");
             }
             AddPass(_builder.m_output, _builder.m_pass, _builder.m_inputs);
-            _node.m_kind = Kind;
+            _node.kind = Kind;
 #ifdef _DEBUG
-            _node.m_name = name;
-            _node.m_bindings = _builder.m_bindings;
+            _node.name = name;
+            _node.bindings = _builder.m_bindings;
 #endif
         }
 
@@ -343,13 +343,13 @@ namespace FlintEngine::RenderGraph
             for (size_t i = 0; i < m_steps.size(); ++i)
             {
                 auto& _step = m_steps[i];
-                _step.m_owner = i;
-                _step.m_lastUse = i;
-                for (auto source : _step.m_sources)
+                _step.owner = i;
+                _step.lastUse = i;
+                for (auto source : _step.sources)
                 {
                     if (source)
                     {
-                        m_steps[source - 1].m_lastUse = i;
+                        m_steps[source - 1].lastUse = i;
                     }
                 }
             }
@@ -360,7 +360,7 @@ namespace FlintEngine::RenderGraph
             for (size_t i = 0; i + 1 < m_steps.size(); ++i)
             {
                 auto& _step = m_steps[i];
-                if (_step.m_kind == PassKind::Automatic)
+                if (_step.kind == PassKind::Automatic)
                 {
                     continue;
                 }
@@ -368,15 +368,15 @@ namespace FlintEngine::RenderGraph
                 for (auto& index : _live)
                 {
                     const auto& _previous = m_steps[index];
-                    if (_previous.m_lastUse < i && _previous.m_kind == _step.m_kind &&
-                        _previous.m_size == _step.m_size && _previous.m_format == _step.m_format)
+                    if (_previous.lastUse < i && _previous.kind == _step.kind &&
+                        _previous.size == _step.size && _previous.format == _step.format)
                     {
-                        _step.m_owner = _previous.m_owner;
+                        _step.owner = _previous.owner;
                         index = i;
                         break;
                     }
                 }
-                if (_step.m_owner == i)
+                if (_step.owner == i)
                 {
                     _live.push_back(i);
                 }
@@ -387,7 +387,7 @@ namespace FlintEngine::RenderGraph
         {
             for (size_t i = 0; i < m_nodes.size(); ++i)
             {
-                if (m_nodes[i].m_target == target)
+                if (m_nodes[i].target == target)
                 {
                     return i;
                 }
@@ -400,9 +400,9 @@ namespace FlintEngine::RenderGraph
             // NOTE: Traverse only the dependency closure of Result and emit producers before consumers.
             struct Visit
             {
-                size_t m_node;
-                size_t m_next = 0;
-                std::array<size_t, 3> m_sources{};
+                size_t node;
+                size_t next = 0;
+                std::array<size_t, 3> sources{};
             };
             std::vector<Visit> _stack{ { 0 } };
             std::vector<size_t> _slots(m_nodes.size());
@@ -412,29 +412,29 @@ namespace FlintEngine::RenderGraph
             while (!_stack.empty())
             {
                 auto& _visit = _stack.back();
-                const auto& _node = m_nodes[_visit.m_node];
-                if (_node.m_pass.m_shader == PostShader::Invalid)
+                const auto& _node = m_nodes[_visit.node];
+                if (_node.pass.shader == PostShader::Invalid)
                 {
                     throw std::invalid_argument("Missing render target writer");
                 }
-                if (_visit.m_next == _node.m_inputs.size())
+                if (_visit.next == _node.inputs.size())
                 {
-                    m_steps.push_back({ _node.m_pass, _node.m_size, _node.m_format, _visit.m_sources });
-                    m_steps.back().m_kind = _node.m_kind;
+                    m_steps.push_back({ _node.pass, _node.size, _node.format, _visit.sources });
+                    m_steps.back().kind = _node.kind;
 #ifdef _DEBUG
-                    m_steps.back().m_name = _node.m_name;
-                    m_steps.back().m_bindings = _node.m_bindings;
+                    m_steps.back().name = _node.name;
+                    m_steps.back().bindings = _node.bindings;
 #endif
-                    m_needsGeometry |= _node.m_pass.m_input == PostInput::RequireGBuffer;
-                    _slots[_visit.m_node] = m_steps.size();
+                    m_needsGeometry |= _node.pass.input == PostInput::RequireGBuffer;
+                    _slots[_visit.node] = m_steps.size();
                     _stack.pop_back();
                     continue;
                 }
 
-                const auto _source = _node.m_inputs[_visit.m_next];
+                const auto _source = _node.inputs[_visit.next];
                 if (_source == Target::Scene)
                 {
-                    ++_visit.m_next;
+                    ++_visit.next;
                     continue;
                 }
                 const size_t _producer = Find(_source);
@@ -448,11 +448,11 @@ namespace FlintEngine::RenderGraph
                     _stack.push_back({ _producer });
                     continue;
                 }
-                _visit.m_sources[_visit.m_next++] = _slots[_producer];
+                _visit.sources[_visit.next++] = _slots[_producer];
             }
             for (size_t i = 0; i < m_nodes.size(); ++i)
             {
-                m_nodes[i].m_slot = _slots[i];
+                m_nodes[i].slot = _slots[i];
             }
             PlanTextures();
             m_dirty = false;

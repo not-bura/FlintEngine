@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <format>
 #include "Layout.h"
+#include "ShortcutPanel.h"
 #include <charconv>
 #include <cmath>
 #include <stdexcept>
@@ -154,9 +155,8 @@ namespace FlintEngine::Editor
                     Space(_text);
                     const auto _name = Name(_text);
                     Space(_text);
-                    _def->m_properties.push_back(
-                        { _def->AddString(std::string(_name)), ReadValue(*_def, _name, _text) });
-                    ++_def->m_elements.back().m_propertyCount;
+                    _def->properties.push_back({ _def->AddString(std::string(_name)), ReadValue(*_def, _name, _text) });
+                    ++_def->elements.back().propertyCount;
                     continue;
                 }
 
@@ -164,9 +164,9 @@ namespace FlintEngine::Editor
                 Element _node;
                 if (_depth)
                 {
-                    _node.m_parent = _path.back();
+                    _node.parent = _path.back();
                 }
-                _node.m_type = _def->AddString(std::string(Name(_text)));
+                _node.type = _def->AddString(std::string(Name(_text)));
                 if (_text.starts_with('#'))
                 {
                     _text.remove_prefix(1);
@@ -175,23 +175,23 @@ namespace FlintEngine::Editor
                     {
                         throw std::runtime_error("Duplicate ID");
                     }
-                    _node.m_id = _def->AddString(std::string(_id));
+                    _node.id = _def->AddString(std::string(_id));
                 }
-                _node.m_classStart = static_cast<ui4>(_def->m_classes.size());
+                _node.classStart = static_cast<ui4>(_def->classes.size());
                 while (_text.starts_with('.'))
                 {
                     _text.remove_prefix(1);
-                    _def->m_classes.push_back(_def->AddString(std::string(Name(_text))));
-                    ++_node.m_classCount;
+                    _def->classes.push_back(_def->AddString(std::string(Name(_text))));
+                    ++_node.classCount;
                 }
                 if (!_text.empty())
                 {
                     Space(_text);
-                    _node.m_text = _def->AddString(Quoted(_text));
+                    _node.text = _def->AddString(Quoted(_text));
                 }
-                _node.m_propertyStart = static_cast<ui4>(_def->m_properties.size());
-                _path.push_back({ static_cast<ui4>(_def->m_elements.size()) });
-                _def->m_elements.push_back(_node);
+                _node.propertyStart = static_cast<ui4>(_def->properties.size());
+                _path.push_back({ static_cast<ui4>(_def->elements.size()) });
+                _def->elements.push_back(_node);
             }
             if (_path.empty())
             {
@@ -205,18 +205,25 @@ namespace FlintEngine::Editor
         }
     }
 
-    Workspace::Workspace(std::shared_ptr<const Definition> source, SceneSession& session)
+    Workspace::Workspace(std::shared_ptr<const Definition> source, SceneSession& session,
+                         std::shared_ptr<Panels> shared)
         : m_session(session)
-        , m_tree(source)
-        , m_docking(*source, m_tree)
-        , m_menu(*source, m_tree)
+        , m_source(source)
+        , panels(shared ? std::move(shared) : std::make_shared<Panels>())
+        , tree(source)
+        , docking(*source, tree)
+        , menu(*source, tree)
     {
-        const auto& _nodes = source->m_elements;
+        const auto& _nodes = source->elements;
         for (ui4 i = 0; i < _nodes.size(); ++i)
         {
             const auto& _node = _nodes[i];
-            const auto _handle = m_tree.Handle({ i });
-            const auto& _id = source->Get(_node.m_id);
+            const auto _handle = tree.Handle({ i });
+            const auto& _id = source->Get(_node.id);
+            if (_id == "createScene")
+            {
+                m_createScene = _handle;
+            }
             if (_id == "selection")
             {
                 m_selection = _handle;
@@ -225,15 +232,15 @@ namespace FlintEngine::Editor
             {
                 m_component = _handle;
             }
-            if (_id == "reload")
+            if (_id == "historyList")
             {
-                m_reload = _handle;
+                history.Bind(_handle);
             }
-            if (source->Get(_node.m_type) == "viewport")
+            if (source->Get(_node.type) == "viewport")
             {
-                m_grid = _handle;
+                grid = _handle;
             }
-            if (source->Get(_node.m_type) != "button" || _handle == m_reload)
+            if (source->Get(_node.type) != "button")
             {
                 continue;
             }
@@ -251,15 +258,6 @@ namespace FlintEngine::Editor
                 m_reset = _handle;
             }
 
-            const auto& _objects = session.Objects();
-            for (size j = 0; j < _objects.size(); ++j)
-            {
-                if (_objects[j].m_id == _id)
-                {
-                    m_objects.push_back({ _handle, j });
-                    m_tree.Resolve(_handle)->m_text = std::make_shared<const std::string>(_objects[j].m_name);
-                }
-            }
             const auto _bind = [&](std::string_view prefix, Vector3 Transform::* group, sf4 step)
             {
                 if (_id.size() != prefix.size() + 1 || !_id.starts_with(prefix))
@@ -273,34 +271,176 @@ namespace FlintEngine::Editor
                     m_fields.push_back({ _handle, group, _axes[_axis], _id.back(), step });
                 }
             };
-            _bind("position", &Transform::m_position, 0.5f);
-            _bind("rotation", &Transform::m_rotation, 5.f);
-            _bind("scale", &Transform::m_scale, 0.1f);
+            _bind("position", &Transform::position, 0.5f);
+            _bind("rotation", &Transform::rotation, 5.f);
+            _bind("scale", &Transform::scale, 0.1f);
         }
         Refresh();
     }
 
+    void Workspace::SetProject(const Path& path, bool dirty)
+    {
+        panels->SetProject(path, m_session);
+        m_projectPath = path;
+        m_dirty = dirty;
+    }
+
     void Workspace::Refresh()
     {
+        panels->Refresh(m_session);
+        const bool _active = m_session.Active();
+        const bool _empty = m_projectPath.Empty();
+        const auto _stem = m_projectPath.Stem();
+        const std::string _name(_stem.View());
+        const auto& _nodes = m_source->elements;
+        for (ui4 i = 0; i < _nodes.size(); ++i)
+        {
+            const auto& _node = _nodes[i];
+            const auto& _id = m_source->Get(_node.id);
+            auto& _state = *tree.Resolve(tree.Handle({ i }));
+            const auto _label = [&](std::string text)
+            { _state.text = std::make_shared<const Utf8Text>(std::move(text)); };
+            if (_id == "projectTitle")
+            {
+                const std::string _title = _empty ? (_active ? "Untitled" : "Empty") : _name;
+                _label("FLINT   /   " + _title + (m_dirty ? "  *" : ""));
+            }
+            else if (_id == "sceneTitle")
+            {
+                _label(_active ? std::format("Scene    ({})", m_session.Objects().size()) : "No scene");
+            }
+            else if (_id == "projectPath" || _id == "projectInfo" || _id == "filterLog" || _id == "logCount")
+            {
+                _state.text = std::make_shared<const Utf8Text>(panels->Label(_id, m_dirty));
+            }
+            if (_id == "createScene")
+            {
+                _state.style.height = Pixels{ _active ? 0 : 28 };
+            }
+            if (_id == "objectTools" || _id == "objectList")
+            {
+                _state.placement = _active ? std::optional<Rect>{} : Rect{};
+            }
+            if (i && m_source->Get(_nodes[_node.parent.value].id) == "inspector" && _id != "selection")
+            {
+                _state.placement = m_session.HasSelection() ? std::optional<Rect>{} : Rect{};
+            }
+        }
+        if (!m_session.HasSelection())
+        {
+            if (auto* _label = tree.Resolve(m_selection))
+            {
+                _label->text = std::make_shared<const Utf8Text>("No selection");
+            }
+            return;
+        }
         const auto& _selected = m_session.Selected();
-        for (const auto& object : m_objects)
+        if (auto* _label = tree.Resolve(m_selection))
         {
-            m_tree.Resolve(object.m_button)->m_selected = &m_session.Objects()[object.m_index] == &_selected;
+            _label->text = std::make_shared<const Utf8Text>(_selected.name);
         }
-        if (auto* _label = m_tree.Resolve(m_selection))
+        if (auto* _label = tree.Resolve(m_component))
         {
-            _label->m_text = std::make_shared<const std::string>(_selected.m_name);
-        }
-        if (auto* _label = m_tree.Resolve(m_component))
-        {
-            _label->m_text = std::make_shared<const std::string>(_selected.m_component);
+            _label->text = std::make_shared<const Utf8Text>(_selected.component);
         }
         for (const auto& field : m_fields)
         {
-            const auto _value = (_selected.m_transform.*field.m_group).*field.m_axis;
-            m_tree.Resolve(field.m_button)->m_text =
-                std::make_shared<const std::string>(std::format("{}  {:.1f}", field.m_name, _value));
+            const auto _value = (_selected.transform.*field.group).*field.axis;
+            tree.Resolve(field.button)->text =
+                std::make_shared<const Utf8Text>(std::format("{}  {}", field.name, _value));
         }
+        if (Editing())
+        {
+            tree.Resolve(m_editing)->text = std::make_shared<const Utf8Text>(m_input + Utf8Text("|"));
+        }
+    }
+
+    bool Workspace::BeginEdit(ElementHandle handle)
+    {
+        if (!m_session.HasSelection() || !tree.Resolve(handle))
+        {
+            return false;
+        }
+        if (handle == m_selection)
+        {
+            m_input = m_session.Selected().name;
+        }
+        else
+        {
+            const auto _it = std::ranges::find(m_fields, handle, &Field::button);
+            if (_it == m_fields.end())
+            {
+                return false;
+            }
+            m_input = Utf8Text(std::format("{}", (m_session.Selected().transform.*_it->group).*_it->axis));
+        }
+        m_editing = handle;
+        m_replace = true;
+        Refresh();
+        return true;
+    }
+
+    void Workspace::Input(const Utf8Text& text)
+    {
+        if (!Editing())
+        {
+            return;
+        }
+        const auto _next = m_replace ? text : m_input + text;
+        if (_next.View().size() <= 128)
+        {
+            m_input = _next;
+            m_replace = false;
+            Refresh();
+        }
+    }
+
+    void Workspace::Backspace()
+    {
+        auto _bytes = m_input.View();
+        if (!_bytes.empty())
+        {
+            size _end = _bytes.size() - 1;
+            while (_end && (static_cast<ui1>(_bytes[_end]) & 0xc0) == 0x80)
+            {
+                --_end;
+            }
+            m_input = m_replace ? Utf8Text{} : Utf8Text(std::string(_bytes.substr(0, _end)));
+            m_replace = false;
+            Refresh();
+        }
+    }
+
+    void Workspace::EndEdit(bool commit)
+    {
+        if (commit && m_session.HasSelection())
+        {
+            if (m_editing == m_selection)
+            {
+                m_session.Rename(m_input);
+            }
+            else if (const auto _it = std::ranges::find(m_fields, m_editing, &Field::button); _it != m_fields.end())
+            {
+                auto _value = m_session.Selected().transform;
+                auto& _axis = (_value.*_it->group).*_it->axis;
+                const auto _text = m_input.View();
+                sf4 _number{};
+                const auto _result = std::from_chars(_text.data(), _text.data() + _text.size(), _number);
+                if (_result.ec != std::errc{} || _result.ptr != _text.data() + _text.size() ||
+                    !std::isfinite(_number) || std::abs(_number) > 10000000.f)
+                {
+                    panels->Log(Utf8Text("Invalid transform value: ") + m_input, true);
+                }
+                else if (_axis != _number)
+                {
+                    _axis = _number;
+                    m_session.Change(_value);
+                }
+            }
+        }
+        m_editing = {};
+        m_input = {};
+        Refresh();
     }
 
     void Workspace::Undo()
@@ -317,18 +457,43 @@ namespace FlintEngine::Editor
 
     void Workspace::Activate(ElementHandle handle, bool decrease)
     {
-        auto* _state = m_tree.Resolve(handle);
-        if (!_state || !_state->m_style.m_enabled)
+        auto* _state = tree.Resolve(handle);
+        if (!_state || !_state->style.enabled)
         {
+            return;
+        }
+        if (!decrease && panels->Action(m_source->Get(m_source->elements[handle.index.value].id), m_session))
+        {
+            Refresh();
+            return;
+        }
+        if (!m_session.HasSelection())
+        {
+            if (!decrease && handle != m_createScene)
+            {
+                docking.Select(handle.index);
+            }
+            if (!decrease && handle == m_createScene)
+            {
+                m_session = SceneSession{};
+                panels->Log(Utf8Text("Created scene"));
+                Refresh();
+            }
+            return;
+        }
+        if (!decrease && handle == m_selection)
+        {
+            BeginEdit(handle);
             return;
         }
         for (const auto& field : m_fields)
         {
-            if (field.m_button == handle)
+            if (field.button == handle)
             {
-                auto _transform = m_session.Selected().m_transform;
-                auto& _value = (_transform.*field.m_group).*field.m_axis;
-                _value = std::round((_value + (decrease ? -field.m_step : field.m_step)) * 10.f) / 10.f;
+                auto _transform = m_session.Selected().transform;
+                auto& _value = (_transform.*field.group).*field.axis;
+                _value = std::round((_value + (decrease ? -field.step : field.step)) * 10.f) / 10.f;
+                _value = std::clamp(_value, -10000000.f, 10000000.f);
                 if (_value == 0)
                 {
                     _value = 0;
@@ -357,24 +522,11 @@ namespace FlintEngine::Editor
             Execute({ Action::ResetTransform });
             return;
         }
-        if (m_docking.Select(handle.m_index))
-        {
-            return;
-        }
-        for (const auto& object : m_objects)
-        {
-            if (object.m_button != handle)
-            {
-                continue;
-            }
-            m_session.Select(object.m_index);
-            Refresh();
-            return;
-        }
+        docking.Select(handle.index);
     }
     void Workspace::Execute(Command command)
     {
-        switch (command.m_action)
+        switch (command.action)
         {
         case Action::Undo:
             Undo();
@@ -383,14 +535,20 @@ namespace FlintEngine::Editor
             Redo();
             break;
         case Action::ResetTransform:
-            m_session.Change({});
+            if (m_session.HasSelection())
+            {
+                m_session.Change({}, SceneSession::Operation::ResetTransform);
+            }
             Refresh();
             break;
         case Action::ShowPanel:
-            m_docking.Select(command.m_panel);
+            if (!docking.Select(command.panel))
+            {
+                docking.Restore(command.panel);
+            }
             break;
         case Action::ResetLayout:
-            m_docking.Reset();
+            docking.Reset();
             break;
         default:
             break;
@@ -399,36 +557,46 @@ namespace FlintEngine::Editor
 
     void Workspace::Arrange(Rect bounds)
     {
-        m_docking.Arrange(m_tree, bounds);
-        m_menu.Arrange(m_tree, bounds, m_session.CanUndo(), m_session.CanRedo());
+        docking.Arrange(tree, bounds);
+        history.Arrange(tree, m_session);
+        menu.Arrange(tree, bounds, m_session.CanUndo(), m_session.CanRedo());
     }
 
-    void Workspace::Emit(DrawCommandBuffer& buffer)
+    void Workspace::Emit(DrawCommandBuffer& buffer, ShortcutPanel* shortcuts)
     {
-        m_tree.Emit(buffer);
-        m_docking.Emit(buffer);
-        if (m_tree.Resolve(m_grid))
+        tree.Emit(buffer);
+        panels->Emit(buffer, tree, m_session);
+        history.Emit(buffer, tree, m_session);
+        if (shortcuts)
         {
-            const auto _b = m_tree.Bounds(m_grid.m_index);
+            shortcuts->Emit(buffer, tree);
+        }
+        docking.Emit(buffer, tree);
+        if (tree.Resolve(grid))
+        {
+            const auto _b = tree.Bounds(grid.index);
             const FlintEngine::Color32 _line{ 38, 44, 54, 255 };
-            for (si4 x = _b.m_width / 2 % 32; x < _b.m_width; x += 32)
+            for (si4 x = _b.width / 2 % 32; x < _b.width; x += 32)
             {
-                buffer.m_commands.emplace_back(DrawRectangle{ { _b.m_x + x, _b.m_y, 1, _b.m_height }, _line });
+                buffer.commands.emplace_back(DrawRectangle{ { _b.x + x, _b.y, 1, _b.height }, _line });
             }
-            for (si4 y = _b.m_height / 2 % 32; y < _b.m_height; y += 32)
+            for (si4 y = _b.height / 2 % 32; y < _b.height; y += 32)
             {
-                buffer.m_commands.emplace_back(DrawRectangle{ { _b.m_x, _b.m_y + y, _b.m_width, 1 }, _line });
+                buffer.commands.emplace_back(DrawRectangle{ { _b.x, _b.y + y, _b.width, 1 }, _line });
             }
-            const auto& _position = m_session.Selected().m_transform.m_position;
-            const auto _x = _b.m_width / 2 + static_cast<si4>(std::round(_position.X * 32));
-            const auto _y = _b.m_height / 2 - static_cast<si4>(std::round(_position.Y * 32));
-            if (_x >= 8 && _x + 8 < _b.m_width && _y >= 8 && _y + 8 < _b.m_height)
+            if (!m_session.HasSelection())
+            {
+                return;
+            }
+            const auto& _position = m_session.Selected().transform.position;
+            const auto _x = _b.width / 2 + static_cast<si4>(std::round(_position.X * 32));
+            const auto _y = _b.height / 2 - static_cast<si4>(std::round(_position.Y * 32));
+            if (_x >= 8 && _x + 8 < _b.width && _y >= 8 && _y + 8 < _b.height)
             {
                 const Color32 _accent{ 106, 224, 219, 255 };
-                buffer.m_commands.emplace_back(DrawRectangle{ { _b.m_x + _x - 8, _b.m_y + _y - 1, 17, 3 }, _accent });
-                buffer.m_commands.emplace_back(DrawRectangle{ { _b.m_x + _x - 1, _b.m_y + _y - 8, 3, 17 }, _accent });
+                buffer.commands.emplace_back(DrawRectangle{ { _b.x + _x - 8, _b.y + _y - 1, 17, 3 }, _accent });
+                buffer.commands.emplace_back(DrawRectangle{ { _b.x + _x - 1, _b.y + _y - 8, 3, 17 }, _accent });
             }
         }
-        m_menu.Emit(buffer);
     }
 }

@@ -7,8 +7,6 @@ param(
     [string] $Configuration = 'Debug',
     [ValidateSet('Both', 'Editor', 'CLI')]
     [string] $App = 'Both',
-    [ValidateSet('Vulkan', 'GDI')]
-    [string] $Renderer = 'Vulkan',
     [switch] $Samples,
     [switch] $Test,
     [switch] $Build
@@ -100,8 +98,7 @@ function Initialize-FlintWindows {
 
     Write-Host "Windows: $vs"
     $enableEditor = if ($App -eq 'CLI' -and !$Test) { 'OFF' } else { 'ON' }
-    $backend = if ($Renderer -eq 'GDI') { 'GDI' } else { 'Vulkan' }
-    if ($Samples -or ($enableEditor -eq 'ON' -and $backend -eq 'Vulkan')) { Initialize-FlintVulkan }
+    if ($Samples -or $enableEditor -eq 'ON') { Initialize-FlintVulkan }
     $cmake = "$vs\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"
     if (!(Test-Path -LiteralPath $cmake)) {
         $cmake = (Get-Command cmake.exe -CommandType Application -ErrorAction Stop).Source
@@ -110,7 +107,7 @@ function Initialize-FlintWindows {
     try {
         $preset = "windows-$($Configuration.ToLowerInvariant())"
         $enableSamples = if ($Samples) { 'ON' } else { 'OFF' }
-        & $cmake --preset windows-x64 "-DFLINT_BUILD_SAMPLES=$enableSamples" "-DFLINT_BUILD_EDITOR=$enableEditor" "-DFLINT_EDITOR_RENDERER=$backend" -DBUILD_TESTING=ON
+        & $cmake --preset windows-x64 "-DFLINT_BUILD_SAMPLES=$enableSamples" "-DFLINT_BUILD_EDITOR=$enableEditor" -DBUILD_TESTING=ON
         if ($LASTEXITCODE) { throw "CMake configure failed ($LASTEXITCODE)" }
         if ($Build -or $Test) {
             $options = @('--build', '--preset', $preset)

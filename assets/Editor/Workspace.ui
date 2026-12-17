@@ -1,22 +1,35 @@
 div#workspace
     row#menubar
-        @ height 36px
+        @ background #0f1217
+        @ height 24px
         menu "File"
-            @ width 64px
-            menuitem "Reload UI        F5"
+            @ width 44px
+            menuitem "New Project..."
+                @ command "new-project"
+            menuitem "Open Project..."
+                @ command "open-project"
+            menuitem "Save Project"
+                @ command "save-project"
+            menuitem "Save As..."
+                @ command "save-as"
+            menuitem "Close Project"
+                @ command "close-project"
+            menuitem "Reload UI"
                 @ command "reload"
             menuitem "Exit"
                 @ command "exit"
         menu "Edit"
-            @ width 64px
-            menuitem "Undo          Ctrl+Z"
+            @ width 46px
+            menuitem "Undo"
                 @ command "undo"
-            menuitem "Redo          Ctrl+Y"
+            menuitem "Redo"
                 @ command "redo"
             menuitem "Reset Transform"
                 @ command "reset"
+            menuitem "Shortcuts..."
+                @ command "shortcuts"
         menu "Window"
-            @ width 90px
+            @ width 72px
             menuitem "Hierarchy"
                 @ command "show-hierarchy"
             menuitem "Scene"
@@ -29,23 +42,43 @@ div#workspace
                 @ command "show-console"
             menuitem "Inspector"
                 @ command "show-inspector"
+            menuitem "History"
+                @ command "show-history"
             menuitem "Reset Layout"
                 @ command "layout"
-        div
+        template#popupItem
+            @ background #313741
+            @ color #ecf1f8
+            @ height 22px
+        template#popupDisabled
+            @ color #848b96
     row#toolbar
         @ height 38px
-        label "FLINT   /   Sample Scene"
+        label#projectTitle "FLINT   /   Empty"
         label "▶     Ⅱ     ▷"
             @ width 104px
             @ background #303742
             @ color #aab4c0
-        row
-            div
-            button#reload "Reload    F5"
-                @ width 112px
+        div
     div
         @ height 2px
         @ background #12151a
+    template#dockTab
+        @ background #262b34
+        @ color #e1e9f1
+    template#dockTabActive
+        @ background #343e4a
+        @ color #e1e9f1
+    template#dockAccent
+        @ background #62cdde
+    template#dragPreview
+        @ background #2b5c70
+        @ color #65d5eb
+    template#caption
+        @ background #3d4958
+        @ color #dde6ef
+    template#captionClose
+        @ background #c2303d
     dock#main
         horizontal
             @ ratio 0.76
@@ -55,92 +88,25 @@ div#workspace
                     @ ratio 0.23
                     tabs
                         panel#hierarchy "Hierarchy"
-                            label "▾  Sample Scene"
-                                @ height 28px
-                                @ color #e1e5ea
-                            button#camera
-                                @ height 25px
-                            button#light
-                                @ height 25px
-                            button#cube
-                                @ height 25px
+                            include "Panels/Hierarchy.ui"
                     tabs
                         panel#scene "Scene"
-                            row
-                                @ height 26px
-                                label "XY    /    1 unit per cell"
-                                    @ color #b8c3d0
-                                label "Grid"
-                                    @ width 85px
-                                    @ color #b8c3d0
-                            viewport#grid
-                                @ background #191e26
+                            include "Panels/Scene.ui"
                         panel#game "Game"
-                            label "Game preview unavailable"
-                                @ background #14171c
+                            include "Panels/Game.ui"
                 tabs
                     panel#project "Project"
-                        row
-                            div
-                                @ width 216px
-                                label "▾  Assets"
-                                    @ height 26px
-                                    @ color #d8dce3
-                                label "      Editor"
-                                    @ height 25px
-                                    @ background #2b3946
-                            div
-                                @ width 3px
-                                @ background #12151a
-                            div
-                                label "Assets   /   Editor"
-                                    @ height 26px
-                                    @ background #292f38
-                                label "Workspace.ui"
-                                    @ height 32px
-                                    @ color #d8dce3
+                        include "Panels/Project.ui"
                     panel#console "Console"
-                        label "Workspace.ui loaded"
-                            @ height 28px
-                            @ color #a8d5b2
+                        include "Panels/Console.ui"
+                    panel#history "History"
+                        include "Panels/History.ui"
+                    panel#shortcuts "Shortcuts"
+                        include "Panels/Shortcuts.ui"
             tabs
                 panel#inspector "Inspector"
-                    label#selection "Select an object"
-                        @ height 46px
-                        @ color #ffffff
-                    label "▾  Transform"
-                        @ height 28px
-                        @ background #303742
-                    row
-                        @ height 28px
-                        label "Position"
-                            @ width 90px
-                        button#positionX
-                        button#positionY
-                        button#positionZ
-                    row
-                        @ height 28px
-                        label "Rotation"
-                            @ width 90px
-                        button#rotationX
-                        button#rotationY
-                        button#rotationZ
-                    row
-                        @ height 28px
-                        label "Scale"
-                            @ width 90px
-                        button#scaleX
-                        button#scaleY
-                        button#scaleZ
-                    row
-                        @ height 32px
-                        button#reset "Reset"
-                        button#undo "Undo"
-                        button#redo "Redo"
-                    label#component "Components"
-                        @ height 28px
-                        @ background #303742
-    label#status "Transform     Left click  +     Right click  −          Ctrl+Z  Undo     Ctrl+Y  Redo"
+                    include "Panels/Inspector.ui"
+    label#status "Transform    Click +    Right click −    Shift+click to type    Enter to apply    Esc to cancel"
         @ height 23px
         @ background #16191e
         @ color #a7b2c2

@@ -34,47 +34,47 @@ namespace FlintEngine::RenderGraph
 
     struct Node
     {
-        Pass m_pass;
-        ui4 m_reads;
-        ui4 m_writes;
+        Pass pass;
+        ui4 reads;
+        ui4 writes;
     };
 
     struct Plan
     {
-        std::array<Node, 8> m_steps{};
-        ui4 m_count = 0;
+        std::array<Node, 8> steps{};
+        ui4 count = 0;
     };
 
     // NOTE: Each transient image has a single writer. Further readers share the first read transition.
     template <std::size_t N> constexpr Plan Compile(const std::array<Node, N>& nodes)
     {
         Plan _plan;
-        static_assert(N <= _plan.m_steps.size());
+        static_assert(N <= _plan.steps.size());
         ui4 _written = 0;
         ui4 _sampled = 0;
         ui4 _done = 0;
-        while (_plan.m_count < N)
+        while (_plan.count < N)
         {
             const auto _before = _done;
             for (ui4 i = 0; i < N; ++i)
             {
                 auto _node = nodes[i];
-                if ((_done & (1u << i)) || (_node.m_reads & ~_written))
+                if ((_done & (1u << i)) || (_node.reads & ~_written))
                 {
                     continue;
                 }
 
-                if ((_written & _node.m_writes) || (_node.m_reads & Multisample) ||
-                    ((_node.m_reads | _node.m_writes) &
+                if ((_written & _node.writes) || (_node.reads & Multisample) ||
+                    ((_node.reads | _node.writes) &
                      ~ui4(SceneColor | Depth | Multisample | Albedo | Normal | BackBuffer | Shadow | Bright | Glow)))
                 {
                     return {};
                 }
 
-                _written |= _node.m_writes;
-                _node.m_reads &= ~_sampled;
-                _sampled |= _node.m_reads;
-                _plan.m_steps[_plan.m_count++] = _node;
+                _written |= _node.writes;
+                _node.reads &= ~_sampled;
+                _sampled |= _node.reads;
+                _plan.steps[_plan.count++] = _node;
                 _done |= 1u << i;
             }
 
@@ -89,21 +89,21 @@ namespace FlintEngine::RenderGraph
     // NOTE: Move the first scene read transition to the HDR chain. Its internal images alternate locally.
     constexpr Plan WithPost(Plan plan)
     {
-        if (plan.m_count >= plan.m_steps.size())
+        if (plan.count >= plan.steps.size())
         {
             return {};
         }
-        for (ui4 i = 0; i < plan.m_count; ++i)
+        for (ui4 i = 0; i < plan.count; ++i)
         {
-            if (plan.m_steps[i].m_reads & SceneColor)
+            if (plan.steps[i].reads & SceneColor)
             {
-                for (ui4 j = plan.m_count; j > i; --j)
+                for (ui4 j = plan.count; j > i; --j)
                 {
-                    plan.m_steps[j] = plan.m_steps[j - 1];
+                    plan.steps[j] = plan.steps[j - 1];
                 }
-                plan.m_steps[i] = { Pass::PostProcess, SceneColor, 0 };
-                plan.m_steps[i + 1].m_reads &= ~ui4(SceneColor);
-                ++plan.m_count;
+                plan.steps[i] = { Pass::PostProcess, SceneColor, 0 };
+                plan.steps[i + 1].reads &= ~ui4(SceneColor);
+                ++plan.count;
                 return plan;
             }
         }
@@ -145,7 +145,7 @@ namespace FlintEngine::RenderGraph
             _plan = shadows ? _finish(_scene, _shadow) : _finish(_scene);
         }
 
-        if (!_plan.m_count)
+        if (!_plan.count)
         {
             throw "Invalid render graph";
         }

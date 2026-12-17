@@ -3,7 +3,7 @@ Windows の通常構成は編集用の `Editor.exe` と自動化用の `CLI.exe`
 
 ## Windows クイックスタート
 
-Visual Studio 2026 の C++ デスクトップ開発と CMake ツールを導入し、リポジトリ直下で実行します。既定の Editor は Vulkan SDK を使用します。実行には Vulkan 1.3 と Dynamic Rendering に対応した GPU とドライバーが必要です。CLI 単独と GDI 版はサンプルを含めなければ SDK 不要です。
+Visual Studio 2026 の C++ デスクトップ開発と CMake ツールを導入し、リポジトリ直下で実行します。既定の Editor は Vulkan SDK を使用します。実行には Vulkan 1.3 と Dynamic Rendering に対応した GPU とドライバーが必要です。CLI 単独のビルドには Vulkan SDK は不要です。
 
 ```powershell
 ./Setup.ps1 -Build
@@ -15,7 +15,6 @@ $bin = "./out/build/windows-x64/bin/Debug"
 | 操作 | コマンド |
 | --- | --- |
 | Editor だけ | `./Setup.ps1 -Build -App Editor` |
-| GDI 版 Editor | ./Setup.ps1 -Build -Renderer GDI |
 | CLI だけ | `./Setup.ps1 -Build -App CLI` |
 | 両アプリの Release | `./Setup.ps1 -Build -Configuration Release` |
 | 全ターゲットのビルドとテスト | `./Setup.ps1 -Test` |
@@ -35,13 +34,31 @@ $bin = "./out/build/windows-x64/bin/Debug"
 
 ## Flint Editor（Windows x64）
 
-下記のセットアップ後、PowerShell で実行します。Win32 でウィンドウを管理し、Vulkan で UI を描画します。文字のマスクは GDI で生成してキャッシュします。Scene はグリッド、Game は仮表示で、カメラ映像の合成は未実装です。
+下記のセットアップ後、PowerShell で実行します。Win32 でウィンドウを管理し、Vulkan で UI を描画します。文字の整形とマスク生成には Windows 標準の DirectWrite を使い、マスクを Vulkan テクスチャにキャッシュします。Scene はグリッド、Game は仮表示で、カメラ映像の合成は未実装です。
 
 ```powershell
 cmake --preset windows-x64
 cmake --build --preset windows-debug --target Editor
 ./out/build/windows-x64/bin/Debug/Editor.exe
 ```
+
+### プロジェクトと下書き
+
+初回は Empty で起動します。Hierarchy の「+ Create Scene」でカメラ、ライト、キューブを含むシーンを作成し、保存先を決めずに編集できます。タイトルの `*` は未保存の変更を示します。
+
+| File メニュー | 操作 |
+| --- | --- |
+| New Project（Ctrl+N） | 新しい `.flint` ファイルに初期シーンを作成。既存ファイルへの上書きは拒否 |
+| Open Project（Ctrl+O） | 同じ Editor 内でプロジェクトを開き、対応する下書きがあれば復元 |
+| Save Project（Ctrl+S） | 編集内容を保存。未指定なら保存先を選択 |
+| Save As（Ctrl+Shift+S） | 名前を付けて保存して切り替え |
+| Close Project | プロジェクトを閉じ、プロジェクト未指定の下書きに戻る |
+
+編集後約600ms、切り替え時、終了時に `Editor.exe` と同じ階層の `Recovery/` に下書きを退避します。書き込み可能な場所に ZIP を展開してください。起動時は `Empty.draft` を復元します。Editor 配下のプロジェクトは相対パスで識別するため、`Recovery/` と一緒にフォルダごと移動しても復元できます。外部のプロジェクトは絶対パスで識別します。保存後に外部で内容が変わった場合や下書きの破損時は、該当する下書きを `.bak` として残します。
+
+他の人に配布する ZIP には個人の下書きが入らないよう、`Recovery/` を含めないでください。`cmake --install` は下書きをコピーしません。
+
+プロジェクトにはシーンの有無、各オブジェクトの ID・名前・親子関係・コンポーネント名・Transform と選択位置を保存します。従来の3オブジェクト構成は形式 1 のまま保存し、追加や改名などがある場合は形式 2 を使用します。Undo 履歴とドッキング配置は保存対象外です。
 
 開発時は [assets/Editor/Workspace.ui](assets/Editor/Workspace.ui) を直接読みます。実行ファイルの隣に `assets/Editor/Workspace.ui` があれば、そちらが優先されます。
 UTF-8 で保存し、F5 で再読み込みします。選択・編集値・履歴は維持され、構文エラーの場合は行番号を表示して元の配置を維持します。
@@ -60,10 +77,56 @@ row#root.dark
 
 - ルートは1つ、インデントは4スペースです。`row` は横、それ以外は縦に配置します。要素名の後に任意の一意なID、クラス、引用符付き文字列を書けます。クラスは保存のみです。
 - `@ 名前 値` は子要素より前に1行ずつ書きます。幅と高さには非負の整数pxか0〜100%を指定できます。並び方向のサイズを省略した子は残りを均等に分けます。色は `color` と `background` に #RRGGBB で指定します。
-- `button#reload` は再読み込み用です。HierarchyのボタンIDはシーンのオブジェクトIDに対応します。`@ enabled false` でクリックを無効化できます。
+- File → Reload UI または F5 で再読み込みできます。`@ enabled false` でボタンを無効化できます。
+- 各ドックの内部は [Panels](assets/Editor/Panels) 内の同名のファイルに定義します。Workspace.ui の各 panel の子に `include "Panels/Hierarchy.ui"` のように書きます。パスは Workspace.ui 基準で、展開後の ID は全パネルで一意にします。配布時は Panels も同梱します。
+
+### パネルの操作
+
+| パネル | 操作 |
+| --- | --- |
+| Hierarchy | + New でルート、+ Child で選択中の子を作成。名前の左の三角で折りたたみ・展開できます。Copy と Delete は子孫もまとめて複製・削除します。 |
+| Inspector | 名前のクリックで改名、軸の Shift+クリックで数値入力。最初の入力で全体を置換し、Enter または同じウィンドウの別の場所をクリックして確定、Esc でキャンセルします。 |
+| Project | 開いた .flint のあるフォルダーを起点に、フォルダーのクリックで移動、Up で上へ移動、Refresh で再取得。ファイルを選ぶと名前とバイト数を表示します。 |
+| Console | 編集や保存、入力エラーなどを新しい順に最大 512 件表示。All / Errors で絞り込み、Clear で消去します。 |
+
+現在の上限はシーンあたり 4,096 オブジェクト、ルートからの深さ 64、オブジェクト名は UTF-8 で 128 バイトです。親子関係はツリーの構造と編集単位に使います。Scene の十字は選択中の Position を直接表示します。
 - Raw文字列、プロパティブロック、言語命令、コメントは未対応です。
 
+### ショートカット
+
+Edit → Shortcuts... で開きます。初回は分離ウィンドウに表示され、他のタブと同様にドラッグでドッキング、ダブルクリックで分離できます。ドッキング後にもう一度メニューから開くと該当タブを選択します。
+
+Personal、Project、Editor、Default の順で最初の有効な層を採用し、その層に登録された複数のキーを使えます。青緑は有効なキー、赤は上位の別コマンドと競合したキーです。同じ層の重複は登録時に拒否します。メニューには最初の有効なキーと残りの件数を表示します。
+
+| 操作 | 動作 |
+| --- | --- |
+| 列見出しをクリック | 層の全コマンドを一括でオン・オフし、行ごとの例外をリセット。幅が狭いときは左クリックで列を選択、右クリックで一括切り替え |
+| 先頭行の左端の On / Off | コマンド別にその層を切り替え。列が Off でも特定のコマンドだけ On にできます |
+| ＋ | 同じコマンドに別のキーを追加 |
+| キー直前の On / Off（Default はキー名も可） | そのキーだけをプロジェクト別の User 設定でオン・オフ。他のキーの状態は保持 |
+| セルを右クリック | 自分だけそのコマンドの層をオン・オフ |
+| キー名を左クリックして入力 | そのキーを置換。Ctrl・Alt・Shift を任意に組み合わせて A～Z、0～9、F1～F12、マウスの戻る／進むボタンと同時押しできます。例は Ctrl+Alt+Shift+K。F10 と Alt+F4 は予約 |
+| 入力待ちで Delete | そのキーを削除。最後のキーを削除すると下位の設定を継承 |
+| 入力待ちで Backspace | 選択中の層の当該コマンドを Unbound に置き換え、下位の割り当ても使わない |
+| 入力待ちで Esc | 変更をキャンセル |
+
+変更は即時保存されます。Default は読み取り専用です。キーボードの Ctrl+Z / Ctrl+Y に加えて、マウスの戻る（MouseBack）で Undo、進む（MouseForward）で Redo できます。
+
+| 保存対象 | 保存場所 |
+| --- | --- |
+| Editor の割り当て | Editor.exe 横の `Settings/Shortcuts.cfg` |
+| Personal の割り当て | `Settings/Users/<Windows SID>/Shortcuts.cfg` |
+| Project の割り当て | 例として `Demo.flint` の隣の `Demo.flint.shortcuts` |
+| プロジェクト別の有効・無効 | `Demo.flint.user/<Windows SID>/Shortcuts.cfg` |
+| プロジェクト未指定時の有効・無効 | `Settings/Users/<Windows SID>/Shortcuts.cfg.state` |
+
+各層の割り当てには変更したコマンドだけを記録し、既定のキーを保つ場合は追加・削除の差分を保存します。層の設定、コマンドごとの例外、キーの無効化は User 設定に分けて記録します。従来の個人設定に含まれていたオン・オフはプロジェクト未指定時の設定として読み込みます。共有する ZIP からは `Settings/Users/` と `*.flint.user/` を除外してください。
+
 ### ドッキングとメニュー
+
+下段の History タブまたは Window → History で作成・複製・削除・改名・Transform の編集履歴を開けます。現在位置は青緑色、Redo できる操作は薄い文字で表示します。任意の行をクリックするとその操作直後の状態に移動し、Initial State で最初の編集前に戻ります。マウスホイールで履歴をスクロールできます。途中の状態から編集すると、その先の Redo 履歴は破棄されます。
+
+File、Edit、Window のドロップダウンは専用の Win32 ポップアップに Vulkan で描画します。親ウィンドウの外にも展開でき、メニュー見出しのあるモニターの作業領域に配置します。F10 と矢印キーで移動し、Enter で選択、Esc で閉じます。
 
 タブをドラッグすると水色の枠で移動先を確認できます。中央に落とすとタブに加わり、四辺では領域を分割します。最後のタブを移すと空の領域は自動で閉じます。境界をドラッグすると比率が変わります。Esc でドラッグを取り消せます。
 
@@ -75,7 +138,8 @@ Window からパネルを選択できます。Window → Reset Layout で読み�
 - メインと分離先のどちらもドロップ先にできます。パネル中央またはタブ列へのドロップでタブを追加し、四辺へのドロップで分割します。分離先同士でも移動でき、最後のパネルを移すと空のウィンドウは閉じます。
 - メインではメニュー、分離先ではタブがウィンドウ操作ボタンと同じ段に並びます。余白をドラッグするとウィンドウが移動し、余白のダブルクリックで最大化・復元できます。角の丸みはWindowsの標準設定に従います。
 - 分離先のタブをダブルクリックするとそのパネルだけがメインに戻ります。分離先の「×」ではそのウィンドウ内の全パネルがメインに戻ります。
-- Window メニューから分離中のパネルを選ぶと前面に出ます。Reset Layout または F5 の再読み込み成功時は、分離中のパネルもメインに戻ります。
+- 各タブ右端の「×」でパネルを閉じます。Window メニューから閉じたパネルを選ぶとメインに再表示し、分離中のパネルを選ぶと前面に出ます。分離ウィンドウの最後のタブを閉じると、そのウィンドウも閉じます。
+- 分離ウィンドウ右上の「×」は残っているパネルをメインに戻します。Reset Layout または F5 の再読み込み成功時は、閉じたパネルを含めて初期配置に戻ります。
 
 ```text
 div#workspace
@@ -111,6 +175,18 @@ Scene / Game と Project / Console は独立して切り替えられます。Sce
 シーンの型は `src/Domain/Scene`、サンプルシーンと編集履歴は `src/Application/Editor`、画面と入力は `src/Presentation/Editor` にあります。編集はメモリ内のみです。再生、Game描画、実ファイルやログとの連携は未実装です。
 
 ### UIの所有関係と描画
+
+[Workspace.ui](assets/Editor/Workspace.ui) の `row#menubar` の背景色は File、Edit、Window と分離ウィンドウのヘッダーで共有します。Shortcuts のヘッダー、一覧、フッターは通常の要素です。配置後の矩形は `Tree::BoundsOf` で参照できます。
+
+履歴やキー割り当てのように件数が変わる部分は `template#ID` に行の寸法や色を指定します。テンプレート自体は配置、描画、クリック判定の対象外です。各パネルは `Tree::StyleOf` からスタイルを取得し、表示範囲の行を `DrawCommandBuffer::Add` で描画します。例えば `historyRow` の高さを変えると、履歴の表示件数とクリック判定も変わります。変更は F5 で再読み込みできます。
+
+```text
+list#historyList
+    template#historyRow
+        @ height 24px
+        @ background #1f232b
+        @ color #e2eaf1
+```
 
 [FlintUI](src/Presentation/UI/UI.h) はOSや描画APIに依存しません。[読み込み側](src/Presentation/Editor/Layout.cpp) が生成した定義を複数のツリーで共有できます。
 定義は親が先に現れる順の要素配列と、クラス・プロパティの配列、文字列表を所有します。
@@ -179,7 +255,7 @@ Windows 版のビルド定義はリポジトリ直下の `CMakeLists.txt` で管
 Visual Studio では生成された `out/build/windows-x64/FlintEngine.slnx` を開きます。`-Build` を省くとソリューションの生成まで行います。リポジトリを「フォルダーを開く」で開き、CMake プリセットを選択して開発することもできます。
 
 - 共通ライブラリと両アプリは [CMakeLists.txt](CMakeLists.txt)、描画とシェーダー生成は [cmake/Vulkan.cmake](cmake/Vulkan.cmake)、テストは [tests/CMakeLists.txt](tests/CMakeLists.txt) に定義します。
-- Editor と CLI は `FlintWorkspace` を共有します。Win32 のエディタウィンドウと UI 描画は `FlintEditorWindow` に分離しています。CMake の `FLINT_EDITOR_RENDERER` でビルド時に Vulkan または GDI を選択します。CLI 単独では `-DFLINT_BUILD_EDITOR=OFF -DFLINT_BUILD_SAMPLES=OFF -DBUILD_TESTING=OFF` を指定します。Visual Studio の起動プロジェクトは Editor です。
+- Editor と CLI は `FlintWorkspace` を共有します。Win32 のウィンドウ管理は `FlintEditorWindow`、UI の描画データ生成は `FlintEditorRenderer` が担当します。CLI 単独では `-DFLINT_BUILD_EDITOR=OFF -DFLINT_BUILD_SAMPLES=OFF -DBUILD_TESTING=OFF` を指定します。Visual Studio の起動プロジェクトは Editor です。
 - 生成済みの .vcxproj や .slnx は再生成されるため、ファイル追加や設定変更は CMakeLists.txt に記述します。
 
 Visual Studio 2026 付属の CMake を優先し、見つからなければ PATH 上の CMake を使います。プリセットは Visual Studio 18 2026 ジェネレーターと x64 を使用します。CMake が PATH にある開発者用 PowerShell では、セットアップ後に次のコマンドを直接実行できます。
@@ -203,6 +279,25 @@ cmake --preset windows-ninja
 cmake --build --preset windows-ninja-debug
 ctest --preset windows-ninja-debug
 ~~~
+
+## Editor の状態と文字列
+
+[EditorHost](src/Presentation/Editor/EditorHost.h) がシーン、プロジェクト、ワークスペース、分離ウィンドウとドラッグ状態を所有します。Win32 のコールバックは各ウィンドウから所有元を取得します。メッセージループの終了は起動側が決めます。
+
+- [Utf8Text](src/Domain/UTF8/Utf8Text.h) は検証済み UTF-8 を所有します。`View()` で取得した参照は所有元の寿命内で使用します。従来の `UTF8String` は元のバッファを参照します。
+- [Path](src/Domain/IO/Path.h) は `FromUtf8()` または `FromNative()` で作成します。UI 表示には `ToUtf8()`、OS やファイル API には `Native()` を使います。
+- 文字列から Win32 の UTF-16 への変換は [Win32Text.h](src/Presentation/Editor/Win32Text.h) にまとめています。
+
+## Editor の描画構成
+
+メイン、分離ウィンドウ、ドラッグプレビューはそれぞれ同じ描画経路を使います。
+
+1. `Workspace` やウィンドウが矩形と文字を `UI::DrawCommandBuffer` に記録します。
+2. [EditorRenderer](src/Presentation/Editor/EditorRenderer.cpp) は `TextRasterizer` から取得した文字マスクをアトラスにまとめ、頂点とインデックスを生成します。
+3. [Surface](src/Presentation/Editor/EditorRenderer.h) はアトラス変更時に `UpdateAtlas` を受け取り、毎フレーム `Present` で描画します。座標は左上原点のピクセル、UV は左上原点の正規化座標です。入力の span は呼び出し中だけ有効です。
+4. [VulkanSurface](src/Presentation/Editor/VulkanRenderer.cpp) が GPU リソースと描画先を管理します。現時点で実装済みの描画 API は Vulkan のみです。
+
+DirectX や OpenGL を追加する場合は `Surface` を実装し、[Windows の生成処理](src/Presentation/Editor/Win32Renderer.h) とビルド対象に接続します。Metal で macOS に対応する場合はウィンドウ管理と `TextRasterizer` の実装も必要です。Scene と Game の映像を合成するには、今後テクスチャを参照できる描画命令が必要です。
 
 ## Vulkan サンプル（任意）
 
@@ -294,20 +389,20 @@ cl /std:c++20 /O2 /GL /DNDEBUG /EHsc /Isrc /Fox64\ /Fex64\MatrixBench.exe tests\
 - `X` で輪郭線、`Z` で周辺減光、`F` で SSAO を切り替えます。初期状態はすべてオフです。輪郭線は Deferred で深度差と法線の角度、Forward で色差を使います。
 - SSAO は Deferred 専用です。`F8` で経路を変更しても有効設定を保持します。`P` の Post 欄は追加パス全体の GPU 時間です。
 - `M` で PBR と Toon を切り替え、`O` でモデルを 22.5° 回転します。カメラは WASD、QE、右ドラッグ、ホイールで操作し、`R` で戻します。
-- PBR では `U` で金属度を 0 / 1、`I` で粗さを 0.35 / 0.75 / 0.15 に変更します。`Y` でカメラ基準の簡易環境光とソフトボックス反射を切り替えます。強度は `Renderer3D::m_studioIntensity` で指定します。既定値は 0 です。
+- PBR では `U` で金属度を 0 / 1、`I` で粗さを 0.35 / 0.75 / 0.15 に変更します。`Y` でカメラ基準の簡易環境光とソフトボックス反射を切り替えます。強度は `Renderer3D::studioIntensity` で指定します。既定値は 0 です。
 - `F8` は Forward / Deferred、`L` は点光源、`V` はデバッグ表示です。
 
 ~~~cpp
 #include "Infrastructure/GL/Primitives.h"
 
 const auto _data = MakeTorus(96, 40);
-const auto _mesh = context.CreateMesh(_data.m_vertices, _data.m_indices);
+const auto _mesh = context.CreateMesh(_data.vertices, _data.indices);
 
 // NOTE: Reuse the handle across frames.
-draw.Mesh(_mesh, camera.Apply(model), Material{ .m_shading = ShadingModel::Toon });
+draw.Mesh(_mesh, camera.Apply(model), Material{ .shading = ShadingModel::Toon });
 ~~~
 
-`LoadObj` は座標とスケールを保持します。三角形と凸多角形、負のインデックス、UV、頂点法線に対応し、V 座標を反転します。法線がない頂点は位置インデックスごとに面積加重で補います。凹多角形は事前に三角形化してください。MTL とスムージンググループは読み込みません。手続き生成では `Vertex3D::m_normal` を省略すると従来どおり面法線を使います。
+`LoadObj` は座標とスケールを保持します。三角形と凸多角形、負のインデックス、UV、頂点法線に対応し、V 座標を反転します。法線がない頂点は位置インデックスごとに面積加重で補います。凹多角形は事前に三角形化してください。MTL とスムージンググループは読み込みません。手続き生成では `Vertex3D::normal` を省略すると従来どおり面法線を使います。
 
 ## 動的 RenderGraph と RenderTarget
 
@@ -329,8 +424,8 @@ const auto _focus = context.CreatePostShader(focusCode);
 
 pipeline.Graph().Record([&](RenderGraph::DynamicGraph& graph)
 {
-    const auto _x = graph.CreateTexture({ { .m_divisor = 2 } });
-    const auto _y = graph.CreateTexture({ { .m_divisor = 2 } });
+    const auto _x = graph.CreateTexture({ { .divisor = 2 } });
+    const auto _y = graph.CreateTexture({ { .divisor = 2 } });
     const auto _mask = graph.CreateTexture({ { 256, 256 }, TargetFormat::R8Unorm });
 
     graph.AddRasterPass("Focus composite", _focus, [&](auto& pass)
@@ -368,7 +463,7 @@ pipeline.Graph().Record([&](RenderGraph::DynamicGraph& graph)
 - Debug で `8` → `1` → `F11` を押すと、動的グラフのパス名・実行順・解像度・入力元・共有画像・最終読み取り位置を表示します。ダイアログを閉じると描画が再開します。
 - シェーダー例は `shader/soften.comp`、`shader/mask.frag`、`shader/focus.frag` です。入力配列の順に set 0 binding 0〜2 を使います。省略した入力は元の HDR シーンを参照します。Fragment の set 1 は通常の追加パスと同じ G-Buffer です。
 - 各パスは全画面フラグメント描画または Compute で 1 枚のカラー画像を出力します。最終出力の Target::Result はシーンと同じ解像度の RGBA16Float です。途中の画像は RGBA16Float、RGBA8Unorm、R8Unorm、R16Float、RG16Float を指定できます。出力先とシェーダー作成時に同じ形式を指定してください。非対応形式は作成時に拒否します。
-- CreateTarget() はシーン等倍、幅・高さの指定は固定、m_divisor は幅と高さを個別に切り上げ除算します。GPU 画像は有効なフレームで確保し、サイズと形式が一致するスロットを再利用します。画像内容はフレームをまたいで保持しません。
+- CreateTarget() はシーン等倍、幅・高さの指定は固定、divisor は幅と高さを個別に切り上げ除算します。GPU 画像は有効なフレームで確保し、サイズと形式が一致するスロットを再利用します。画像内容はフレームをまたいで保持しません。
 - Result から到達するパスだけを依存順に並べ、共通の入力を生成するパスは 1 回だけ実行します。多重書き込み、自己参照、循環、必要な入力の書き手不足は例外になります。構造に変更がなければ実行順を再利用します。
 - フレーム間に SetEnabled(false) でグラフ全体を停止、RemovePass(出力先) で書き手を解除、Clear() で全ターゲットと登録を破棄できます。Result の登録がない場合、デバッグ表示中、または必要な G-Buffer がない場合はグラフをスキップします。
 
@@ -390,7 +485,7 @@ pipeline.Graph().Record([&](RenderGraph::DynamicGraph& graph)
 RenderPipeline _pipeline({});
 const auto _light = _pipeline.AddPass(RenderPipeline::Event::BeforeScene, [](Renderer3D& draw)
 {
-    draw.m_studioIntensity = 0.85f;
+    draw.studioIntensity = 0.85f;
 }, 10);
 
 const auto _shader = context.CreatePostShader(spirv);
@@ -448,9 +543,9 @@ Vulkan の Compute Shader で壁、回転した箱、球と光線の交差を計
 
 ~~~cpp
 TraceScene _room;
-_room.m_material = SphereMaterial::Glass;
-_room.m_ior = 1.5f;
-_room.m_sampleLimit = 2048;
+_room.material = SphereMaterial::Glass;
+_room.ior = 1.5f;
+_room.sampleLimit = 2048;
 
 RenderPipeline _demo{};
 _demo.Render(_context, { 0.f, 0.f, 0.f, 1.f }, CompositeEffect::Copy, &_room);
@@ -465,9 +560,9 @@ _demo.Render(_context, { 0.f, 0.f, 0.f, 1.f }, CompositeEffect::Copy, &_room);
 ~~~cpp
 pipeline.AddPass(RenderPipeline::Event::BeforeScene, [](Renderer3D& draw)
 {
-    draw.m_filter.m_opaque = 0b001;
-    draw.m_filter.m_transparent = 0b010;
-    draw.m_filter.m_shadow = 0b101;
+    draw.filter.opaque = 0b001;
+    draw.filter.transparent = 0b010;
+    draw.filter.shadow = 0b101;
 });
 
 pipeline.SetOpaquePass([&](Renderer3D& draw)
@@ -480,7 +575,7 @@ pipeline.SetOpaquePass([&](Renderer3D& draw)
 - 不透明・透明・影の各リストはビットが 1 つでも重なる描画を選択します。上の例では不透明マテリアルを想定し、mesh は本描画のみ、caster は影のみです。影を無効化した場合、影専用の描画は送信しません。
 - カメラと影で頂点データやインスタンスバッチを共有します。透明描画はカメラ空間の奥から手前に並べ、同じ深度では登録順を保ちます。透明物は影と深度プリパスから除外します。
 - 図形デモの `0` はレイヤーで表示対象と影の対象を一緒に切り替えます。
-- `,` キーで `GraphicsSettings::m_forward.m_depthPrepass` を切り替えます。既定はオフです。Forward の Scene 内で不透明リストの深度だけを先に描き、同じ深度のサンプルだけに色を付けます。Deferred では Geometry が深度を出力するため、この設定を使用しません。
+- `,` キーで `GraphicsSettings::forward.depthPrepass` を切り替えます。既定はオフです。Forward の Scene 内で不透明リストの深度だけを先に描き、同じ深度のサンプルだけに色を付けます。Deferred では Geometry が深度を出力するため、この設定を使用しません。
 - 同一深度の不透明面は後から描いたものが優先されます。プリパスは頂点処理と描画回数を増やすため、手前の物体に隠れる画素が多いシーンで Debug の `P` を使い、Scene 時間を比較してください。
 
 ## 3D カメラと描画経路
@@ -495,27 +590,27 @@ pipeline.SetOpaquePass([&](Renderer3D& draw)
 | ホイール | 垂直画角を変更 |
 | R | カメラを初期化し、地形では自動移動に復帰 |
 
-GraphicsSettings::m_path で RenderingPath::Forward または Deferred を選びます。どちらもカメラ空間の頂点法線または面法線を使い、環境光、平行光 1 灯、点光源最大 8 灯を計算します。Forward はメッシュ描画時に照明を計算します。Deferred は色と法線を RGBA8 の 2 枚に保存し、全画面パスで照明を計算してから 2D を重ねます。Deferred の 3D 描画は 1× 固定です。Forward に戻すと MSAA の指定が復帰します。
+GraphicsSettings::path で RenderingPath::Forward または Deferred を選びます。どちらもカメラ空間の頂点法線または面法線を使い、環境光、平行光 1 灯、点光源最大 8 灯を計算します。Forward はメッシュ描画時に照明を計算します。Deferred は色と法線を RGBA8 の 2 枚に保存し、全画面パスで照明を計算してから 2D を重ねます。Deferred の 3D 描画は 1× 固定です。Forward に戻すと MSAA の指定が復帰します。
 
 ## 光源とシャドウマップ
 
 **3** で立方体と床を表示し、**Space** を押したまま **L** で赤と青の点光源を切り替えます。**F9** で平行光の影、**F8** で描画経路を比較できます。点光源は地形デモでも切り替えられます。
 
-Renderer3D::m_lighting は描画パスごとに保持されます。位置と方向はカメラ空間です。ワールドに固定する場合はビュー行列で位置と方向を変換してから渡してください。方向は面から光源へ向かうベクトルです。
+Renderer3D::lighting は描画パスごとに保持されます。位置と方向はカメラ空間です。ワールドに固定する場合はビュー行列で位置と方向を変換してから渡してください。方向は面から光源へ向かうベクトルです。
 
 ~~~cpp
-auto& _lights = draw.m_lighting;
-_lights.m_sunDirection = { -0.4f, 0.7f, -0.6f };
-_lights.m_sunColor = { 1.f, 0.95f, 0.9f };
-_lights.m_sunIntensity = 1.f;
-_lights.m_shadowExtent = 16.f;
-_lights.m_points[0] = { { 2, 0, 3 }, 5.f, { 0.1f, 0.4f, 1.f }, 2.f };
-_lights.m_count = 1;
+auto& _lights = draw.lighting;
+_lights.sunDirection = { -0.4f, 0.7f, -0.6f };
+_lights.sunColor = { 1.f, 0.95f, 0.9f };
+_lights.sunIntensity = 1.f;
+_lights.shadowExtent = 16.f;
+_lights.points[0] = { { 2, 0, 3 }, 5.f, { 0.1f, 0.4f, 1.f }, 2.f };
+_lights.count = 1;
 ~~~
 
-点光源は位置、半径、RGB、強度の順に指定します。先頭から m_count 個を計算し、半径の外では寄与がゼロになります。上限は 8 灯です。Deferred は深度と投影係数からカメラ空間の位置を復元します。
+点光源は位置、半径、RGB、強度の順に指定します。先頭から count 個を計算し、半径の外では寄与がゼロになります。上限は 8 灯です。Deferred は深度と投影係数からカメラ空間の位置を復元します。
 
-GraphicsSettings::m_shadowResolution が 0 なら影パスを省きます。有効時はカメラを中心とする正射影で平行光の深度を記録し、3×3 PCF で影を判定します。m_shadowExtent は投影範囲の半幅です。影の対象は本描画に提出されたメッシュに限られます。地形の視錐台カリングで除外された区画は影を落としません。点光源の影とカスケードには未対応です。
+GraphicsSettings::shadowResolution が 0 なら影パスを省きます。有効時はカメラを中心とする正射影で平行光の深度を記録し、3×3 PCF で影を判定します。shadowExtent は投影範囲の半幅です。影の対象は本描画に提出されたメッシュに限られます。地形の視錐台カリングで除外された区画は影を落としません。点光源の影とカスケードには未対応です。
 
 ## Render Graph
 
@@ -537,10 +632,10 @@ RenderGraph.h で各パスの入力画像と出力画像を宣言し、C++20 の
 
 | GraphicsSettings | 有効範囲 | 既定値 |
 | --- | --- | --- |
-| m_toneMapping | None / Reinhard / ACESFit（近似曲線） | None |
-| m_exposureEV | −10 ～ +10、1 EV ごとに光量が 2 倍 | 0 |
-| m_bloomStrength | 0 ～ 4、0 で無効 | 0 |
-| m_bloomThreshold | 0 ～ 64、露出補正前の RGB 最大成分に適用 | 1 |
+| toneMapping | None / Reinhard / ACESFit（近似曲線） | None |
+| exposureEV | −10 ～ +10、1 EV ごとに光量が 2 倍 | 0 |
+| bloomStrength | 0 ～ 4、0 で無効 | 0 |
+| bloomThreshold | 0 ～ 64、露出補正前の RGB 最大成分に適用 | 1 |
 
 Bloom は半解像度で高輝度成分を抽出して横・縦にぼかし、シーンへ加算します。無効時は両パスを省き、中間画像を解放します。合成では手動露出、トーンマッピング、彩度、コントラスト、明るさの順に適用します。オーバーレイは合成後に描画します。
 
@@ -573,13 +668,13 @@ Bloom は半解像度で高輝度成分を抽出して横・縦にぼかし、�
 
 ```cpp
 auto _settings = _context.GetSettings();
-_settings.m_renderScale = 0.75f;
-_settings.m_samples = 4;
-_settings.m_filter = ScaleFilter::Linear;
-_settings.m_presentMode = PresentMode::Mailbox;
-_settings.m_brightness = 1.f;
-_settings.m_contrast = 1.1f;
-_settings.m_saturation = 0.9f;
+_settings.renderScale = 0.75f;
+_settings.samples = 4;
+_settings.filter = ScaleFilter::Linear;
+_settings.presentMode = PresentMode::Mailbox;
+_settings.brightness = 1.f;
+_settings.contrast = 1.1f;
+_settings.saturation = 0.9f;
 const bool _accepted = _context.SetSettings(_settings);
 ```
 
@@ -587,7 +682,7 @@ const bool _accepted = _context.SetSettings(_settings);
 - GetSettings は指定値、GetDisplayInfo は描画時の実際の表示モード、解像度、スワップチェーン画像数を返します。
 - FIFO は垂直同期、Mailbox は最新のフレームを優先、Immediate はティアリングが起こり得ます。非対応のモードは FIFO に戻ります。
 - 内部解像度の倍率は 0.5～2.0 です。幅と高さに適用し、デバイスの上限に合わせます。2 倍では画素数が約 4 倍になります。
-- MSAA の指定値は 1、2、4、8 です。カラーと深度の両方で使える倍率から、指定値以下の最大値を選びます。実際の倍率は `GetDisplayInfo().m_samples`、対応倍率のビットマスクは `GetDisplayInfo().m_supportedSampleMask` で取得できます。
+- MSAA の指定値は 1、2、4、8 です。カラーと深度の両方で使える倍率から、指定値以下の最大値を選びます。実際の倍率は `GetDisplayInfo().samples`、対応倍率のビットマスクは `GetDisplayInfo().supportedSampleMask` で取得できます。
 - Forward では不透明 3D とシーン内 2D を同じ描画先に描き、ポストプロセスの前に 1 回だけサンプルを平均します。オーバーレイには MSAA を適用しません。高い内部解像度と高倍率の MSAA を併用すると GPU メモリの使用量が増えます。
 - 彩度、コントラスト、明るさは各 0～2、初期値は 1 です。合成時にこの順で適用し、Grayscale は彩度を一時的に 0 にします。
 - オーバーレイは出力解像度で描画し、色調整の対象外です。グラフィック設定は実行中のみ保持します。
@@ -612,7 +707,7 @@ _pipeline.SetOpaquePass([_mesh, _instances, &_camera](Renderer3D& draw)
 
 ## GPU 計測とデバッグ表示
 
-**P** でタイムスタンプ計測を切り替えます。GetDisplayInfo().m_timings は直前の完了フレームの計測結果です。m_valid が true の場合、転送、カリング、影、Scene または Geometry、Lighting、Bloom、合成の各区間がミリ秒単位で取得できます。表示待ちや CPU 時間を含むフレームレートとは別の指標です。GPU の処理は重なる場合があるため、各値はコマンド列の境界間の時間として比較してください。タイムスタンプ非対応時と無効時は m_valid が false です。
+**P** でタイムスタンプ計測を切り替えます。GetDisplayInfo().timings は直前の完了フレームの計測結果です。valid が true の場合、転送、カリング、影、Scene または Geometry、Lighting、Bloom、合成の各区間がミリ秒単位で取得できます。表示待ちや CPU 時間を含むフレームレートとは別の指標です。GPU の処理は重なる場合があるため、各値はコマンド列の境界間の時間として比較してください。タイムスタンプ非対応時と無効時は valid が false です。
 
 **V** で通常表示 → ベースカラー → カメラ空間法線 → 粗さ → 金属度 → 対数深度 → 平行光の可視率の順に切り替えます。可視率は白が照射、黒が遮蔽です。影が無効ならすべて白です。検査中は 3D シーンの Bloom、露出、トーンマッピング、色調整を一時的に無効化し、通常表示で復帰します。
 
@@ -630,10 +725,10 @@ _pipeline.SetOpaquePass([_mesh, _instances, &_camera](Renderer3D& draw)
 
 ```cpp
 auto _settings = _context.GetSettings();
-_settings.m_streaming.m_residentBytes = 32ull << 20;
-_settings.m_streaming.m_uploadBytes = 1ull << 20;
-_settings.m_streaming.m_errorPixels = 2.f;
-_settings.m_streaming.m_texelsPerPixel = 0.75f;
+_settings.streaming.residentBytes = 32ull << 20;
+_settings.streaming.uploadBytes = 1ull << 20;
+_settings.streaming.errorPixels = 2.f;
+_settings.streaming.texelsPerPixel = 0.75f;
 _context.SetSettings(_settings);
 ```
 
@@ -685,7 +780,7 @@ _pipeline.SetOpaquePass([_mesh](Renderer3D& draw)
 三角形ごとに範囲内のインデックスを 3 個指定します。
 
 Matrix4x4 は列優先の 4×4 行列で、モデル座標をカメラ座標に変換します。+Y が上、+Z が前です。
-draw.m_camera の垂直視野角はラジアンで、既定値は約 60 度、近面は 0.1、遠面は 1000 です。
+draw.camera の垂直視野角はラジアンで、既定値は約 60 度、近面は 0.1、遠面は 1000 です。
 
 ## 3D マテリアルとテクスチャ
 
@@ -698,7 +793,7 @@ draw.m_camera の垂直視野角はラジアンで、既定値は約 60 度、�
 | Toon | 段階的な陰影、ハイライト、リムライト |
 | PBR | 平行光・点光源の GGX 鏡面反射と拡散反射、簡易環境光 |
 
-m_metallic と m_roughness は 0～1 の値を指定します。PBR では数値の発散を防ぐため計算時の粗さの下限を 0.05 にしています。トーンマッピングが None のときは露出補正後に 1 を超えた成分が飽和します。
+metallic と roughness は 0～1 の値を指定します。PBR では数値の発散を防ぐため計算時の粗さの下限を 0.05 にしています。トーンマッピングが None のときは露出補正後に 1 を超えた成分が飽和します。
 
 メッシュ用シェーダーは描画経路とテクスチャの有無で選択します。材質と数値は描画ごとのプッシュ定数で渡すため、切り替え時のパイプライン生成は不要です。Deferred は 2 枚目の RG に八面体符号化した法線、B に粗さ、A に材質と金属度を格納します。8 ビット量子化により Forward と画素値が異なる場合があります。
 
@@ -711,12 +806,12 @@ constexpr Color32 _pixels[] = {
 };
 const auto _texture = _context.CreateTexture(2, 2, _pixels);
 const Material _material{
-    .m_texture = _texture,
-    .m_filter = TextureFilter::Nearest,
-    .m_tint = { 1.f, 0.8f, 0.6f, 1.f },
-    .m_shading = ShadingModel::PBR,
-    .m_metallic = 0.8f,
-    .m_roughness = 0.35f
+    .texture = _texture,
+    .filter = TextureFilter::Nearest,
+    .tint = { 1.f, 0.8f, 0.6f, 1.f },
+    .shading = ShadingModel::PBR,
+    .metallic = 0.8f,
+    .roughness = 0.35f
 };
 
 _pipeline.SetOpaquePass([_mesh, _material](Renderer3D& draw)
@@ -736,8 +831,8 @@ _pipeline.SetOpaquePass([_mesh, _material](Renderer3D& draw)
 
 ~~~cpp
 Material _glass;
-_glass.m_blend = BlendMode::Alpha;
-_glass.m_tint = { 0.1f, 0.8f, 1.f, 0.45f };
+_glass.blend = BlendMode::Alpha;
+_glass.tint = { 0.1f, 0.8f, 1.f, 0.45f };
 draw.Mesh(_mesh, _modelView, _glass);
 ~~~
 

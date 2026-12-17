@@ -27,33 +27,33 @@ namespace FlintEngine::Vulkan
 
     struct Buffer
     {
-        vk::UniqueDeviceMemory m_memory;
-        vk::UniqueBuffer m_buffer;
+        vk::UniqueDeviceMemory memory;
+        vk::UniqueBuffer buffer;
 
         Buffer(vk::PhysicalDevice gpu, vk::Device device, vk::DeviceSize bytes, vk::BufferUsageFlags usage,
                vk::MemoryPropertyFlags properties)
         {
-            m_buffer = device.createBufferUnique({ {}, bytes, usage });
-            const auto _req = device.getBufferMemoryRequirements(*m_buffer);
+            buffer = device.createBufferUnique({ {}, bytes, usage });
+            const auto _req = device.getBufferMemoryRequirements(*buffer);
             const auto _type = FindMemory(gpu, _req, properties);
-            m_memory = device.allocateMemoryUnique({ _req.size, _type });
-            device.bindBufferMemory(*m_buffer, *m_memory, 0);
+            memory = device.allocateMemoryUnique({ _req.size, _type });
+            device.bindBufferMemory(*buffer, *memory, 0);
         }
     };
 
     // NOTE: Only written after the previous frame fence has signaled.
     struct UploadBuffer
     {
-        vk::UniqueDeviceMemory m_memory;
-        vk::UniqueBuffer m_buffer;
-        vk::DeviceSize m_capacity = 0;
-        void* m_mapped = nullptr;
+        vk::UniqueDeviceMemory memory;
+        vk::UniqueBuffer buffer;
+        vk::DeviceSize capacity = 0;
+        void* mapped = nullptr;
 
         template <class T>
             requires std::is_trivially_copyable_v<T>
         void Upload(vk::PhysicalDevice gpu, vk::Device device, std::span<const T> data, vk::BufferUsageFlags usage)
         {
-            if (data.size_bytes() > m_capacity)
+            if (data.size_bytes() > capacity)
             {
                 auto _bytes = std::bit_ceil(std::max<size_t>(4096, data.size_bytes()));
                 auto _next = device.createBufferUnique({ {}, _bytes, usage });
@@ -63,13 +63,13 @@ namespace FlintEngine::Vulkan
                     gpu, _req, vk::MemoryPropertyFlagBits::eHostVisible | vk::MemoryPropertyFlagBits::eHostCoherent);
                 auto _allocation = device.allocateMemoryUnique({ _req.size, _type });
                 device.bindBufferMemory(*_next, *_allocation, 0);
-                m_mapped = device.mapMemory(*_allocation, 0, _bytes);
-                m_buffer = std::move(_next);
-                m_memory = std::move(_allocation);
-                m_capacity = _bytes;
+                mapped = device.mapMemory(*_allocation, 0, _bytes);
+                buffer = std::move(_next);
+                memory = std::move(_allocation);
+                capacity = _bytes;
             }
 
-            std::memcpy(m_mapped, data.data(), data.size_bytes());
+            std::memcpy(mapped, data.data(), data.size_bytes());
         }
     };
 }

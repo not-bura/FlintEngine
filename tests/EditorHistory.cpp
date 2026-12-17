@@ -1,0 +1,89 @@
+#include "WorkspaceFile.h"
+#include <stdexcept>
+
+using namespace FlintEngine;
+using namespace FlintEngine::Editor;
+
+int main()
+{
+    const auto _layout = LoadLayout(DefaultLayout());
+    SceneSession _session;
+    Workspace _editor(_layout, _session);
+    const auto _find = [&](std::string_view id)
+    {
+        for (ui4 i = 0; i < _layout->elements.size(); ++i)
+        {
+            if (_layout->Get(_layout->elements[i].id) == id)
+            {
+                return _editor.tree.Handle({ i });
+            }
+        }
+        throw std::runtime_error("Missing element");
+    };
+    const auto _arrange = [&]() { _editor.Arrange({ 0, 0, 1280, 800 }); };
+    _arrange();
+    _editor.Activate(_find("history"));
+    _editor.Activate(_find("positionX"));
+    const auto _objects = _editor.tree.BoundsOf("objectList");
+    _editor.panels->Press(_editor.tree, _objects.x + 8, _objects.y + 55, _session);
+    _editor.Refresh();
+    _editor.Activate(_find("rotationZ"));
+    _editor.Activate(_find("reset"));
+    _arrange();
+    const auto _list = _editor.tree.Bounds(_find("historyList").index);
+    auto& _history = _editor.history;
+    const auto _seek = [&](si4 row)
+    {
+        const auto _hit = _history.Seek(_list.x + 10, _list.y + 24 * row + 8, _session);
+        _editor.Refresh();
+        _arrange();
+        return _hit;
+    };
+    if (_session.History().size() != 3 || !_seek(0) || _session.CanUndo() || !_session.CanRedo() ||
+        _session.Objects().front().transform.position.X != 0)
+    {
+        return 1;
+    }
+    if (!_seek(2) || _session.Selected().id != "cube" || _session.Selected().transform.rotation.Z != 5 ||
+        _session.Objects().front().transform.position.X != 0.5f)
+    {
+        return 2;
+    }
+    UI::DrawCommandBuffer _buffer;
+    _editor.Emit(_buffer);
+    bool _axis = false, _reset = false;
+    for (const auto& command : _buffer.commands)
+    {
+        const auto* _text = std::get_if<UI::TextCommand>(&command);
+        if (_text && _text->text.index() == 1)
+        {
+            const auto _label = std::get<1>(_text->text)->View();
+            _axis |=
+                _label.find("Rotation Z") != std::string_view::npos && _label.find("Cube") != std::string_view::npos;
+            _reset |= _label.find("Reset Transform") != std::string_view::npos;
+        }
+    }
+    if (!_axis || !_reset || !_seek(3) || _session.CanRedo() || _session.Selected().transform.rotation.Z != 0)
+    {
+        return 3;
+    }
+    _editor.Undo();
+    _editor.Undo();
+    _editor.Activate(_find("scaleY"));
+    if (_session.Cursor() != 2 || _session.CanRedo() || _session.History().size() != 2)
+    {
+        return 4;
+    }
+    for (si4 i = 0; i < 40; ++i)
+    {
+        _editor.Activate(_find("positionY"));
+    }
+    _arrange();
+    if (!_history.Scroll(_list.x + 10, _list.y + 8, -100) || !_seek(0) || _session.Cursor() != 0)
+    {
+        return 5;
+    }
+    _editor.Activate(_find("project"));
+    _arrange();
+    return _seek(1) ? 6 : 0;
+}

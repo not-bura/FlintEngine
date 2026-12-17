@@ -25,9 +25,9 @@ namespace FlintEngine
 
     struct MaskBatch
     {
-        TextureHandle m_atlas;
-        std::span<const MaskVertex> m_vertices;
-        std::span<const ui4> m_indices;
+        TextureHandle atlas;
+        std::span<const MaskVertex> vertices;
+        std::span<const ui4> indices;
     };
 
     enum class TargetFormat
@@ -58,13 +58,13 @@ namespace FlintEngine
 
     struct PostPass
     {
-        PostShader m_shader;
-        float m_parameters[4]{};
-        PostInput m_input = PostInput::Color;
+        PostShader shader;
+        float parameters[4]{};
+        PostInput input = PostInput::Color;
 
         constexpr bool Supports(bool deferred) const noexcept
         {
-            return m_input == PostInput::Color || (deferred && m_input == PostInput::RequireGBuffer);
+            return input == PostInput::Color || (deferred && input == PostInput::RequireGBuffer);
         }
     };
 

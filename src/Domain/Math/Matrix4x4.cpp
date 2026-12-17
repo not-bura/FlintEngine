@@ -50,10 +50,10 @@ namespace FlintEngine
             };
 
             Matrix4x4 _result;
-            _mm_storeu_ps(_result.m_values, _column(0));
-            _mm_storeu_ps(_result.m_values + 4, _column(4));
-            _mm_storeu_ps(_result.m_values + 8, _column(8));
-            _mm_storeu_ps(_result.m_values + 12, _column(12));
+            _mm_storeu_ps(_result.values, _column(0));
+            _mm_storeu_ps(_result.values + 4, _column(4));
+            _mm_storeu_ps(_result.values + 8, _column(8));
+            _mm_storeu_ps(_result.values + 12, _column(12));
             return _result;
         }
     }
@@ -62,7 +62,7 @@ namespace FlintEngine
     Matrix4x4 Matrix4x4::Multiply(const Matrix4x4& rhs) const noexcept
     {
 #if defined(_M_X64) || defined(__SSE2__)
-        return Product<false>(m_values, rhs.m_values);
+        return Product<false>(values, rhs.values);
 #else
         return MultiplyScalar(rhs);
 #endif
@@ -72,7 +72,7 @@ namespace FlintEngine
     {
         assert(IsAffine() && rhs.IsAffine());
 #if defined(_M_X64) || defined(__SSE2__)
-        return Product<true>(m_values, rhs.m_values);
+        return Product<true>(values, rhs.values);
 #else
         return MultiplyScalar(rhs);
 #endif

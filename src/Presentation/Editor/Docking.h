@@ -8,19 +8,20 @@ namespace FlintEngine::Editor
     {
         struct Node
         {
-            std::vector<Node> m_children;
-            std::vector<UI::Index> m_tabs;
-            UI::Index m_active;
-            si4 m_visible = 0;
-            bool m_horizontal = false;
-            sf4 m_ratio = 0.5f;
-            UI::Rect m_bounds{}, m_divider{};
+            std::vector<Node> children;
+            std::vector<UI::Index> tabs;
+            UI::Index active;
+            si4 visible = 0;
+            bool horizontal = false;
+            sf4 ratio = 0.5f;
+            UI::Rect bounds{}, divider{};
         };
         struct Tab
         {
-            UI::Index m_panel;
-            UI::Rect m_bounds;
-            bool m_active;
+            UI::Index panel;
+            UI::Rect bounds;
+            bool active;
+            UI::Rect CloseBounds() const;
         };
         enum class Zone
         {
@@ -32,12 +33,12 @@ namespace FlintEngine::Editor
         };
         struct Drop
         {
-            UI::Index m_target;
-            Zone m_zone;
-            UI::Rect m_preview;
+            UI::Index target;
+            Zone zone;
+            UI::Rect preview;
         };
 
-        UI::Index m_host, m_drag;
+        UI::Index m_host, m_drag, m_closeHover;
         bool m_floating = false;
         std::vector<UI::Index> m_panels;
         std::vector<UI::Index> m_detached;
@@ -65,9 +66,11 @@ namespace FlintEngine::Editor
         static constexpr si4 CaptionButtonWidth = 46;
         Docking(const UI::Definition& source, UI::Tree& tree);
         void Arrange(UI::Tree& tree, UI::Rect bounds);
-        void Emit(UI::DrawCommandBuffer& buffer) const;
+        void Emit(UI::DrawCommandBuffer& buffer, const UI::Tree& tree) const;
         bool Select(UI::Index panel);
         bool TabAt(si4 x, si4 y) const;
+        UI::Index CloseAt(si4 x, si4 y) const;
+        bool HoverClose(UI::Index panel);
         std::vector<UI::Index> Panels() const;
         bool Begin(si4 x, si4 y);
         UI::Index Dragged() const;

@@ -1,29 +1,79 @@
 #pragma once
 #include "Domain/Scene/SceneObject.h"
-#include <string>
+#include "Domain/UTF8/Utf8Text.h"
+#include <span>
 #include <vector>
 
 namespace FlintEngine::Editor
 {
     class SceneSession
     {
-        struct Edit
+    public:
+        enum class Operation
         {
-            size m_object;
-            Transform m_before, m_after;
+            Transform,
+            ResetTransform,
+            Create,
+            Duplicate,
+            Delete,
+            Rename
         };
 
+        struct Edit
+        {
+            size object;
+            Transform before, after;
+            Operation operation;
+            Utf8Text name;
+            Utf8Text newName;
+            std::vector<SceneObject> branch;
+            size previous = 0;
+        };
+
+    private:
         std::vector<SceneObject> m_objects;
         std::vector<Edit> m_history;
         size m_cursor = 0;
         size m_selected = 0;
+        bool m_active = true;
+        size BranchEnd() const;
+        void Commit(Edit edit);
+        void Apply(const Edit& edit, bool forward);
 
     public:
         SceneSession();
+        static SceneSession Empty();
+        bool Active() const
+        {
+            return m_active;
+        }
+        Utf8Text Snapshot() const;
+        static SceneSession Restore(const Utf8Text& data);
         const std::vector<SceneObject>& Objects() const;
         const SceneObject& Selected() const;
+        bool HasSelection() const
+        {
+            return m_active && !m_objects.empty();
+        }
+        size Selection() const
+        {
+            return m_selected;
+        }
         void Select(size index);
-        void Change(const Transform& transform);
+        void Create(bool child = false);
+        void Duplicate();
+        void Remove();
+        void Rename(const Utf8Text& name);
+        void Change(const Transform& transform, Operation operation = Operation::Transform);
+        std::span<const Edit> History() const
+        {
+            return m_history;
+        }
+        size Cursor() const
+        {
+            return m_cursor;
+        }
+        void Seek(size cursor);
         bool CanUndo() const
         {
             return m_cursor != 0;

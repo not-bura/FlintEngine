@@ -1,10 +1,13 @@
-#include <windows.h>
-
-HWND CreateEditorWindow(HINSTANCE instance);
+#include "EditorHost.h"
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show)
 {
-    const auto _window = CreateEditorWindow(instance);
+    FlintEngine::Editor::EditorHost _host([]() { PostQuitMessage(0); });
+    if (!_host.InitializeProjects())
+    {
+        return 1;
+    }
+    const auto _window = _host.CreateWindowHandle(instance);
     if (!_window)
     {
         return 1;

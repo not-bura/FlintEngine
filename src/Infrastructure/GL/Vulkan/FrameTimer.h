@@ -11,7 +11,7 @@ namespace FlintEngine::Vulkan
     {
         using Field = float GpuTimings::*;
         // NOTE: Start, upload, culling and one boundary per render graph step.
-        static constexpr ui4 capacity = 3 + ui4(RenderGraph::Plan{}.m_steps.size());
+        static constexpr ui4 capacity = 3 + ui4(RenderGraph::Plan{}.steps.size());
         vk::UniqueQueryPool m_pool;
         std::array<Field, capacity> m_fields{};
         ui4 m_count = 0;
@@ -57,26 +57,26 @@ namespace FlintEngine::Vulkan
             switch (pass)
             {
             case Pass::ShadowMap:
-                Mark(cmd, &GpuTimings::m_shadowMs);
+                Mark(cmd, &GpuTimings::shadowMs);
                 break;
             case Pass::PathTrace:
             case Pass::Scene:
             case Pass::Geometry:
-                Mark(cmd, &GpuTimings::m_sceneMs);
+                Mark(cmd, &GpuTimings::sceneMs);
                 break;
             case Pass::Lighting:
-                Mark(cmd, &GpuTimings::m_lightingMs);
+                Mark(cmd, &GpuTimings::lightingMs);
                 break;
             case Pass::PostProcess:
-                Mark(cmd, &GpuTimings::m_postMs);
+                Mark(cmd, &GpuTimings::postMs);
                 break;
             case Pass::BloomHorizontal:
             case Pass::BloomVertical:
-                Mark(cmd, &GpuTimings::m_bloomMs);
+                Mark(cmd, &GpuTimings::bloomMs);
                 break;
             case Pass::Composite:
             case Pass::Present:
-                Mark(cmd, &GpuTimings::m_compositeMs);
+                Mark(cmd, &GpuTimings::compositeMs);
                 break;
             }
         }
@@ -103,9 +103,9 @@ namespace FlintEngine::Vulkan
             {
                 const float _ms = float(((_ticks[i] - _ticks[i - 1]) & m_mask) * m_msPerTick);
                 timings.*m_fields[i] += _ms;
-                timings.m_frameMs += _ms;
+                timings.frameMs += _ms;
             }
-            timings.m_valid = true;
+            timings.valid = true;
         }
     };
 }

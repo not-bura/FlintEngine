@@ -1,0 +1,10 @@
+list#historyList
+    @ background #191e26
+    template#historyRow
+        @ height 24px
+        @ background #1f232b
+        @ color #e2eaf1
+    template#historyFuture
+        @ color #8894a4
+    template#historyThumb
+        @ background #687b8f

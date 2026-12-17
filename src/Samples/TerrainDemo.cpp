@@ -29,8 +29,8 @@ namespace FlintEngine::Samples
             const ui4 _cells = 8u << level;
             const ui4 _stride = _cells + 1;
             GeometryPage _page;
-            _page.m_vertices.reserve(_stride * _stride);
-            _page.m_indices.reserve(6 * _cells * _cells);
+            _page.vertices.reserve(_stride * _stride);
+            _page.indices.reserve(6 * _cells * _cells);
 
             for (ui4 j = 0; j <= _cells; ++j)
             {
@@ -62,13 +62,13 @@ namespace FlintEngine::Samples
                     const float _t = std::clamp((_h + 0.85f) * 0.62f, 0.f, 1.f);
                     const Color01 _color{ (0.12f + 0.86f * _t) * _light, (0.46f + 0.38f * _t) * _light,
                                           (0.48f + 0.18f * _t) * _light, 1.f };
-                    _page.m_vertices.push_back({ { _x, _h, _z }, _color, _u, _v });
+                    _page.vertices.push_back({ { _x, _h, _z }, _color, _u, _v });
 
                     if (i && j)
                     {
                         const ui4 _a = (j - 1) * _stride + i - 1;
                         const ui4 _b = _a + _stride;
-                        _page.m_indices.insert(_page.m_indices.end(), { _a, _b, _a + 1, _a + 1, _b, _b + 1 });
+                        _page.indices.insert(_page.indices.end(), { _a, _b, _a + 1, _a + 1, _b, _b + 1 });
                     }
                 }
             }
@@ -121,9 +121,9 @@ namespace FlintEngine::Samples
         const auto _proxy = context.CreateMesh(_vertices, _indices);
 
         StreamSource _source;
-        _source.m_loadGeometry = LoadGeometry;
-        _source.m_loadTexture = LoadTexture;
-        _source.m_clusters.reserve(tiles * tiles);
+        _source.loadGeometry = LoadGeometry;
+        _source.loadTexture = LoadTexture;
+        _source.clusters.reserve(tiles * tiles);
         constexpr float _errors[] = { 0.24f, 0.085f, 0.023f, 0.006f, 0.f };
         for (ui4 i = 0; i < tiles * tiles; ++i)
         {
@@ -131,11 +131,11 @@ namespace FlintEngine::Samples
             for (ui4 level = 0; level < levels; ++level)
             {
                 const ui4 _n = 8u << level;
-                _cluster.m_geometry.push_back({ _errors[level], (_n + 1) * (_n + 1), _n * _n * 6 });
-                _cluster.m_texture.push_back({ 32u << level, 32u << level });
+                _cluster.geometry.push_back({ _errors[level], (_n + 1) * (_n + 1), _n * _n * 6 });
+                _cluster.texture.push_back({ 32u << level, 32u << level });
             }
 
-            _source.m_clusters.push_back(std::move(_cluster));
+            _source.clusters.push_back(std::move(_cluster));
         }
 
         return _source;
@@ -149,16 +149,16 @@ namespace FlintEngine::Samples
             scene = std::make_unique<StreamingScene>(context, CreateTerrain(context));
         }
 
-        draw.m_camera.m_far = 25.f;
+        draw.camera.farPlane = 25.f;
         if (!manual)
         {
-            camera.m_x = 12.f * std::sin(0.23f * distance);
-            camera.m_y = 4.f;
-            camera.m_z = 24.f * std::sin(0.13f * distance);
-            camera.m_pitch = 0.48f;
+            camera.x = 12.f * std::sin(0.23f * distance);
+            camera.y = 4.f;
+            camera.z = 24.f * std::sin(0.13f * distance);
+            camera.pitch = 0.48f;
         }
 
-        draw.m_camera.m_verticalFov = camera.m_verticalFov;
-        scene->Draw(draw, camera.View(), context.GetSettings().m_streaming);
+        draw.camera.verticalFov = camera.verticalFov;
+        scene->Draw(draw, camera.View(), context.GetSettings().streaming);
     }
 }

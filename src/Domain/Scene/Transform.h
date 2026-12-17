@@ -5,8 +5,8 @@ namespace FlintEngine
 {
     struct Transform
     {
-        Vector3 m_position;
-        Vector3 m_rotation;
-        Vector3 m_scale{ 1, 1, 1 };
+        Vector3 position;
+        Vector3 rotation;
+        Vector3 scale{ 1, 1, 1 };
     };
 }

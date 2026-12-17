@@ -10,54 +10,54 @@ namespace FlintEngine
 
     struct GeometryPage
     {
-        std::vector<Vertex3D> m_vertices;
-        std::vector<ui4> m_indices;
+        std::vector<Vertex3D> vertices;
+        std::vector<ui4> indices;
     };
 
     struct GeometryLevel
     {
-        float m_error;
-        ui4 m_vertexCount;
-        ui4 m_indexCount;
+        float error;
+        ui4 vertexCount;
+        ui4 indexCount;
     };
 
     struct TextureLevel
     {
-        ui4 m_width;
-        ui4 m_height;
+        ui4 width;
+        ui4 height;
     };
 
     struct StreamCluster
     {
-        Vector3 m_center;
-        float m_radius;
-        MeshHandle m_proxy;
+        Vector3 center;
+        float radius;
+        MeshHandle proxy;
         // NOTE: Levels run from coarse to fine. Positions are relative to the bounding sphere center.
-        std::vector<GeometryLevel> m_geometry;
-        std::vector<TextureLevel> m_texture;
+        std::vector<GeometryLevel> geometry;
+        std::vector<TextureLevel> texture;
     };
 
     struct StreamSource
     {
-        std::vector<StreamCluster> m_clusters;
+        std::vector<StreamCluster> clusters;
         // NOTE: Loaders may run concurrently. They must own their inputs and never touch Vulkan.
-        std::function<GeometryPage(ui4, ui4)> m_loadGeometry;
-        std::function<std::vector<Color32>(ui4, ui4)> m_loadTexture;
+        std::function<GeometryPage(ui4, ui4)> loadGeometry;
+        std::function<std::vector<Color32>(ui4, ui4)> loadTexture;
     };
 
     struct StreamingStats
     {
-        ui8 m_residentBytes = 0;
-        ui8 m_uploadBytes = 0;
-        ui8 m_triangles = 0;
-        ui4 m_tested = 0;
-        ui4 m_visible = 0;
-        ui4 m_culled = 0;
-        ui4 m_proxies = 0;
-        ui4 m_textured = 0;
-        ui4 m_pending = 0;
-        ui4 m_evicted = 0;
-        ui4 m_failed = 0;
+        ui8 residentBytes = 0;
+        ui8 uploadBytes = 0;
+        ui8 triangles = 0;
+        ui4 tested = 0;
+        ui4 visible = 0;
+        ui4 culled = 0;
+        ui4 proxies = 0;
+        ui4 textured = 0;
+        ui4 pending = 0;
+        ui4 evicted = 0;
+        ui4 failed = 0;
     };
 
     class StreamingScene

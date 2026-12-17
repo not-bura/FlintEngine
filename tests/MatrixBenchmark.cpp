@@ -24,9 +24,9 @@ void Multiply(const Block& a, const Block& b, Block& result, int mode)
             {
                 for (int k = 0; k < 4; ++k)
                 {
-                    const auto& _a = a[i].m_values;
-                    const auto& _b = b[i].m_values;
-                    result[i].m_values[j + k] =
+                    const auto& _a = a[i].values;
+                    const auto& _b = b[i].values;
+                    result[i].values[j + k] =
                         _a[k] * _b[j] + _a[k + 4] * _b[j + 1] + _a[k + 8] * _b[j + 2] + _a[k + 12] * _b[j + 3];
                 }
             }
@@ -58,14 +58,14 @@ int main()
             const auto _start = std::chrono::steady_clock::now();
             for (int i = 0; i < 2000; ++i)
             {
-                _a[0].m_values[12] = float(i);
+                _a[0].values[12] = float(i);
                 Multiply(_a, _b, _out, _mode);
             }
             const auto _elapsed = std::chrono::steady_clock::now() - _start;
             _times[_mode][j] = std::chrono::duration<double, std::nano>(_elapsed).count() / (count * 2000);
             for (const auto& matrix : _out)
             {
-                for (float value : matrix.m_values)
+                for (float value : matrix.values)
                 {
                     _checksums[_mode] += value;
                 }

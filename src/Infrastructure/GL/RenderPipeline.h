@@ -62,7 +62,7 @@ namespace FlintEngine
 
         PassId AddPostPass(PostPass pass, si4 order = 0)
         {
-            if (pass.m_shader == PostShader::Invalid)
+            if (pass.shader == PostShader::Invalid)
             {
                 throw std::invalid_argument("Expected a post shader");
             }
@@ -73,9 +73,9 @@ namespace FlintEngine
         {
             for (auto& entry : m_entries)
             {
-                if (entry.m_id == id)
+                if (entry.id == id)
                 {
-                    entry.m_enabled = enabled;
+                    entry.enabled = enabled;
                     return true;
                 }
             }
@@ -86,9 +86,9 @@ namespace FlintEngine
         {
             for (auto& entry : m_entries)
             {
-                if (entry.m_id == id && entry.m_event == Event::BeforeBloom)
+                if (entry.id == id && entry.event == Event::BeforeBloom)
                 {
-                    entry.m_post = { entry.m_post.m_shader, { x, y, z, w }, entry.m_post.m_input };
+                    entry.post = { entry.post.shader, { x, y, z, w }, entry.post.input };
                     return true;
                 }
             }
@@ -98,7 +98,7 @@ namespace FlintEngine
         bool RemovePass(PassId id)
         {
             CheckIdle();
-            return std::erase_if(m_entries, [id](const Entry& entry) { return entry.m_id == id; }) != 0;
+            return std::erase_if(m_entries, [id](const Entry& entry) { return entry.id == id; }) != 0;
         }
 
         bool Render(RenderContext& context, Color01 background, CompositeEffect effect = CompositeEffect::Copy,
@@ -107,20 +107,20 @@ namespace FlintEngine
             CheckIdle();
             struct Guard
             {
-                bool& m_busy;
+                bool& busy;
                 ~Guard()
                 {
-                    m_busy = false;
+                    busy = false;
                 }
             };
             m_busy = true;
             const Guard _guard{ m_busy };
             // NOTE: Disabling a feature must also remove its camera and lighting overrides.
             m_meshes.Clear();
-            m_meshes.m_filter = {};
-            m_meshes.m_camera = {};
-            m_meshes.m_lighting = {};
-            m_meshes.m_studioIntensity = 0.f;
+            m_meshes.filter = {};
+            m_meshes.camera = {};
+            m_meshes.lighting = {};
+            m_meshes.studioIntensity = 0.f;
             Run(Event::BeforeScene);
             if (m_opaque)
             {
@@ -131,9 +131,9 @@ namespace FlintEngine
             m_post.clear();
             for (const auto& entry : m_entries)
             {
-                if (entry.m_enabled && entry.m_event == Event::BeforeBloom)
+                if (entry.enabled && entry.event == Event::BeforeBloom)
                 {
-                    m_post.push_back(entry.m_post);
+                    m_post.push_back(entry.post);
                 }
             }
 
@@ -153,12 +153,12 @@ namespace FlintEngine
     private:
         struct Entry
         {
-            Event m_event;
-            si4 m_order;
-            Pass3D m_callback;
-            PostPass m_post;
-            PassId m_id = PassId::Invalid;
-            bool m_enabled = true;
+            Event event;
+            si4 order;
+            Pass3D callback;
+            PostPass post;
+            PassId id = PassId::Invalid;
+            bool enabled = true;
         };
 
         void CheckIdle() const
@@ -173,9 +173,9 @@ namespace FlintEngine
         {
             CheckIdle();
             const auto _id = static_cast<PassId>(++m_next);
-            entry.m_id = _id;
-            const auto _at = std::upper_bound(m_entries.begin(), m_entries.end(), entry.m_order,
-                                              [](si4 order, const Entry& item) { return order < item.m_order; });
+            entry.id = _id;
+            const auto _at = std::upper_bound(m_entries.begin(), m_entries.end(), entry.order,
+                                              [](si4 order, const Entry& item) { return order < item.order; });
             m_entries.insert(_at, std::move(entry));
             return _id;
         }
@@ -184,9 +184,9 @@ namespace FlintEngine
         {
             for (const auto& entry : m_entries)
             {
-                if (entry.m_enabled && entry.m_event == event)
+                if (entry.enabled && entry.event == event)
                 {
-                    entry.m_callback(m_meshes);
+                    entry.callback(m_meshes);
                 }
             }
         }

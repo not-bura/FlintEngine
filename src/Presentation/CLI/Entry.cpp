@@ -16,19 +16,19 @@ namespace
     void PrintTree(const UI::Definition& source)
     {
         std::vector<size> _depths;
-        _depths.reserve(source.m_elements.size());
-        for (const auto& node : source.m_elements)
+        _depths.reserve(source.elements.size());
+        for (const auto& node : source.elements)
         {
-            const auto _depth = node.m_parent == UI::Index{} ? 0 : _depths.at(node.m_parent.m_value) + 1;
+            const auto _depth = node.parent == UI::Index{} ? 0 : _depths.at(node.parent.value) + 1;
             _depths.push_back(_depth);
-            std::cout << std::string(_depth * 4, ' ') << source.Get(node.m_type);
-            if (node.m_id.m_value)
+            std::cout << std::string(_depth * 4, ' ') << source.Get(node.type);
+            if (node.id.value)
             {
-                std::cout << '#' << source.Get(node.m_id);
+                std::cout << '#' << source.Get(node.id);
             }
-            for (ui4 i = 0; i < node.m_classCount; ++i)
+            for (ui4 i = 0; i < node.classCount; ++i)
             {
-                std::cout << '.' << source.Get(source.m_classes[node.m_classStart + i]);
+                std::cout << '.' << source.Get(source.classes[node.classStart + i]);
             }
             std::cout << '\n';
         }
@@ -50,10 +50,10 @@ int wmain(int count, wchar_t** args)
         return 2;
     }
 
-    std::filesystem::path _path;
+    FlintEngine::Path _path;
     try
     {
-        _path = count == 4 ? std::filesystem::path(args[3]) : DefaultLayout();
+        _path = count == 4 ? FlintEngine::Path::FromNative(args[3]) : DefaultLayout();
         const auto _definition = LoadLayout(_path);
         SceneSession _session;
         Workspace _workspace(_definition, _session);
@@ -63,14 +63,14 @@ int wmain(int count, wchar_t** args)
         }
         else
         {
-            std::cout << "OK: " << _definition->m_elements.size() << " elements\n";
+            std::cout << "OK: " << _definition->elements.size() << " elements\n";
         }
         return 0;
     }
     catch (const std::exception& error)
     {
-        const auto _name = _path.u8string();
-        std::cerr << reinterpret_cast<const char*>(_name.c_str()) << ": " << error.what() << '\n';
+        const auto _name = _path.ToUtf8();
+        std::cerr << _name.View() << ": " << error.what() << '\n';
         return 1;
     }
 }

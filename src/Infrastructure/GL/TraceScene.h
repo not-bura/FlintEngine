@@ -13,30 +13,30 @@ namespace FlintEngine
 
     struct TraceScene
     {
-        Camera3D m_camera{ 0, 0, -2.9f, 0, 0, 0.675f };
-        SphereMaterial m_material = SphereMaterial::Glass;
-        ui4 m_bounces = 8;
-        ui4 m_sampleLimit = 2048;
-        float m_apertureRadius = 0.f;
-        float m_focusDistance = 3.53f;
-        float m_ior = 1.5f;
-        float m_power = 12.f;
-        float m_lightSize = 0.46f;
-        float m_sphereX = 0.32f;
-        float m_sphereZ = 0.63f;
-        float m_radius = 0.32f;
+        Camera3D camera{ 0, 0, -2.9f, 0, 0, 0.675f };
+        SphereMaterial material = SphereMaterial::Glass;
+        ui4 bounces = 8;
+        ui4 sampleLimit = 2048;
+        float apertureRadius = 0.f;
+        float focusDistance = 3.53f;
+        float ior = 1.5f;
+        float power = 12.f;
+        float lightSize = 0.46f;
+        float sphereX = 0.32f;
+        float sphereZ = 0.63f;
+        float radius = 0.32f;
 
         bool IsValid() const noexcept
         {
-            return std::isfinite(m_camera.m_x) && std::isfinite(m_camera.m_y) && std::isfinite(m_camera.m_z) &&
-                   std::isfinite(m_camera.m_yaw) && std::isfinite(m_camera.m_pitch) && m_camera.m_verticalFov > 0.f &&
-                   m_camera.m_verticalFov < 3.14f && m_sampleLimit > 0 && m_sampleLimit <= 65536 &&
-                   m_apertureRadius >= 0.f && m_apertureRadius <= 0.5f && m_focusDistance > 0.f &&
-                   std::isfinite(m_focusDistance) && m_material <= SphereMaterial::Matte && m_bounces >= 1 &&
-                   m_bounces <= 32 && m_ior >= 1.f && m_ior <= 3.f && m_power >= 0.f && m_power <= 1000.f &&
-                   m_lightSize > 0.f && m_lightSize <= 1.5f && m_radius > 0.f && m_radius <= 1.f &&
-                   std::abs(m_sphereX) + m_radius <= 1.f && m_sphereZ >= -1.55f + m_radius &&
-                   m_sphereZ <= 2.f - m_radius;
+            return std::isfinite(camera.x) && std::isfinite(camera.y) && std::isfinite(camera.z) &&
+                   std::isfinite(camera.yaw) && std::isfinite(camera.pitch) && camera.verticalFov > 0.f &&
+                   camera.verticalFov < 3.14f && sampleLimit > 0 && sampleLimit <= 65536 &&
+                   apertureRadius >= 0.f && apertureRadius <= 0.5f && focusDistance > 0.f &&
+                   std::isfinite(focusDistance) && material <= SphereMaterial::Matte && bounces >= 1 &&
+                   bounces <= 32 && ior >= 1.f && ior <= 3.f && power >= 0.f && power <= 1000.f &&
+                   lightSize > 0.f && lightSize <= 1.5f && radius > 0.f && radius <= 1.f &&
+                   std::abs(sphereX) + radius <= 1.f && sphereZ >= -1.55f + radius &&
+                   sphereZ <= 2.f - radius;
         }
     };
 }

@@ -87,9 +87,9 @@ namespace FlintEngine::Samples
         {
             const auto _model = Matrix4x4::Translation(x, 0, z);
             Material _material;
-            _material.m_tint = color;
-            _material.m_shading = ShadingModel::Unlit;
-            _material.m_blend = BlendMode::Alpha;
+            _material.tint = color;
+            _material.shading = ShadingModel::Unlit;
+            _material.blend = BlendMode::Alpha;
             draw.Mesh(_vertices, _indices, view.MultiplyAffine(_model), _material);
         };
 
@@ -106,7 +106,7 @@ namespace FlintEngine::Samples
         }
 
         const auto _view = camera.View();
-        draw.m_camera.m_verticalFov = camera.m_verticalFov;
+        draw.camera.verticalFov = camera.verticalFov;
         if (m_glass)
         {
             DrawGlass(draw, _view);
@@ -133,26 +133,26 @@ namespace FlintEngine::Samples
             m_city = CreateCity(m_context);
         }
 
-        draw.m_camera.m_far = 90.f;
-        draw.m_camera.m_verticalFov = camera.m_verticalFov;
+        draw.camera.farPlane = 90.f;
+        draw.camera.verticalFov = camera.verticalFov;
         draw.Instances(m_cube, m_city, camera.View(), m_material);
     }
 
     void MeshSamples::CycleMaterial()
     {
-        switch (m_material.m_shading)
+        switch (m_material.shading)
         {
         case ShadingModel::Lit:
-            m_material.m_shading = ShadingModel::Unlit;
+            m_material.shading = ShadingModel::Unlit;
             break;
         case ShadingModel::Unlit:
-            m_material.m_shading = ShadingModel::PBR;
-            m_material.m_metallic = 0.8f;
-            m_material.m_roughness = 0.35f;
+            m_material.shading = ShadingModel::PBR;
+            m_material.metallic = 0.8f;
+            m_material.roughness = 0.35f;
             break;
         case ShadingModel::PBR:
         case ShadingModel::Toon:
-            m_material.m_shading = ShadingModel::Lit;
+            m_material.shading = ShadingModel::Lit;
             break;
         }
     }
@@ -164,18 +164,18 @@ namespace FlintEngine::Samples
             m_checker = CreateChecker(m_context);
         }
 
-        if (m_material.m_texture == TextureHandle::None)
+        if (m_material.texture == TextureHandle::None)
         {
-            m_material.m_texture = m_checker;
-            m_material.m_filter = TextureFilter::Nearest;
+            m_material.texture = m_checker;
+            m_material.filter = TextureFilter::Nearest;
         }
-        else if (m_material.m_filter == TextureFilter::Nearest)
+        else if (m_material.filter == TextureFilter::Nearest)
         {
-            m_material.m_filter = TextureFilter::Linear;
+            m_material.filter = TextureFilter::Linear;
         }
         else
         {
-            m_material.m_texture = TextureHandle::None;
+            m_material.texture = TextureHandle::None;
         }
     }
 }

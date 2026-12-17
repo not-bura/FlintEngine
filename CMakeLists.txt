@@ -7,8 +7,6 @@ endif()
 
 option(FLINT_BUILD_SAMPLES "Build the standalone Vulkan sample application" OFF)
 option(FLINT_BUILD_EDITOR "Build the desktop editor" ON)
-set(FLINT_EDITOR_RENDERER "Vulkan" CACHE STRING "Editor renderer")
-set_property(CACHE FLINT_EDITOR_RENDERER PROPERTY STRINGS Vulkan GDI)
 include(CTest)
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 set_property(GLOBAL PROPERTY PREDEFINED_TARGETS_FOLDER "CMake")
@@ -37,12 +35,15 @@ add_library(FlintDomain STATIC
     src/Domain/UTF8/UTF8Char.cpp
     src/Domain/UTF8/UTF8Memory.cpp
     src/Domain/UTF8/UTF8String.cpp
+    src/Domain/UTF8/Utf8Text.cpp
+    src/Domain/IO/Path.cpp
     src/Domain/UTF8/UTF8StringBuilder.cpp
 )
 flint_headers(FlintDomain Domain)
 target_include_directories(FlintDomain PUBLIC src)
 
-add_library(FlintApplication STATIC src/Application/Editor/SceneSession.cpp)
+add_library(FlintApplication STATIC src/Application/Editor/SceneSession.cpp src/Application/Editor/ProjectSession.cpp)
+target_sources(FlintApplication PRIVATE src/Application/Editor/Shortcuts.cpp)
 flint_headers(FlintApplication Application)
 target_link_libraries(FlintApplication PUBLIC FlintDomain)
 
@@ -50,6 +51,8 @@ add_library(FlintInfrastructure STATIC
     src/Infrastructure/Allocator/OSAllocator.cpp
     src/Infrastructure/IO/Timer.cpp
     src/Infrastructure/IO/TextFile.cpp
+    src/Infrastructure/IO/Directory.cpp
+    src/Infrastructure/IO/ProjectFiles.cpp
     src/Infrastructure/VM/Stack.cpp
     src/Infrastructure/VM/VM.cpp
     src/Infrastructure/VM/VMCompiler.cpp
@@ -67,6 +70,9 @@ target_link_libraries(FlintUI PUBLIC FlintDomain)
 set(editor_layout FLINT_LAYOUT=L"${CMAKE_SOURCE_DIR}/assets/Editor/Workspace.ui")
 add_library(FlintWorkspace STATIC
     src/Presentation/Editor/Layout.cpp
+    src/Presentation/Editor/Panels.cpp
+    src/Presentation/Editor/HistoryPanel.cpp
+    src/Presentation/Editor/ShortcutPanel.cpp
     src/Presentation/Editor/Docking.cpp
     src/Presentation/Editor/Menu.cpp
     src/Presentation/Editor/WorkspaceFile.cpp
@@ -76,7 +82,7 @@ target_include_directories(FlintWorkspace PUBLIC src/Presentation/Editor)
 target_compile_definitions(FlintWorkspace PRIVATE ${editor_layout})
 target_link_libraries(FlintWorkspace PUBLIC FlintUI FlintApplication PRIVATE FlintInfrastructure)
 
-if(FLINT_BUILD_SAMPLES OR (FLINT_BUILD_EDITOR AND FLINT_EDITOR_RENDERER STREQUAL "Vulkan"))
+if(FLINT_BUILD_SAMPLES OR FLINT_BUILD_EDITOR)
     include(cmake/Vulkan.cmake)
 endif()
 
@@ -84,17 +90,18 @@ if(FLINT_BUILD_EDITOR)
     set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT Editor)
     add_library(FlintEditorWindow STATIC src/Presentation/Editor/Editor.cpp)
     target_compile_definitions(FlintEditorWindow PUBLIC UNICODE NOMINMAX)
-    target_link_libraries(FlintEditorWindow PUBLIC FlintWorkspace PRIVATE user32 gdi32 dwmapi)
-    if(FLINT_EDITOR_RENDERER STREQUAL "Vulkan")
-        target_sources(FlintEditorWindow PRIVATE src/Presentation/Editor/VulkanRenderer.cpp)
-        target_link_libraries(FlintEditorWindow PRIVATE FlintRendering)
-    elseif(FLINT_EDITOR_RENDERER STREQUAL "GDI")
-        target_sources(FlintEditorWindow PRIVATE src/Presentation/Editor/GdiRenderer.cpp)
-    else()
-        message(FATAL_ERROR "FLINT_EDITOR_RENDERER must be Vulkan or GDI")
-    endif()
-    set_target_properties(FlintEditorWindow PROPERTIES FOLDER "Libraries/Presentation")
-    add_executable(Editor WIN32 src/Presentation/Editor/Entry.cpp assets/Editor/Workspace.ui debug.natvis)
+    add_library(FlintEditorRenderer STATIC src/Presentation/Editor/EditorRenderer.cpp)
+    target_link_libraries(FlintEditorRenderer PUBLIC FlintUI)
+    target_sources(FlintEditorWindow PRIVATE
+        src/Presentation/Editor/DirectWriteRasterizer.cpp
+        src/Presentation/Editor/Win32Shortcuts.cpp
+        src/Presentation/Editor/VulkanRenderer.cpp
+    )
+    target_link_libraries(FlintEditorWindow PUBLIC FlintWorkspace FlintEditorRenderer
+                          PRIVATE FlintRendering user32 dwrite dwmapi comdlg32 advapi32)
+    set_target_properties(FlintEditorWindow FlintEditorRenderer PROPERTIES FOLDER "Libraries/Presentation")
+    file(GLOB panel_layouts CONFIGURE_DEPENDS assets/Editor/Panels/*.ui)
+    add_executable(Editor WIN32 src/Presentation/Editor/Entry.cpp assets/Editor/Workspace.ui ${panel_layouts})
     target_link_libraries(Editor PRIVATE FlintEditorWindow)
 endif()
 
@@ -102,18 +109,23 @@ add_library(FlintWindow STATIC src/Presentation/Window.cpp src/Presentation/GUI.
 target_link_libraries(FlintWindow PUBLIC FlintDomain PRIVATE user32)
 set_target_properties(FlintUI FlintWorkspace FlintWindow PROPERTIES FOLDER "Libraries/Presentation")
 
-add_executable(CLI src/Presentation/CLI/Entry.cpp debug.natvis)
+add_executable(CLI src/Presentation/CLI/Entry.cpp)
 target_link_libraries(CLI PRIVATE FlintWorkspace)
 set(apps CLI)
 if(TARGET Editor)
     list(APPEND apps Editor)
+endif()
+if(CMAKE_GENERATOR MATCHES "^Visual Studio")
+    foreach(app IN LISTS apps)
+        target_sources(${app} PRIVATE tools/VisualStudio/debug.natvis)
+    endforeach()
 endif()
 set_target_properties(${apps} PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<CONFIG>"
     VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
 )
 install(TARGETS ${apps} RUNTIME DESTINATION .)
-install(FILES assets/Editor/Workspace.ui DESTINATION assets/Editor)
+install(DIRECTORY assets/Editor DESTINATION assets FILES_MATCHING PATTERN "*.ui")
 
 if(FLINT_BUILD_SAMPLES)
     include(cmake/Samples.cmake)

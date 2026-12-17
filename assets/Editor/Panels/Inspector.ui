@@ -1,0 +1,42 @@
+button#selection "Select an object"
+    @ height 34px
+    @ background #263442
+    @ color #ffffff
+label "▾  Transform"
+    @ height 28px
+    @ background #303742
+row
+    @ height 28px
+    label "Position"
+        @ width 90px
+    button#positionX
+    button#positionY
+    button#positionZ
+row
+    @ height 28px
+    label "Rotation"
+        @ width 90px
+    button#rotationX
+    button#rotationY
+    button#rotationZ
+row
+    @ height 28px
+    label "Scale"
+        @ width 90px
+    button#scaleX
+    button#scaleY
+    button#scaleZ
+row
+    @ height 32px
+    button#reset "Reset"
+    button#undo "Undo"
+    button#redo "Redo"
+label#component "Components"
+    @ height 28px
+    @ background #303742
+label "Click name to rename"
+    @ height 24px
+    @ color #a7b2c2
+label "Shift+click to enter a value"
+    @ height 24px
+    @ color #a7b2c2
