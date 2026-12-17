@@ -6,6 +6,7 @@ layout(location = 0) in vec4 tint;
 layout(location = 1) in vec2 uv;
 layout(location = 2) in vec3 viewPosition;
 layout(location = 3) flat in vec3 surface;
+layout(location = 4) in vec3 viewNormal;
 layout(location = 0) out vec4 pixel;
 #ifdef DEFERRED
 layout(location = 1) out vec4 surfaceData;
@@ -18,8 +19,9 @@ void main()
     albedo *= texture(baseColor, uv);
 #endif
 
-    // NOTE: Face the geometric normal toward the camera for two-sided meshes.
-    vec3 n = normalize(cross(dFdx(viewPosition), dFdy(viewPosition)));
+    // NOTE: Procedural meshes can omit normals to request flat shading.
+    vec3 face = cross(dFdx(viewPosition), dFdy(viewPosition));
+    vec3 n = normalize(dot(viewNormal, viewNormal) > 0.0 ? viewNormal : face);
     if (dot(n, viewPosition) > 0.0)
     {
         n = -n;

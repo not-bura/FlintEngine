@@ -34,6 +34,7 @@ namespace FlintEngine
             ui4 m_slot;
             ui4 m_level;
             ui8 m_bytes;
+            ui8 m_uploadBytes;
         };
 
         struct Job
@@ -88,6 +89,18 @@ namespace FlintEngine
     {
         RenderContext& m_context;
         StreamSource m_source;
+        bool m_mipmaps;
+
+        ui8 ResidentBytes(const TextureLevel& level) const
+        {
+            return TextureFootprint(level.m_width, level.m_height, m_mipmaps).m_bytes;
+        }
+
+        ui8 ResidentBytes(const GeometryLevel& level) const
+        {
+            return Bytes(level);
+        }
+
         std::vector<Slot> m_slots;
         std::vector<Visible> m_visible;
         std::vector<ui4> m_order;
@@ -102,6 +115,7 @@ namespace FlintEngine
         State(RenderContext& context, StreamSource source)
             : m_context(context)
             , m_source(std::move(source))
+            , m_mipmaps(context.GetDisplayInfo().m_mipmaps)
             , m_slots(m_source.m_clusters.size() * 2)
         {
             if (m_source.m_clusters.size() > missing / 2)
@@ -133,12 +147,19 @@ namespace FlintEngine
                     _previous = level.m_error;
                 }
 
+                ui8 _previousSize = 0;
                 for (const auto& level : cluster.m_texture)
                 {
                     if (!level.m_width || !level.m_height || level.m_width > 65536 || level.m_height > 65536)
                     {
                         throw std::invalid_argument("Invalid texture level");
                     }
+                    const auto _size = ResidentBytes(level);
+                    if (_size <= _previousSize)
+                    {
+                        throw std::invalid_argument("Texture levels must grow in resident size");
+                    }
+                    _previousSize = _size;
                 }
             }
 
@@ -232,7 +253,7 @@ namespace FlintEngine
             }
         }
 
-        void Cull(const Perspective& lens, const ModelView& view, const DisplayInfo& display)
+        void Cull(const Perspective& lens, const Matrix4x4& view, const DisplayInfo& display)
         {
             for (const auto& item : m_visible)
             {
@@ -241,19 +262,11 @@ namespace FlintEngine
             }
             m_visible.clear();
             m_stats.m_tested = 0;
-            const auto& _m = view.m_values;
             const float _tanY = std::tan(lens.m_verticalFov * 0.5f);
             const float _tanX = _tanY * display.m_outputWidth / display.m_outputHeight;
             const float _planeX = std::sqrt(1.f + _tanX * _tanX);
             const float _planeY = std::sqrt(1.f + _tanY * _tanY);
             const float _focal = display.m_sceneHeight / (2.f * _tanY);
-
-            const auto _position = [&](const Vector3& p)
-            {
-                return Vector3{ _m[0] * p.X + _m[4] * p.Y + _m[8] * p.Z + _m[12],
-                                _m[1] * p.X + _m[5] * p.Y + _m[9] * p.Z + _m[13],
-                                _m[2] * p.X + _m[6] * p.Y + _m[10] * p.Z + _m[14] };
-            };
 
             const auto _outside = [&](const Vector3& p, float radius)
             {
@@ -264,7 +277,7 @@ namespace FlintEngine
             const auto _visit = [&](auto&& visit, ui4 index) -> void
             {
                 const auto& _node = m_nodes[index];
-                if (_outside(_position(_node.m_center), _node.m_radius))
+                if (_outside(view.TransformPoint(_node.m_center), _node.m_radius))
                 {
                     return;
                 }
@@ -280,7 +293,7 @@ namespace FlintEngine
                 {
                     const auto _id = m_order[i];
                     const auto& _cluster = m_source.m_clusters[_id];
-                    const auto _p = _position(_cluster.m_center);
+                    const auto _p = view.TransformPoint(_cluster.m_center);
                     const float _radius = _cluster.m_radius;
                     ++m_stats.m_tested;
                     if (_outside(_p, _radius))
@@ -301,7 +314,7 @@ namespace FlintEngine
 #ifdef _DEBUG
             const auto _reference =
                 std::count_if(m_source.m_clusters.begin(), m_source.m_clusters.end(), [&](const StreamCluster& cluster)
-                              { return !_outside(_position(cluster.m_center), cluster.m_radius); });
+                              { return !_outside(view.TransformPoint(cluster.m_center), cluster.m_radius); });
             if (static_cast<std::size_t>(_reference) != m_visible.size())
             {
                 throw std::logic_error("Hierarchy rejected a visible cluster");
@@ -336,9 +349,9 @@ namespace FlintEngine
                             return;
                         }
 
-                        const auto _bytes = Bytes(levels[level]);
-                        const auto _delta = _bytes - (level ? Bytes(levels[level - 1]) : 0);
-                        if (_delta > _remaining || _bytes > settings.m_uploadBytes)
+                        const auto _bytes = ResidentBytes(levels[level]);
+                        const auto _delta = _bytes - (level ? ResidentBytes(levels[level - 1]) : 0);
+                        if (_delta > _remaining || Bytes(levels[level]) > settings.m_uploadBytes)
                         {
                             return;
                         }
@@ -379,7 +392,8 @@ namespace FlintEngine
                     const auto& _slot = m_slots[slotIndex];
                     if (_slot.m_wanted != missing && _slot.m_wanted != _slot.m_level)
                     {
-                        m_requests.push_back({ slotIndex, _slot.m_wanted, Bytes(levels[_slot.m_wanted]) });
+                        const auto& _level = levels[_slot.m_wanted];
+                        m_requests.push_back({ slotIndex, _slot.m_wanted, ResidentBytes(_level), Bytes(_level) });
                     }
                 };
 
@@ -432,7 +446,7 @@ namespace FlintEngine
                 auto& _slot = m_slots[_request.m_slot];
                 const bool _wanted = _slot.m_wanted == _request.m_level;
                 if (it->m_result.wait_for(std::chrono::seconds(0)) != std::future_status::ready ||
-                    (_wanted && _request.m_bytes > settings.m_uploadBytes - m_stats.m_uploadBytes))
+                    (_wanted && _request.m_uploadBytes > settings.m_uploadBytes - m_stats.m_uploadBytes))
                 {
                     ++it;
                     continue;
@@ -471,7 +485,7 @@ namespace FlintEngine
                     m_residents.push_back(_request.m_slot);
                     _slot.m_bytes = _request.m_bytes;
                     _slot.m_level = _request.m_level;
-                    m_stats.m_uploadBytes += _slot.m_bytes;
+                    m_stats.m_uploadBytes += _request.m_uploadBytes;
                     m_stats.m_residentBytes += _slot.m_bytes;
                 }
 
@@ -515,7 +529,7 @@ namespace FlintEngine
             if (request.m_slot % 2)
             {
                 auto _pixels = m_source.m_loadTexture(_id, _level);
-                if (_pixels.size() * sizeof(Color32) != request.m_bytes)
+                if (_pixels.size() * sizeof(Color32) != request.m_uploadBytes)
                 {
                     throw std::runtime_error("Unexpected mip size");
                 }
@@ -534,7 +548,7 @@ namespace FlintEngine
             return _mesh;
         }
 
-        void Submit(Renderer3D& draw, const ModelView& view)
+        void Submit(Renderer3D& draw, const Matrix4x4& view)
         {
             for (const auto& item : m_visible)
             {
@@ -542,9 +556,7 @@ namespace FlintEngine
                 const auto& _geometry = m_slots[2 * item.m_id];
                 const auto& _texture = m_slots[2 * item.m_id + 1];
                 auto _matrix = view;
-                _matrix.m_values[12] = item.m_position.X;
-                _matrix.m_values[13] = item.m_position.Y;
-                _matrix.m_values[14] = item.m_position.Z;
+                _matrix.SetTranslation(item.m_position.X, item.m_position.Y, item.m_position.Z);
 
                 const bool _proxy = _geometry.m_level == missing;
                 if (_proxy)
@@ -576,7 +588,7 @@ namespace FlintEngine
         return m_state->m_stats;
     }
 
-    void StreamingScene::Draw(Renderer3D& draw, const ModelView& view, const StreamingSettings& settings)
+    void StreamingScene::Draw(Renderer3D& draw, const Matrix4x4& view, const StreamingSettings& settings)
     {
         if (!settings.IsValid())
         {

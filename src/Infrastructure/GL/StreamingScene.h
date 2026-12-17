@@ -70,7 +70,7 @@ namespace FlintEngine
         ~StreamingScene();
 
         // NOTE: Submit once per frame. The context and proxy meshes must outlive this scene.
-        void Draw(Renderer3D& draw, const ModelView& view, const StreamingSettings& settings);
+        void Draw(Renderer3D& draw, const Matrix4x4& view, const StreamingSettings& settings);
         StreamingStats GetStats() const noexcept;
     };
 }

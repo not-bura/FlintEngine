@@ -3,7 +3,7 @@
 #include <cmath>
 #include <algorithm>
 
-namespace FlintEngine
+namespace FlintEngine::Samples
 {
     namespace
     {
@@ -110,7 +110,7 @@ namespace FlintEngine
         }
     }
 
-    StreamSource CreateTerrain(RenderContext& context)
+    static StreamSource CreateTerrain(RenderContext& context)
     {
         const Color01 _color{ 0.27f, 0.45f, 0.42f, 1.f };
         const Vertex3D _vertices[] = { { { -2, 0, -2 }, _color, 0, 0 },
@@ -139,5 +139,26 @@ namespace FlintEngine
         }
 
         return _source;
+    }
+
+    void DrawTerrain(RenderContext& context, std::unique_ptr<StreamingScene>& scene, Renderer3D& draw, Camera3D& camera,
+                     bool manual, float distance)
+    {
+        if (!scene)
+        {
+            scene = std::make_unique<StreamingScene>(context, CreateTerrain(context));
+        }
+
+        draw.m_camera.m_far = 25.f;
+        if (!manual)
+        {
+            camera.m_x = 12.f * std::sin(0.23f * distance);
+            camera.m_y = 4.f;
+            camera.m_z = 24.f * std::sin(0.13f * distance);
+            camera.m_pitch = 0.48f;
+        }
+
+        draw.m_camera.m_verticalFov = camera.m_verticalFov;
+        scene->Draw(draw, camera.View(), context.GetSettings().m_streaming);
     }
 }

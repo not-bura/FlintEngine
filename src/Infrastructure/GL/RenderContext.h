@@ -8,13 +8,57 @@ struct HWND__;
 
 namespace FlintEngine
 {
+    namespace RenderGraph
+    {
+        class DynamicGraph;
+    }
+
     class Renderer2D;
     class Renderer3D;
+    struct TraceScene;
     struct Vertex3D;
-    struct ModelView;
+    struct Matrix4x4;
     enum class InstanceHandle : ui8;
     enum class MeshHandle : ui8;
     enum class TextureHandle : ui8;
+
+    enum class TargetFormat
+    {
+        RGBA16Float,
+        RGBA8Unorm,
+        R8Unorm,
+        R16Float,
+        RG16Float
+    };
+
+    enum class PostStage
+    {
+        Fragment,
+        Compute
+    };
+
+    enum class PostShader : ui8
+    {
+        Invalid = 0
+    };
+
+    enum class PostInput
+    {
+        Color,
+        RequireGBuffer
+    };
+
+    struct PostPass
+    {
+        PostShader m_shader;
+        float m_parameters[4]{};
+        PostInput m_input = PostInput::Color;
+
+        constexpr bool Supports(bool deferred) const noexcept
+        {
+            return m_input == PostInput::Color || (deferred && m_input == PostInput::RequireGBuffer);
+        }
+    };
 
     enum class CompositeEffect
     {
@@ -40,8 +84,12 @@ namespace FlintEngine
         void DestroyTexture(TextureHandle texture);
 
         // NOTE: Each affine matrix maps one mesh instance to the batch's local space.
-        InstanceHandle CreateInstances(std::span<const ModelView> models);
+        InstanceHandle CreateInstances(std::span<const Matrix4x4> models);
         void DestroyInstances(InstanceHandle instances);
+
+        PostShader CreatePostShader(std::span<const ui4> spirv, TargetFormat format = TargetFormat::RGBA16Float,
+                                    PostStage stage = PostStage::Fragment);
+        void DestroyPostShader(PostShader shader);
 
         MeshHandle CreateMesh(std::span<const Vertex3D> vertices, std::span<const ui4> indices);
         void DestroyMesh(MeshHandle mesh);
@@ -50,6 +98,8 @@ namespace FlintEngine
         bool Render(Color01 background, const Renderer2D& batch);
         bool Render(Color01 background, std::span<const Renderer2D> passes);
         bool Render(Color01 background, std::span<const Renderer2D> scene, CompositeEffect effect,
-                    std::span<const Renderer2D> overlays, const Renderer3D* opaque = nullptr);
+                    std::span<const Renderer2D> overlays, const Renderer3D* opaque = nullptr,
+                    const TraceScene* trace = nullptr, std::span<const PostPass> post = {},
+                    RenderGraph::DynamicGraph* graph = nullptr);
     };
 }

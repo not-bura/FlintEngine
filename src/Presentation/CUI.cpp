@@ -50,8 +50,3 @@ void CUI::Pause() const
 {
     cout << system("pause");
 }
-
-//void CUI::WriteLine(const UTF8String& source) const
-//{
-//    cout << source;
-//}

@@ -107,26 +107,32 @@
   </ItemDefinitionGroup>
   <PropertyGroup>
     <VulkanRoot>$(VULKAN_SDK)</VulkanRoot>
+    <ShaderOptions Condition="'$(Configuration)'=='Debug'">-DFLINT_DEBUG=1</ShaderOptions>
+    <ShaderOptions Condition="'$(Configuration)'=='Release'">-O</ShaderOptions>
     <VulkanRoot Condition="'$(VulkanRoot)'==''">$(ProjectDir)..\vulkan-sdk</VulkanRoot>
   </PropertyGroup>
   <ItemGroup>
-    <CustomBuild Include="shader\flat.vert;shader\flat.frag;shader\composite.vert;shader\composite.frag;shader\mesh.vert;shader\mesh.frag;shader\opaque.frag;shader\geometry.frag;shader\geometryTexture.frag;shader\lighting.frag;shader\shadow.vert;shader\bloom.frag;shader\cull.comp">
-      <AdditionalInputs>shader\instances.glsl;shader\lights.glsl;shader\light.glsl;shader\surface.glsl;%(AdditionalInputs)</AdditionalInputs>
-      <Command>"$(VulkanRoot)\Bin\glslc.exe" -mfmt=c "%(FullPath)" -o "$(IntDir)%(Filename)%(Extension).inc"</Command>
+    <CustomBuild Include="shader\flat.vert;shader\flat.frag;shader\composite.vert;shader\composite.frag;shader\mesh.vert;shader\mesh.frag;shader\opaque.frag;shader\geometry.frag;shader\geometryTexture.frag;shader\lighting.frag;shader\shadow.vert;shader\bloom.frag;shader\ink.frag;shader\ssao.frag;shader\soften.comp;shader\focus.comp;shader\focus.frag;shader\mask.frag;shader\vignette.frag;shader\cull.comp;shader\cornell.comp;shader\resolve.frag">
+      <AdditionalInputs>shader\instances.glsl;shader\lights.glsl;shader\light.glsl;shader\surface.glsl;shader\post.glsl;shader\normal.glsl;%(AdditionalInputs)</AdditionalInputs>
+      <Command>"$(VulkanRoot)\Bin\glslc.exe" $(ShaderOptions) -mfmt=c "%(FullPath)" -o "$(IntDir)%(Filename)%(Extension).inc"</Command>
       <Outputs>$(IntDir)%(Filename)%(Extension).inc</Outputs>
     </CustomBuild>
+    <ClInclude Include="src\Domain\Math\XYZTraits.h" />
+    <ClInclude Include="src\Domain\Math\XYZWTraits.h" />
     <ClInclude Include="src\Infrastructure\GL\Renderer2D.h" />
     <ClInclude Include="src\Infrastructure\GL\Camera3D.h" />
+    <ClInclude Include="src\Infrastructure\GL\TraceScene.h" />
     <ClInclude Include="src\Infrastructure\GL\RenderGraph.h" />
+    <ClInclude Include="src\Infrastructure\GL\DynamicGraph.h" />
     <ClInclude Include="src\Infrastructure\GL\Vulkan\Buffer.h" />
+    <ClInclude Include="src\Infrastructure\GL\Vulkan\FrameTimer.h" />
+    <ClInclude Include="src\Infrastructure\GL\Vulkan\GraphCompute.h" />
     <ClInclude Include="src\Infrastructure\GL\Vulkan\Instances.h" />
     <ClInclude Include="src\Infrastructure\GL\Renderer3D.h" />
     <ClInclude Include="src\Infrastructure\GL\StreamingScene.h" />
     <ClCompile Include="src\Infrastructure\GL\StreamingScene.cpp" />
-    <ClInclude Include="src\Presentation\TerrainDemo.h" />
-    <ClCompile Include="src\Presentation\TerrainDemo.cpp" />
     <ClInclude Include="src\Infrastructure\GL\Material.h" />
-    <ClCompile Include="tests\RenderingTypes.cpp" />
+    <ClCompile Include="tests\RenderingTypes.cpp" Condition="'$(Configuration)'=='Debug'" />
     <ClInclude Include="src\Domain\Color\Color.h" />
     <ClInclude Include="src\Domain\Math\Point2D.h" />
     <ClInclude Include="src\Domain\Math\Point2DConversions.h" />
@@ -203,11 +209,33 @@
     <ClCompile Include="src\Infrastructure\VM\VM.cpp" />
     <ClInclude Include="src\Infrastructure\VM\VMCompiler.h" />
     <ClCompile Include="src\Infrastructure\VM\VMCompiler.cpp" />
+    <ClInclude Include="src\Presentation\Application.h" />
+    <ClInclude Include="src\Domain\Math\Matrix3x3.h" />
+    <ClInclude Include="src\Domain\Math\Matrix4x4.h" />
+    <ClCompile Include="src\Domain\Math\Matrix4x4.cpp" />
+    <ClCompile Include="src\Samples\CornellSample.cpp" />
+    <ClCompile Include="src\Samples\MeshSamples.cpp" />
+    <ClInclude Include="src\Samples\CornellSample.h" />
+    <ClInclude Include="src\Samples\MeshSamples.h" />
+    <ClCompile Include="src\Samples\SampleApplication.cpp" />
+    <ClCompile Include="src\Samples\SampleControls.cpp" />
+    <ClInclude Include="src\Samples\SampleControls.h" />
+    <ClCompile Include="src\Samples\Shapes2D.cpp" />
+    <ClInclude Include="src\Samples\Shapes2D.h" />
+    <ClCompile Include="src\Samples\StudioSample.cpp" />
+    <ClInclude Include="src\Samples\StudioSample.h" />
+    <ClCompile Include="src\Samples\TerrainDemo.cpp" />
+    <ClInclude Include="src\Samples\TerrainDemo.h" />
     <ClCompile Include="src\Presentation\Entry.cpp" />
     <ClInclude Include="src\Presentation\CUI.h" />
     <ClCompile Include="src\Presentation\CUI.cpp" />
     <ClInclude Include="src\Presentation\GUI.h" />
     <ClCompile Include="src\Presentation\GUI.cpp" />
+    <ClCompile Include="src\Infrastructure\GL\ObjMesh.cpp" />
+    <ClInclude Include="src\Infrastructure\GL\ObjMesh.h" />
+    <ClCompile Include="src\Infrastructure\GL\Primitives.cpp" />
+    <ClInclude Include="src\Infrastructure\GL\Primitives.h" />
+    <ClInclude Include="src\Infrastructure\GL\MeshData.h" />
     <ClCompile Include="src\Presentation\Window.cpp" />
   </ItemGroup>
   <ItemGroup>

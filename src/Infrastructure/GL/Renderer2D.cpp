@@ -1,6 +1,8 @@
 #include "Renderer2D.h"
+#include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <stdexcept>
 
 namespace FlintEngine
 {
@@ -8,19 +10,33 @@ namespace FlintEngine
     {
         m_vertices.clear();
         m_indices.clear();
+        ResetTransform();
+    }
+
+    void Renderer2D::SetTransform(const Matrix3x3& transform)
+    {
+        if (!transform.IsAffine() ||
+            !std::ranges::all_of(transform.m_values, [](float value) { return std::isfinite(value); }))
+        {
+            throw std::invalid_argument("Expected an affine 2D transform");
+        }
+        m_transform = transform;
+        m_transformed = true;
     }
 
     void Renderer2D::Triangle(Point2D a, Point2D b, Point2D c, Color01 color)
     {
         auto _i = static_cast<ui4>(m_vertices.size());
-        m_vertices.insert(m_vertices.end(), { { a, color }, { b, color }, { c, color } });
+        m_vertices.insert(m_vertices.end(), { { Position(a), color }, { Position(b), color }, { Position(c), color } });
         m_indices.insert(m_indices.end(), { _i, _i + 1, _i + 2 });
     }
 
     void Renderer2D::Quad(Point2D a, Point2D b, Point2D c, Point2D d, Color01 color)
     {
         auto _i = static_cast<ui4>(m_vertices.size());
-        m_vertices.insert(m_vertices.end(), { { a, color }, { b, color }, { c, color }, { d, color } });
+        m_vertices.insert(
+            m_vertices.end(),
+            { { Position(a), color }, { Position(b), color }, { Position(c), color }, { Position(d), color } });
         m_indices.insert(m_indices.end(), { _i, _i + 1, _i + 2, _i, _i + 2, _i + 3 });
     }
 
@@ -56,13 +72,13 @@ namespace FlintEngine
         }
 
         auto _base = static_cast<ui4>(m_vertices.size());
-        m_vertices.push_back({ center, color });
+        m_vertices.push_back({ Position(center), color });
 
         for (unsigned i = 0; i < segments; ++i)
         {
             float _angle = 2 * std::numbers::pi_v<float> * i / segments;
-            m_vertices.push_back(
-                { { center.m_x + radius * std::cos(_angle), center.m_y + radius * std::sin(_angle) }, color });
+            const Point2D _point{ center.m_x + radius * std::cos(_angle), center.m_y + radius * std::sin(_angle) };
+            m_vertices.push_back({ Position(_point), color });
 
             // NOTE: Close the fan by reusing the first rim vertex.
             auto _next = i + 1 == segments ? 0 : i + 1;

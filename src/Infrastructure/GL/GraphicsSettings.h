@@ -44,6 +44,24 @@ namespace FlintEngine
         ACESFit
     };
 
+#ifdef _DEBUG
+    enum class DebugView : ui4
+    {
+        Shaded,
+        Albedo,
+        Normal,
+        Roughness,
+        Metallic,
+        Depth,
+        Shadow
+    };
+
+#endif
+    struct ForwardSettings
+    {
+        bool m_depthPrepass = false;
+    };
+
     struct GraphicsSettings
     {
         PresentMode m_presentMode = PresentMode::Fifo;
@@ -60,15 +78,27 @@ namespace FlintEngine
         float m_contrast = 1.f;
         float m_saturation = 1.f;
         bool m_frustumCulling = true;
+        bool m_anisotropy = true;
+#ifdef _DEBUG
+        bool m_gpuTiming = false;
+        DebugView m_debugView = DebugView::Shaded;
+#endif
         StreamingSettings m_streaming;
+        ForwardSettings m_forward;
 
         constexpr bool IsValid() const noexcept
         {
             const bool _validSamples = m_samples == 1 || m_samples == 2 || m_samples == 4 || m_samples == 8;
 
-            return m_toneMapping <= ToneMapping::ACESFit && m_exposureEV >= -10.f && m_exposureEV <= 10.f &&
-                   m_bloomStrength >= 0.f && m_bloomStrength <= 4.f && m_bloomThreshold >= 0.f &&
-                   m_bloomThreshold <= 64.f &&
+#ifdef _DEBUG
+            if (m_debugView > DebugView::Shadow)
+            {
+                return false;
+            }
+#endif
+            return m_toneMapping <= ToneMapping::ACESFit && m_exposureEV >= -10.f &&
+                   m_exposureEV <= 10.f && m_bloomStrength >= 0.f && m_bloomStrength <= 4.f &&
+                   m_bloomThreshold >= 0.f && m_bloomThreshold <= 64.f &&
                    (m_path == RenderingPath::Forward || m_path == RenderingPath::Deferred) && m_streaming.IsValid() &&
                    _validSamples &&
                    (m_shadowResolution == 0 || m_shadowResolution == 512 || m_shadowResolution == 1024 ||
@@ -81,14 +111,38 @@ namespace FlintEngine
         }
     };
 
+#ifdef _DEBUG
+    struct GpuTimings
+    {
+        bool m_valid = false;
+        float m_frameMs = 0;
+        float m_uploadMs = 0;
+        float m_cullMs = 0;
+        float m_shadowMs = 0;
+        float m_sceneMs = 0;
+        float m_lightingMs = 0;
+        float m_postMs = 0;
+        float m_bloomMs = 0;
+        float m_compositeMs = 0;
+    };
+
+#endif
     struct DisplayInfo
     {
+#ifdef _DEBUG
+        GpuTimings m_timings;
+#endif
+        bool m_mipmaps = false;
+        float m_maxAnisotropy = 1.f;
+        ui4 m_traceSamples = 0;
+#ifdef _DEBUG
         ui4 m_pipelineCount = 0;
         ui4 m_instanceBatches = 0;
         ui8 m_instances = 0;
         ui8 m_visibleInstances = 0;
         ui8 m_shadowInstances = 0;
         ui4 m_cacheBytes = 0;
+#endif
         PresentMode m_presentMode = PresentMode::Fifo;
         ui4 m_samples = 1;
         ui4 m_supportedSampleMask = 1;

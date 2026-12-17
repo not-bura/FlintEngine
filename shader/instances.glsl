@@ -17,14 +17,18 @@ layout(push_constant) uniform Camera
     uint instanceStart;
 } camera;
 
-vec4 toView(vec3 position)
+mat4 objectToView()
 {
-    vec4 p = vec4(position, 1.0);
     // NOTE: Zero selects a regular mesh. The two compacted lists use one-based offsets.
     if (camera.instanceStart != 0u)
     {
         uint index = visible[camera.instanceStart - 1u + gl_InstanceIndex];
-        p = models[index] * p;
+        return camera.modelView * models[index];
     }
-    return camera.modelView * p;
+    return camera.modelView;
+}
+
+vec4 toView(vec3 position)
+{
+    return objectToView() * vec4(position, 1.0);
 }

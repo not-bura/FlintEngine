@@ -9,6 +9,7 @@ layout(push_constant) uniform Settings
     float exposure;
     float bloomStrength;
     uint toneMapping;
+    uint encodeSRGB;
 } settings;
 layout(location = 0) in vec2 uv;
 layout(location = 0) out vec4 pixel;
@@ -33,6 +34,11 @@ void main()
     }
 
     pixel.rgb = clamp(hdr, 0.0, 1.0);
+    if (settings.encodeSRGB != 0u)
+    {
+        pixel.rgb = mix(12.92 * pixel.rgb, 1.055 * pow(pixel.rgb, vec3(1.0 / 2.4)) - 0.055,
+                        greaterThan(pixel.rgb, vec3(0.0031308)));
+    }
     float luma = dot(pixel.rgb, vec3(0.2126, 0.7152, 0.0722));
     vec3 color = mix(vec3(luma), pixel.rgb, settings.saturation);
     pixel.rgb = ((color - 0.5) * settings.contrast + 0.5) * settings.brightness;

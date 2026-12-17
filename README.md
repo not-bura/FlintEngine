@@ -3,13 +3,265 @@ my universal engine
 
 ## Vulkan
 
-Windows x64、Visual Studio (v145)、Vulkan SDK、Vulkan 1.3 の Dynamic Rendering 対応 GPU を使用します。
+Windows x64、Visual Studio (v145)、Vulkan SDK、Dynamic Rendering 対応の Vulkan 1.3 GPU と描画・Compute・表示を兼ねるキュー を使用します。
 SDK は環境変数 `VULKAN_SDK`、未設定時は `..\vulkan-sdk` を参照します。
 `FlintEngine.slnx` を x64 でビルドすると、glslc が shader/ の GLSL をコンパイルして実行ファイルに埋め込みます。
 
+## サンプルと起動処理
+
+`src/Presentation/Entry.cpp` の WinMain はウィンドウを作成して `RunApplication(Window&)` に渡します。メッセージの取得・配送と最小化時の待機は `Window::Run` が担当します。描画やデモ選択のコードは `src/Samples` にまとめています。
+
+| ファイル | 担当 |
+| --- | --- |
+| SampleApplication.cpp | RunApplication の実装、入力とサンプル切り替え、フレーム進行 |
+| Shapes2D.cpp | 2D 図形とカーソル |
+| MeshSamples.cpp | キューブ、透明面、インスタンス群 |
+| StudioSample.cpp | プリミティブ、PBR・Toon、動的グラフ |
+| CornellSample.cpp | コーネルボックスの操作と診断表示 |
+| TerrainDemo.cpp | 地形の生成・ストリーミング描画 |
+| SampleControls.cpp | 画質設定と診断表示 |
+
+独自のアプリをリンクする際は、サンプル側のソースをビルド対象から外して `src/Presentation/Application.h` の RunApplication を実装します。
+
+## 変換行列
+
+`src/Domain/Math` の Matrix4x4 と Matrix3x3 は既定で単位行列です。列優先で列ベクトルに掛けるので、積 A × B では B から適用します。回転角はラジアンです。TransformPoint はアフィン変換の位置、TransformDirection は平行移動を含まない方向を扱います。透視除算は行いません。
+
+~~~cpp
+const auto _view = camera.View();
+const auto _model = Matrix4x4::Translation(0, 0, 5) * Matrix4x4::RotationY(angle);
+draw.Mesh(mesh, _view.MultiplyAffine(_model), material);
+~~~
+
+Matrix4x4 は GLSL の mat4 と同じ 64 バイトで、GPU 転送時の並べ替えは不要です。一般の積には `operator*`、両方の最終行が (0, 0, 0, 1) の場合は `MultiplyAffine` が使えます。x64 の実行時は SSE2、非対応環境ではスカラーで計算します。一般の積は定数評価にも対応します。
+
+~~~cpp
+draw2D.SetTransform(Matrix3x3::Translation(320, 180) * Matrix3x3::Rotation(angle));
+draw2D.Rect({ -40, -20 }, 80, 40, color);
+draw2D.ResetTransform();
+~~~
+
+SetTransform は以降に追加する図形の頂点に適用され、線幅や円の輪郭も一緒に変換されます。ResetTransform または Clear で解除されます。
+
+x64 Native Tools Command Prompt で行列積の比較を実行できます。1,024 組を 2,000 回処理し、計測順を変えながら 9 回の中央値を表示します。アプリのフレーム時間とは別の CPU 単体テストです。
+
+~~~bat
+cl /std:c++20 /O2 /GL /DNDEBUG /EHsc /Isrc /Fox64\ /Fex64\MatrixBench.exe tests\MatrixBenchmark.cpp src\Domain\Math\Matrix4x4.cpp /link /LTCG && x64\MatrixBench.exe
+~~~
+
+## Debug と Release
+
+| 項目 | Debug | Release |
+| --- | --- | --- |
+| GPU タイムスタンプ、P、V、タイトルの統計、カリング結果の CPU 読み戻し | 有効化可能 | ビルドから除外 |
+| GLSL | FLINT_DEBUG を定義 | 診断用の分岐を除外し -O で最適化 |
+| ゲーム側の画質設定、デモ、RenderGraph、入力検証 | 有効 | 有効 |
+
+以下の GPU 時間・デバッグ表示・タイトルの説明は Debug 用です。GraphicsSettings と DisplayInfo の診断用メンバーは _DEBUG のときだけ定義されるので、利用側も構成をそろえてください。Vulkan Validation は外部から有効化できます。
+
+## プリミティブとマテリアル比較
+
+`8` で PBR、`9` で Toon を表示します。`0` で全体 → ドーナツ → 三角錐 → 円柱の順に切り替えます。初回に生成したメッシュを GPU に保持します。
+
+| Forward PBR | Deferred Toon ＋ SSAO・輪郭線・周辺減光 |
+| --- | --- |
+| ![PBR](docs/shapes-pbr.png) | ![Toon](docs/shapes-toon.png) |
+
+- `X` で輪郭線、`Z` で周辺減光、`F` で SSAO を切り替えます。初期状態はすべてオフです。輪郭線は Deferred で深度差と法線の角度、Forward で色差を使います。
+- SSAO は Deferred 専用です。`F8` で経路を変更しても有効設定を保持します。`P` の Post 欄は追加パス全体の GPU 時間です。
+- `M` で PBR と Toon を切り替え、`O` でモデルを 22.5° 回転します。カメラは WASD、QE、右ドラッグ、ホイールで操作し、`R` で戻します。
+- PBR では `U` で金属度を 0 / 1、`I` で粗さを 0.35 / 0.75 / 0.15 に変更します。`Y` でカメラ基準の簡易環境光とソフトボックス反射を切り替えます。強度は `Renderer3D::m_studioIntensity` で指定します。既定値は 0 です。
+- `F8` は Forward / Deferred、`L` は点光源、`V` はデバッグ表示です。
+
+~~~cpp
+#include "Infrastructure/GL/Primitives.h"
+
+const auto _data = MakeTorus(96, 40);
+const auto _mesh = context.CreateMesh(_data.m_vertices, _data.m_indices);
+
+// NOTE: Reuse the handle across frames.
+draw.Mesh(_mesh, camera.Apply(model), Material{ .m_shading = ShadingModel::Toon });
+~~~
+
+`LoadObj` は座標とスケールを保持します。三角形と凸多角形、負のインデックス、UV、頂点法線に対応し、V 座標を反転します。法線がない頂点は位置インデックスごとに面積加重で補います。凹多角形は事前に三角形化してください。MTL とスムージンググループは読み込みません。手続き生成では `Vertex3D::m_normal` を省略すると従来どおり面法線を使います。
+
+## 動的 RenderGraph と RenderTarget
+
+`8` または `9` の図形デモで `1` を押すと周辺ぼかしを切り替えます。中央を鮮明に保つ画面座標ベースの効果です。`.` キーで最終合成を Fragment / Compute に切り替えます。横・縦ぼかしはどちらも Compute です。
+
+![動的グラフでマスクと半解像度ぼかしを合成](docs/dynamic-focus.png)
+
+`RenderPipeline::Graph()` はパイプラインごとに保持する動的グラフです。シーン内 2D の描画後、既存の AddPostPass チェーンに入る前に実行します。グラフと通常の追加パスは GPU 計測の Post に含めます。
+
+### パスとリソースの宣言
+
+`Record` で処理をまとめて登録します。セットアップ用のラムダは登録時に実行され、毎フレームの実行にはコンパイル済みの計画を使います。以下はデモのぼかしを 2 段に簡略化した例です。
+
+~~~cpp
+using RenderGraph::Target;
+const auto _blur = context.CreatePostShader(blurCode, TargetFormat::RGBA16Float, PostStage::Compute);
+const auto _maskShader = context.CreatePostShader(maskCode, TargetFormat::R8Unorm);
+const auto _focus = context.CreatePostShader(focusCode);
+
+pipeline.Graph().Record([&](RenderGraph::DynamicGraph& graph)
+{
+    const auto _x = graph.CreateTexture({ { .m_divisor = 2 } });
+    const auto _y = graph.CreateTexture({ { .m_divisor = 2 } });
+    const auto _mask = graph.CreateTexture({ { 256, 256 }, TargetFormat::R8Unorm });
+
+    graph.AddRasterPass("Focus composite", _focus, [&](auto& pass)
+    {
+        pass.UseTexture(Target::Scene);
+        pass.UseTexture(_y, 1);
+        pass.UseTexture(_mask, 2);
+        pass.SetRenderAttachment(Target::Result);
+        pass.SetParameters(1.f);
+    });
+    graph.AddComputePass("Blur X", _blur, [&](auto& pass)
+    {
+        pass.UseTexture(Target::Scene);
+        pass.WriteTexture(_x);
+        pass.SetParameters(4.f, 0.f);
+    });
+    graph.AddComputePass("Blur Y", _blur, [&](auto& pass)
+    {
+        pass.UseTexture(_x);
+        pass.WriteTexture(_y);
+        pass.SetParameters(0.f, 2.f);
+    });
+    graph.AddRasterPass("Focus mask", _maskShader, [&](auto& pass)
+    {
+        pass.SetRenderAttachment(_mask);
+        pass.SetParameters(0.2f, 0.43f);
+    });
+});
+~~~
+
+- `UseTexture` は入力とバインディング番号、`SetRenderAttachment` と `WriteTexture` は出力を指定します。Raster の `UseGBuffer()` は Deferred 入力を要求します。
+- `Record` の構造検証に失敗すると変更前のグラフを維持します。成功後は以前の一時テクスチャハンドルを再利用しないでください。シェーダーと出力形式の互換性は描画時に検証します。
+- 最終出力から依存関係をたどり、各一時画像を最後に読むパスを計算します。最後の読み取りが終了し、サイズ指定・フォーマット・パス種別が一致する画像を再利用します。従来の `AddPass` も利用できますが、グラフ内の画像共有は明示的な Raster / Compute 宣言が対象です。
+- デモの 4 段のぼかしは半解像度 HDR 画像 2 枚を交互に使用します。マスクを含めると中間テクスチャ 5 個に対して Vulkan 画像は 3 枚です。シーンと最終出力は別です。
+- Debug で `8` → `1` → `F11` を押すと、動的グラフのパス名・実行順・解像度・入力元・共有画像・最終読み取り位置を表示します。ダイアログを閉じると描画が再開します。
+- シェーダー例は `shader/soften.comp`、`shader/mask.frag`、`shader/focus.frag` です。入力配列の順に set 0 binding 0〜2 を使います。省略した入力は元の HDR シーンを参照します。Fragment の set 1 は通常の追加パスと同じ G-Buffer です。
+- 各パスは全画面フラグメント描画または Compute で 1 枚のカラー画像を出力します。最終出力の Target::Result はシーンと同じ解像度の RGBA16Float です。途中の画像は RGBA16Float、RGBA8Unorm、R8Unorm、R16Float、RG16Float を指定できます。出力先とシェーダー作成時に同じ形式を指定してください。非対応形式は作成時に拒否します。
+- CreateTarget() はシーン等倍、幅・高さの指定は固定、m_divisor は幅と高さを個別に切り上げ除算します。GPU 画像は有効なフレームで確保し、サイズと形式が一致するスロットを再利用します。画像内容はフレームをまたいで保持しません。
+- Result から到達するパスだけを依存順に並べ、共通の入力を生成するパスは 1 回だけ実行します。多重書き込み、自己参照、循環、必要な入力の書き手不足は例外になります。構造に変更がなければ実行順を再利用します。
+- フレーム間に SetEnabled(false) でグラフ全体を停止、RemovePass(出力先) で書き手を解除、Clear() で全ターゲットと登録を破棄できます。Result の登録がない場合、デバッグ表示中、または必要な G-Buffer がない場合はグラフをスキップします。
+
+### Compute パス
+
+`PostStage::Compute` は動的グラフの中間ターゲットと Result に使用できます。通常の AddPostPass は Fragment 専用です。Compute は同一キューで実行し、画像の読み書きに応じたバリアとレイアウト遷移をバックエンドが記録します。
+
+- set 0 binding 0〜2 は sampler2D、binding 3 は rgba16f の writeonly image2D です。GPU に RGBA16Float ストレージ画像のサポートが必要です。G-Buffer の直接参照には未対応です。
+- プッシュ定数は vec4 ひとつです。ローカルサイズを 8×8×1 にし、出力範囲外のスレッドは imageSize で判定して終了してください。出力先は毎回全画素を書き込みます。
+- 実装例は `shader/soften.comp` と `shader/focus.comp` です。後者は同じグラフの `shader/focus.frag` と切り替えできます。
+
+## パイプラインの追加パス
+
+`BeforeScene` → `SetOpaquePass` のコールバック → `AfterScene` で同一の Renderer3D に描画を登録します。これは CPU 上の登録順で、GPU 上の不透明・透明描画の分類とソートは従来どおりです。カメラと照明はフレーム開始時に初期化され、全メッシュで共有されます。
+
+`AddPostPass` は透明描画とシーン内 2D を含む HDR カラーに対し、Bloom と合成の前に全画面描画を実行します。オーバーレイは合成後に重ねます。Bloom 無効時も実行し、デバッグ表示ではスキップします。通常の AddPostPass チェーンではシーン画像と追加画像 1 枚を交互に使います。
+
+~~~cpp
+RenderPipeline _pipeline({});
+const auto _light = _pipeline.AddPass(RenderPipeline::Event::BeforeScene, [](Renderer3D& draw)
+{
+    draw.m_studioIntensity = 0.85f;
+}, 10);
+
+const auto _shader = context.CreatePostShader(spirv);
+const auto _pass = _pipeline.AddPostPass({ _shader, { 0.8f } }, 20);
+_pipeline.SetPostParameters(_pass, 0.65f);
+_pipeline.SetEnabled(_pass, true);
+~~~
+
+同じ挿入位置では優先度の数値が小さい順、同値なら登録順です。追加と `RemovePass(id)` はフレームの間に行います。ID は登録先パイプライン内で使用します。シェーダーはコンテキスト所有で、共有先すべての登録を解除した後に `context.DestroyPostShader(shader)` で早期解放できます。
+
+`spirv` は信頼できるフラグメントシェーダーの SPIR-V（ui4 配列）です。`shader/post.glsl` に共通の入力と復元関数があります。location 0 に vec2 UV を受け取り、location 0 に vec4 を出力します。
+
+| set | binding | sampler2D |
+| --- | --- | --- |
+| 0 | 0 | 直前の HDR カラー |
+| 1 | 0 | 不透明面のアルベド |
+| 1 | 1 | RG に八面体符号化したカメラ空間法線、B に粗さ、A に材質コード |
+| 1 | 2 | 非線形深度。背景は 1 |
+
+プッシュ定数は offset 0 にユーザー指定の vec4、16 に投影係数 vec4、32 に G-Buffer の有無を表す uint です。set 1 は `settings.deferred != 0u` の場合のみ参照できます。既存のカラー専用シェーダーは先頭の vec4 だけで動作します。
+
+~~~cpp
+const auto _ao = _pipeline.AddPostPass({ _shader, { 1.2f, 4.f }, PostInput::RequireGBuffer }, 0);
+~~~
+
+`RequireGBuffer` は G-Buffer のないフレームでパスを省略します。`shader/ssao.frag` は半径と強度を受け取り、各画素の周囲を 48 点サンプリングして遮蔽を推定します。合成済みの色に掛けるため、透明物やシーン内 2D も背後の形状の影響を受けます。オーバーレイは対象外です。
+
+CPU テストは x64 Native Tools Command Prompt で次のように実行できます。
+
+~~~bat
+cl /EHsc /std:c++20 /Isrc /Fox64\ /Fex64\PipelineChecks.exe tests\PipelineChecks.cpp src\Infrastructure\GL\Primitives.cpp src\Infrastructure\GL\Renderer2D.cpp src\Domain\Math\Vector3.cpp src\Domain\Math\Matrix4x4.cpp && x64\PipelineChecks.exe
+~~~
+
+## コーネルボックスのパストレーシング
+
+起動後に **7** で切り替えます。視点を止めると 1 フレームごとに 1 画素あたり 1 サンプルを追加します。タイトルの spp で蓄積の進み具合を確認できます。**R** で初期視点、**2** で通常の 2D 描画に戻ります。
+
+![コーネルボックスの実機描画、600×600、2048 spp](docs/cornell.png)
+
+| 操作 | デモでの効果 |
+| --- | --- |
+| WASD / Q / E、右ドラッグ、ホイール | 平行移動、視点回転、画角変更 |
+| M | ガラス → 鏡面 → 拡散反射 |
+| U | 球の屈折率を 1.5 → 1.33 → 2.4 に変更 |
+| O | 被写界深度の切り替え。焦点距離はカメラ前方 3.53 単位 |
+| I | 拡散反射の上限を 8 → 1 → 4 に変更 |
+| J / L | 天井の発光強度 / 面光源の大きさを切り替え |
+| Y | 蓄積上限を 2048 → 1 → 64 spp に変更 |
+| Page Up / Down、H、B | 露出、トーンマッピング、Bloom |
+| P | 追跡と HDR 画像への出力を合わせた GPU 時間 |
+
+Vulkan の Compute Shader で壁、回転した箱、球と光線の交差を計算します。面光源の直接サンプリング、拡散反射による色移り、ガラスのフレネル反射、屈折、全反射、内部吸収を扱います。鏡面と透過を含む経路は拡散反射上限に加えて最大 6 ステップ追跡します。画素ごとの平均を RGBA32F に保持し、上限到達後は追跡を止めて蓄積結果を再利用します。
+
+カメラ、内部解像度、光源、材質の変更で蓄積を初期化します。露出など合成時の設定変更は蓄積を維持します。上限を蓄積数より低く設定すると再計算します。部屋を離れると履歴画像を解放します。
+
+~~~cpp
+TraceScene _room;
+_room.m_material = SphereMaterial::Glass;
+_room.m_ior = 1.5f;
+_room.m_sampleLimit = 2048;
+
+RenderPipeline _demo{};
+_demo.Render(_context, { 0.f, 0.f, 0.f, 1.f }, CompositeEffect::Copy, &_room);
+~~~
+
+この経路は専用のレイトレーシング拡張を必要としません。部屋と箱は shader/cornell.comp で定義し、カメラ、球、面光源は TraceScene で調整できます。任意の三角形メッシュや BVH は対象外です。通常の 3D メッシュとは同一フレームで混在できません。2D とオーバーレイ、HDR 合成は既存の経路を共有します。MSAA は 1× 固定で、画素内のサンプル位置を変えてアンチエイリアシングします。
+
+## RendererList と Forward 専用の深度プリパス
+
+`Renderer3D::Mesh` と `Instances` の最後の引数でレイヤーのビットマスクと影の投影可否を指定します。既定はビット 0、投影ありです。描画側のフィルターは各フレームの BeforeScene で指定できます。
+
+~~~cpp
+pipeline.AddPass(RenderPipeline::Event::BeforeScene, [](Renderer3D& draw)
+{
+    draw.m_filter.m_opaque = 0b001;
+    draw.m_filter.m_transparent = 0b010;
+    draw.m_filter.m_shadow = 0b101;
+});
+
+pipeline.SetOpaquePass([&](Renderer3D& draw)
+{
+    draw.Mesh(mesh, view, material, { 0b001, false });
+    draw.Mesh(caster, casterView, material, { 0b100 });
+});
+~~~
+
+- 不透明・透明・影の各リストはビットが 1 つでも重なる描画を選択します。上の例では不透明マテリアルを想定し、mesh は本描画のみ、caster は影のみです。影を無効化した場合、影専用の描画は送信しません。
+- カメラと影で頂点データやインスタンスバッチを共有します。透明描画はカメラ空間の奥から手前に並べ、同じ深度では登録順を保ちます。透明物は影と深度プリパスから除外します。
+- 図形デモの `0` はレイヤーで表示対象と影の対象を一緒に切り替えます。
+- `,` キーで `GraphicsSettings::m_forward.m_depthPrepass` を切り替えます。既定はオフです。Forward の Scene 内で不透明リストの深度だけを先に描き、同じ深度のサンプルだけに色を付けます。Deferred では Geometry が深度を出力するため、この設定を使用しません。
+- 同一深度の不透明面は後から描いたものが優先されます。プリパスは頂点処理と描画回数を増やすため、手前の物体に隠れる画素が多いシーンで Debug の `P` を使い、Scene 時間を比較してください。
+
 ## 3D カメラと描画経路
 
-**3** でキューブ、**4** で 2D との混合、**5** で地形を表示します。キューブと地形は別々の Camera3D を保持します。地形では移動または視点回転で自動移動を止め、同じビュー行列で可視判定と描画を行います。
+**3** でキューブ、**4** で 2D との混合、**5** で地形、**6** でインスタンシングデモを表示します。キューブと地形は別々の Camera3D を保持します。地形では移動または視点回転で自動移動を止め、同じビュー行列で可視判定と描画を行います。
 
 | 操作 | 動作 |
 | --- | --- |
@@ -19,7 +271,7 @@ SDK は環境変数 `VULKAN_SDK`、未設定時は `..\vulkan-sdk` を参照し�
 | ホイール | 垂直画角を変更 |
 | R | カメラを初期化し、地形では自動移動に復帰 |
 
-GraphicsSettings::m_path で RenderingPath::Forward または Deferred を選びます。どちらもカメラ空間の面法線を使い、環境光、平行光 1 灯、点光源最大 8 灯を計算します。Forward はメッシュ描画時に照明を計算します。Deferred は色と法線を RGBA8 の 2 枚に保存し、全画面パスで照明を計算してから 2D を重ねます。Deferred の 3D 描画は 1× 固定です。Forward に戻すと MSAA の指定が復帰します。
+GraphicsSettings::m_path で RenderingPath::Forward または Deferred を選びます。どちらもカメラ空間の頂点法線または面法線を使い、環境光、平行光 1 灯、点光源最大 8 灯を計算します。Forward はメッシュ描画時に照明を計算します。Deferred は色と法線を RGBA8 の 2 枚に保存し、全画面パスで照明を計算してから 2D を重ねます。Deferred の 3D 描画は 1× 固定です。Forward に戻すと MSAA の指定が復帰します。
 
 ## 光源とシャドウマップ
 
@@ -47,6 +299,8 @@ RenderGraph.h で各パスの入力画像と出力画像を宣言し、C++20 の
 
 - 2D / Forward は Scene → Composite → Present の順です。
 - Deferred は Geometry → Lighting → Composite → Present の順です。
+- 実行可能な追加パスがあれば、最初のシーンカラー読み取りの直前に PostProcess が入ります。Bloom が有効ならその前です。
+- 7 のデモは PathTrace → Composite → Present の順です。Bloom が有効な場合、Composite の前に 2 パスを追加します。
 - シーン内 2D は Scene または Lighting の末尾、オーバーレイは Composite の末尾に描画します。Present は表示用のレイアウト遷移だけを記録します。
 
 対象は単一グラフィックスキュー上のフレーム内画像です。各画像の書き込み元を 1 パスに限定し、最初の読み取り時に Vulkan のレイアウトを遷移させます。影が有効な 3D 描画では先頭に ShadowMap が加わります。MSAA 画像はアタッチメント専用です。リソースの確保、テクスチャ転送、キューへの送信は RenderContext が管理します。
@@ -88,6 +342,10 @@ Bloom は半解像度で高輝度成分を抽出して横・縦にぼかし、�
 | H | トーンマッピングを None → Reinhard → ACESFit の順で切り替え | None |
 | B | Bloom 強度を 0 と 0.6 で切り替え | 0 |
 | Page Up / Page Down | 手動露出を調整 | 0 EV |
+| C | インスタンスの GPU カリング | 有効 |
+| P | GPU 時間計測 | 無効 |
+| V | 3D デバッグ表示 | 通常表示 |
+| N | Linear の異方性フィルタリング | 対応時に有効 |
 
 ```cpp
 auto _settings = _context.GetSettings();
@@ -109,6 +367,30 @@ const bool _accepted = _context.SetSettings(_settings);
 - Forward では不透明 3D とシーン内 2D を同じ描画先に描き、ポストプロセスの前に 1 回だけサンプルを平均します。オーバーレイには MSAA を適用しません。高い内部解像度と高倍率の MSAA を併用すると GPU メモリの使用量が増えます。
 - 彩度、コントラスト、明るさは各 0～2、初期値は 1 です。合成時にこの順で適用し、Grayscale は彩度を一時的に 0 にします。
 - オーバーレイは出力解像度で描画し、色調整の対象外です。グラフィック設定は実行中のみ保持します。
+
+## GPU インスタンシング
+
+**6** で 129 × 129 個の立方体を表示し、**C** で GPU カリングの有無を比較できます。**F9** で影を有効にすると、タイトルに本描画と影のインスタンス数が別々に表示されます。
+
+~~~cpp
+const Matrix4x4 _models[]{ Matrix4x4::Translation(-2, 0, 0), Matrix4x4::Translation(2, 0, 0) };
+const auto _instances = _context.CreateInstances(_models);
+
+_pipeline.SetOpaquePass([_mesh, _instances, &_camera](Renderer3D& draw)
+{
+    draw.Instances(_mesh, _instances, _camera.View());
+});
+~~~
+
+各行列はメッシュ座標からバッチ内へのアフィン変換です。CreateInstances は入力をコピーし、初回使用時に GPU へ転送します。描画を停止したら作成元の RenderContext で DestroyInstances を呼びます。カメラの移動に伴う配置バッファの作り直しは不要です。
+
+同じメッシュとマテリアルをまとめたバッチごとに Compute Shader を 1 回実行します。変換後の境界ボックスをカメラと平行光の範囲に対して別々に判定し、可視 ID と描画数を GPU 上で生成します。本描画と有効な影パスで、それぞれ 1 回の DrawIndexedIndirect を発行します。C で無効にした場合も可視 ID の生成は行います。地形ストリーミングの CPU 判定とは独立しています。
+
+## GPU 計測とデバッグ表示
+
+**P** でタイムスタンプ計測を切り替えます。GetDisplayInfo().m_timings は直前の完了フレームの計測結果です。m_valid が true の場合、転送、カリング、影、Scene または Geometry、Lighting、Bloom、合成の各区間がミリ秒単位で取得できます。表示待ちや CPU 時間を含むフレームレートとは別の指標です。GPU の処理は重なる場合があるため、各値はコマンド列の境界間の時間として比較してください。タイムスタンプ非対応時と無効時は m_valid が false です。
+
+**V** で通常表示 → ベースカラー → カメラ空間法線 → 粗さ → 金属度 → 対数深度 → 平行光の可視率の順に切り替えます。可視率は白が照射、黒が遮蔽です。影が無効ならすべて白です。検査中は 3D シーンの Bloom、露出、トーンマッピング、色調整を一時的に無効化し、通常表示で復帰します。
 
 ## クラスタ単位のストリーミング
 
@@ -141,12 +423,12 @@ _context.SetSettings(_settings);
 ### 計測と制約
 
 - タイトルの tested は個別判定した区画数、visible と culled は全区画に対する可視数と除外数です。tris は簡易メッシュを除く送信三角形数、tex と proxy はテクスチャ使用区画数と簡易メッシュ使用区画数です。
-- MiB は常駐中の頂点・インデックス・RGBA8 の合計と予算、KiB は当該フレームで新規登録したデータ量です。総 VRAM 使用量ではありません。簡易メッシュ、転送用領域、解放待ちの資源、アライメント、その他の Vulkan 資源は別途必要です。
+- MiB は常駐中の頂点・インデックス・ミップを含む RGBA8 の合計と予算、KiB は当該フレームで新規登録した転送データ量です。GPU が生成する下位ミップは転送量に含めません。総 VRAM 使用量ではありません。簡易メッシュ、転送用領域、解放待ちの資源、アライメント、その他の Vulkan 資源は別途必要です。
 - pending は読み込み中と待機中の要求数です。evicted は予算による解放数、failed は読み込みエラー数で、ともに累積です。タイトルは約 300 ms ごとに更新します。
 - StreamSource はクラスタごとに粗い順のメタデータを持ち、ロード関数にクラスタ ID と段階番号を渡します。コールバックは並行実行されるため、必要な入力を保持し Vulkan を操作しないでください。デモの入力は手続き生成です。ファイル形式やディスクキャッシュは未実装です。
 - 各段階は一括で転送できるサイズに分割してください。転送予約上限を超える段階は選択されません。形状はクラスタ中心からの相対座標で、ビュー行列は回転・平行移動のみを想定しています。
 - 予算は StreamingScene ごとに適用します。不透明パスでフレームごとに 1 回 Draw を呼び、RenderContext と簡易メッシュをシーンより長く保持してください。描画を中断した場合もキャッシュはシーンの破棄まで残ります。
-- 現状はクラスタごとに独立したメッシュと画像を保持し、各可視区画に 1 回の描画命令を発行します。GPU 駆動の可視判定、遮蔽判定、単一画像内の疎なページ割り当ては未実装です。
+- 現状はクラスタごとに独立したメッシュと画像を保持し、各可視区画に 1 回の描画命令を発行します。地形クラスタの GPU 駆動の可視判定、遮蔽判定、単一画像内の疎なページ割り当ては未実装です。
 
 ## 3D 描画
 
@@ -165,7 +447,7 @@ const auto _mesh = _context.CreateMesh(_vertices, _indices);
 RenderPipeline _pipeline({}, { DrawOverlay });
 _pipeline.SetOpaquePass([_mesh](Renderer3D& draw)
 {
-    draw.Mesh(_mesh, ModelView{});
+    draw.Mesh(_mesh, Matrix4x4{});
 });
 ```
 
@@ -173,12 +455,12 @@ _pipeline.SetOpaquePass([_mesh](Renderer3D& draw)
 同じコンテキスト内でハンドルを使い回せます。不要になったら `_context.DestroyMesh(_mesh)` で登録を解除します。
 ハンドルは即座に無効になり、GPU リソースはフレーム完了を確認した後かコンテキスト破棄時に解放されます。
 
-動的な頂点には `draw.Mesh(_vertices, _indices, ModelView{})` を使います。この場合は Render が戻るまで入力を保持してください。
+動的な頂点には `draw.Mesh(_vertices, _indices, Matrix4x4{})` を使います。この場合は Render が戻るまで入力を保持してください。
 
-描画順は不透明 3D → シーン内 2D → 合成 → オーバーレイです。3D は頂点カラーと深度テストを使用し、メッシュごとに本描画で 1 回、影が有効なら影パスでも 1 回描画します。
+描画順は不透明 3D → 半透明 3D → シーン内 2D → 合成 → オーバーレイです。3D は頂点カラーと深度テストを使用し、メッシュごとに本描画で 1 回、影が有効なら不透明メッシュを影パスでも 1 回描画します。
 三角形ごとに範囲内のインデックスを 3 個指定します。
 
-ModelView は列優先の 4×4 行列で、モデル座標をカメラ座標に変換します。+Y が上、+Z が前です。
+Matrix4x4 は列優先の 4×4 行列で、モデル座標をカメラ座標に変換します。+Y が上、+Z が前です。
 draw.m_camera の垂直視野角はラジアンで、既定値は約 60 度、近面は 0.1、遠面は 1000 です。
 
 ## 3D マテリアルとテクスチャ
@@ -189,6 +471,7 @@ draw.m_camera の垂直視野角はラジアンで、既定値は約 60 度、�
 | --- | --- |
 | Lit（既定） | 環境光と平行光・点光源の拡散反射 |
 | Unlit | 照明を適用せずベースカラーを出力 |
+| Toon | 段階的な陰影、ハイライト、リムライト |
 | PBR | 平行光・点光源の GGX 鏡面反射と拡散反射、簡易環境光 |
 
 m_metallic と m_roughness は 0～1 の値を指定します。PBR では数値の発散を防ぐため計算時の粗さの下限を 0.05 にしています。トーンマッピングが None のときは露出補正後に 1 を超えた成分が飽和します。
@@ -214,14 +497,27 @@ const Material _material{
 
 _pipeline.SetOpaquePass([_mesh, _material](Renderer3D& draw)
 {
-    draw.Mesh(_mesh, ModelView{}, _material);
+    draw.Mesh(_mesh, Matrix4x4{}, _material);
 });
 ```
 
 - 上の例では UV を設定済みのメッシュを使います。各頂点は `Vertex3D{ position, color, u, v }` で作成し、左上を (0, 0)、右下を (1, 1) とします。省略した UV は (0, 0) です。
 - CreateTexture は上から行順に詰めた RGBA8 の画素をコピーし、初回使用時に GPU へ転送します。入力配列は登録後に解放できます。幅と高さは正の値で、画素数は幅 × 高さに一致させます。
-- ベースカラーは頂点カラー × マテリアルの色 × テクスチャ色です。範囲外の UV は端の画素に固定します。現在は UNORM、ミップマップなし、不透明描画のみです。
+- ベースカラーは頂点カラー × マテリアルの色 × テクスチャ色です。範囲外の UV は端の画素に固定します。画像形式は RGBA8 UNORM です。線形ブリット対応時は初回転送時に GPU で 1×1 までのミップマップを生成します。非対応時は先頭レベルのみを使います。Linear はミップ間も補間し、N で最大 8× の異方性フィルタリングを切り替えます。非対応時は通常の Linear に戻ります。Nearest は最も近いミップを選びます。
 - TextureHandle は作成元の RenderContext で共有できます。利用する描画を停止してから `_context.DestroyTexture(_texture)` で登録を解除します。GPU リソースはフレーム完了後、またはコンテキスト破棄時に解放されます。
+
+### 半透明描画
+
+**3** または **4** で **K** を押すと、キューブの前後に半透明の板が現れます。
+
+~~~cpp
+Material _glass;
+_glass.m_blend = BlendMode::Alpha;
+_glass.m_tint = { 0.1f, 0.8f, 1.f, 0.45f };
+draw.Mesh(_mesh, _modelView, _glass);
+~~~
+
+BlendMode::Opaque が既定です。Alpha はストレートアルファを使います。SetOpaquePass で登録した描画から半透明を分け、カメラ空間でのメッシュ原点の Z が大きい順に描画します。同じ Z では登録順を維持します。Deferred では照明後に Forward で合成します。不透明物の深度をテストし、深度とシャドウマップには書き込みません。交差する面やメッシュ内部の三角形の順序は解決しません。Instances は半透明に未対応です。
 
 ## 2D レンダリングパイプライン
 
@@ -242,7 +538,7 @@ DrawScene と DrawOverlay はいずれも `void(Renderer2D&)` の関数かラム
 
 1. 最初のリストを設定した内部解像度の RGBA16F テクスチャに描画します。
 2. 全画面三角形でテクスチャを読み、スワップチェーンに描画します。色調整が初期値なら `CompositeEffect::Copy` は色を維持します。
-3. 2 番目のリストを合成後に重ねます。Window.cpp ではカーソルと線がこの段階で描かれます。
+3. 2 番目のリストを合成後に重ねます。Shapes2D.cpp ではカーソルと線がこの段階で描かれます。
 
 空でない描画リストごとに drawIndexed を 1 回、合成に draw を 1 回、Bloom が有効なら追加で draw を 2 回発行し、最後に 1 回だけ表示します。
 従来の単一リスト形式は全パスをシーンとして扱います。単一バッチ用の RenderContext::Render も使用できます。

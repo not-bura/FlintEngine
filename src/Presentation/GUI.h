@@ -2,6 +2,7 @@
 
 #include <Windows.h>
 #include <optional>
+#include <functional>
 #include "Domain/Type.h"
 #include "Domain/Math/Vector2.h"
 #include "Domain/UTF8/UTF8.h"
@@ -43,8 +44,6 @@ namespace FlintEngine
 
         Window(const HWND handle, const UTF8String taskName, const UTF8String windowName, const UTF8String menuName);
 
-        void DrawCursor(class Renderer2D& draw);
-
     public:
         // NOTE: Windowの多重管理を阻止するためにコピーコンストラクタを禁止する
         Window(const Window&) = delete;
@@ -58,6 +57,11 @@ namespace FlintEngine
 
         static std::optional<Window> TryCreate(const HINSTANCE instance, const LPRECT rect, const int showCommand);
 
-        int Run();
+        HWND NativeHandle() const noexcept
+        {
+            return m_handle;
+        }
+
+        int Run(const std::function<bool(const MSG&)>& onMessage, const std::function<void()>& onFrame);
     };
 }

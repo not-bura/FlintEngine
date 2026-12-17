@@ -1,0 +1,26 @@
+#version 450
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform sampler2D sourceImage;
+layout(set = 0, binding = 3, rgba16f) uniform writeonly image2D target;
+layout(push_constant) uniform Settings { vec4 parameters; } settings;
+
+void main()
+{
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(target);
+    if (any(greaterThanEqual(p, size)))
+    {
+        return;
+    }
+
+    vec2 uv = (vec2(p) + 0.5) / vec2(size);
+    vec2 stepUV = settings.parameters.xy / vec2(textureSize(sourceImage, 0));
+    vec4 pixel = textureLod(sourceImage, uv, 0.0) * 0.227027;
+    for (int i = 1; i <= 4; ++i)
+    {
+        const float weights[4] = float[](0.194595, 0.121622, 0.054054, 0.016216);
+        vec2 delta = float(i) * stepUV;
+        pixel += weights[i - 1] * (textureLod(sourceImage, uv - delta, 0.0) + textureLod(sourceImage, uv + delta, 0.0));
+    }
+    imageStore(target, p, pixel);
+}

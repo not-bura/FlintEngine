@@ -1,6 +1,7 @@
 #pragma once
 #include "Material.h"
-#include "Domain/Math/Vector3.h"
+#include "Domain/Math/Matrix4x4.h"
+#include <algorithm>
 #include <span>
 #include <stdexcept>
 #include <cmath>
@@ -24,12 +25,7 @@ namespace FlintEngine
         Color01 m_color;
         float m_u = 0.f;
         float m_v = 0.f;
-    };
-
-    // NOTE: Column-major affine transform from object space to camera space.
-    struct ModelView
-    {
-        float m_values[16] = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
+        Vector3 m_normal{ 0, 0, 0 };
     };
 
     struct Perspective
@@ -85,6 +81,43 @@ namespace FlintEngine
         }
     };
 
+    struct DrawLayers
+    {
+        ui4 m_mask = 1;
+        bool m_castShadows = true;
+    };
+
+    struct RendererListFilter
+    {
+        ui4 m_opaque = ~ui4(0);
+        ui4 m_transparent = ~ui4(0);
+        ui4 m_shadow = ~ui4(0);
+    };
+
+    struct RendererLists
+    {
+        struct Item
+        {
+            size_t m_index;
+            size_t m_dynamic;
+            size_t m_batch;
+            float m_depth;
+        };
+
+        std::vector<size_t> m_sources;
+        std::vector<Item> m_opaque;
+        std::vector<Item> m_transparent;
+        std::vector<Item> m_shadow;
+
+        void Clear() noexcept
+        {
+            m_sources.clear();
+            m_opaque.clear();
+            m_transparent.clear();
+            m_shadow.clear();
+        }
+    };
+
     class Renderer3D
     {
         friend class RenderContext;
@@ -93,44 +126,94 @@ namespace FlintEngine
         {
             std::span<const Vertex3D> m_vertices;
             std::span<const ui4> m_indices;
-            ModelView m_modelView;
+            Matrix4x4 m_modelView;
             MeshHandle m_mesh;
             Material m_material;
             InstanceHandle m_instances = InstanceHandle::Invalid;
+            DrawLayers m_layers;
         };
 
         std::vector<Draw> m_draws;
 
     public:
+        RendererListFilter m_filter;
         Perspective m_camera;
         Lighting m_lighting;
+        float m_studioIntensity = 0.f;
 
         void Clear() noexcept
         {
             m_draws.clear();
         }
 
-        void Mesh(MeshHandle mesh, const ModelView& modelView, const Material& material = {})
+        void BuildLists(RendererLists& lists, bool shadows) const
         {
-            m_draws.push_back({ {}, {}, modelView, mesh, material });
+            lists.Clear();
+            size_t _dynamic = 0;
+            size_t _batch = 0;
+            for (size_t i = 0; i < m_draws.size(); ++i)
+            {
+                const auto& _draw = m_draws[i];
+                const bool _alpha = _draw.m_material.m_blend == BlendMode::Alpha;
+                const ui4 _mask = _draw.m_layers.m_mask;
+                const bool _visible = (_mask & (_alpha ? m_filter.m_transparent : m_filter.m_opaque)) != 0;
+                const bool _caster = shadows && !_alpha && _draw.m_layers.m_castShadows && (_mask & m_filter.m_shadow);
+                if (!_visible && !_caster)
+                {
+                    continue;
+                }
+
+                const bool _instanced = _draw.m_instances != InstanceHandle::Invalid;
+                const float _depth = _draw.m_modelView.m_values[14];
+                if (_alpha && (_instanced || !std::isfinite(_depth)))
+                {
+                    throw std::invalid_argument("Transparent draws require individually sortable finite depths");
+                }
+
+                // NOTE: Shared slots keep filtered shadow and camera lists aligned with a single upload.
+                const RendererLists::Item _item{ lists.m_sources.size(), _dynamic, _instanced ? _batch : SIZE_MAX, _depth };
+                lists.m_sources.push_back(i);
+                _dynamic += _draw.m_mesh == MeshHandle::Invalid && !_draw.m_indices.empty();
+                _batch += _instanced;
+                if (_visible)
+                {
+                    (_alpha ? lists.m_transparent : lists.m_opaque).push_back(_item);
+                }
+                if (_caster)
+                {
+                    lists.m_shadow.push_back(_item);
+                }
+            }
+
+            std::sort(lists.m_transparent.begin(), lists.m_transparent.end(), [](const auto& a, const auto& b)
+            {
+                return a.m_depth == b.m_depth ? a.m_index < b.m_index : a.m_depth > b.m_depth;
+            });
         }
 
-        void Instances(MeshHandle mesh, InstanceHandle instances, const ModelView& view, const Material& material = {})
+        void Mesh(MeshHandle mesh, const Matrix4x4& modelView, const Material& material = {}, DrawLayers layers = {})
+        {
+            m_draws.push_back({ {}, {}, modelView, mesh, material, InstanceHandle::Invalid, layers });
+        }
+
+        void Instances(MeshHandle mesh, InstanceHandle instances, const Matrix4x4& view,
+                       const Material& material = {}, DrawLayers layers = {})
         {
             if (instances == InstanceHandle::Invalid)
             {
                 throw std::invalid_argument("Invalid instance handle");
             }
-            m_draws.push_back({ {}, {}, view, mesh, material, instances });
+            m_draws.push_back({ {}, {}, view, mesh, material, instances, layers });
         }
 
         // NOTE: Mesh storage must stay valid until Render returns.
-        void Mesh(std::span<const Vertex3D> vertices, std::span<const ui4> indices, const ModelView& modelView,
-                  const Material& material = {})
+        void Mesh(std::span<const Vertex3D> vertices, std::span<const ui4> indices, const Matrix4x4& modelView,
+                  const Material& material = {}, DrawLayers layers = {})
         {
             if (!indices.empty())
             {
-                m_draws.push_back({ vertices, indices, modelView, MeshHandle::Invalid, material });
+                m_draws.push_back(
+                    { vertices, indices, modelView, MeshHandle::Invalid, material, InstanceHandle::Invalid, layers });
             }
         }
     };

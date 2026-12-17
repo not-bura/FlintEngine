@@ -1,0 +1,243 @@
+#version 450
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0, rgba32f) uniform image2D history;
+layout(push_constant) uniform Trace
+{
+    vec4 eyeFov;
+    vec4 right;
+    vec4 up;
+    vec4 forwardPower;
+    vec4 sphere;
+    vec4 lamp;
+    uint sampleIndex;
+    uint bounces;
+    uint material;
+    float ior;
+} view;
+
+const float pi = 3.14159265;
+const float epsilon = 0.00015;
+const int diffuse = 0;
+const int sphere = 1;
+const int emitter = 2;
+const int sky = 3;
+
+struct Hit
+{
+    float distance;
+    vec3 normal;
+    vec3 color;
+    int kind;
+};
+
+uint state;
+vec2 lampSample;
+
+float random01()
+{
+    state = state * 747796405u + 2891336453u;
+    uint v = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return float(((v >> 22u) ^ v) >> 8u) * (1.0 / 16777216.0);
+}
+
+void wall(inout Hit hit, vec3 origin, vec3 ray, vec3 normal, float offset, vec3 color)
+{
+    float cosine = dot(normal, ray);
+    if (cosine >= -1e-7)
+    {
+        return;
+    }
+    float t = (offset - dot(normal, origin)) / cosine;
+    vec3 point = origin + ray * t;
+    if (t > epsilon && t < hit.distance && point.z >= -1.55 && point.z <= 2.0001 &&
+        max(abs(point.x), abs(point.y)) <= 1.0001)
+    {
+        hit = Hit(t, normal, color, diffuse);
+    }
+}
+
+Hit intersectScene(vec3 origin, vec3 ray)
+{
+    Hit hit = Hit(1e5, vec3(0), vec3(0), sky);
+    wall(hit, origin, ray, vec3(1, 0, 0), -1.0, vec3(0.055, 0.42, 0.10));
+    wall(hit, origin, ray, vec3(-1, 0, 0), -1.0, vec3(0.56, 0.045, 0.035));
+    wall(hit, origin, ray, vec3(0, 1, 0), -1.0, vec3(0.69));
+    wall(hit, origin, ray, vec3(0, -1, 0), -1.0, vec3(0.74));
+    wall(hit, origin, ray, vec3(0, 0, -1), -2.0, vec3(0.73));
+
+    vec3 p = origin + ray * hit.distance;
+    if (hit.normal.y < -0.99 && all(lessThan(abs(p.xz - view.lamp.xy), view.lamp.zw)))
+    {
+        hit.kind = emitter;
+    }
+
+    // NOTE: Intersect the rotated block in its local coordinates.
+    float a = -0.19;
+    mat2 rotation = mat2(cos(a), sin(a), -sin(a), cos(a));
+    vec3 o = origin - vec3(-0.28, -0.405, 1.30);
+    vec3 d = ray;
+    o.xz = rotation * o.xz;
+    d.xz = rotation * d.xz;
+    vec3 halfSize = vec3(0.32, 0.595, 0.32);
+    vec3 inv = mix(vec3(-1.0), vec3(1.0), greaterThanEqual(d, vec3(0))) / max(abs(d), vec3(1e-8));
+    vec3 t0 = (-halfSize - o) * inv;
+    vec3 t1 = (halfSize - o) * inv;
+    vec3 lo = min(t0, t1);
+    vec3 hi = max(t0, t1);
+    float nearT = max(max(lo.x, lo.y), lo.z);
+    float farT = min(min(hi.x, hi.y), hi.z);
+    if (nearT > epsilon && nearT < farT && nearT < hit.distance)
+    {
+        vec3 n = nearT == lo.x ? vec3(-sign(d.x), 0, 0) :
+                 nearT == lo.y ? vec3(0, -sign(d.y), 0) : vec3(0, 0, -sign(d.z));
+        n.xz = transpose(rotation) * n.xz;
+        hit = Hit(nearT, n, vec3(0.60, 0.59, 0.57), diffuse);
+    }
+
+    vec3 delta = origin - view.sphere.xyz;
+    float b = dot(delta, ray);
+    float discriminant = b * b - dot(delta, delta) + view.sphere.w * view.sphere.w;
+    if (discriminant > 0.0)
+    {
+        float root = sqrt(discriminant);
+        float t = -b - root;
+        if (t <= epsilon)
+        {
+            t = -b + root;
+        }
+        if (t > epsilon && t < hit.distance)
+        {
+            hit = Hit(t, normalize(delta + ray * t), vec3(0.78), view.material == 2u ? diffuse : sphere);
+        }
+    }
+    return hit;
+}
+
+vec3 hemisphere(vec3 normal)
+{
+    float u = random01();
+    float angle = 2.0 * pi * random01();
+    vec3 axis = abs(normal.y) < 0.99 ? vec3(0, 1, 0) : vec3(1, 0, 0);
+    vec3 x = normalize(cross(axis, normal));
+    vec3 y = cross(normal, x);
+    return normalize(normal * sqrt(1.0 - u) + sqrt(u) * (cos(angle) * x + sin(angle) * y));
+}
+
+vec3 radiance(vec3 origin, vec3 ray)
+{
+    vec3 power = view.forwardPower.w * vec3(1.0, 0.965, 0.915);
+    vec3 throughput = vec3(1);
+    vec3 result = vec3(0);
+    bool specular = true;
+    uint diffuseCount = 0u;
+    for (uint bounce = 0u; bounce < view.bounces + 6u; ++bounce)
+    {
+        Hit hit = intersectScene(origin, ray);
+        if (hit.kind == sky)
+        {
+            break;
+        }
+
+        vec3 p = origin + ray * hit.distance;
+        if (hit.kind == emitter)
+        {
+            // NOTE: Diffuse paths already sample the lamp explicitly.
+            if (specular)
+            {
+                result += throughput * power;
+            }
+            break;
+        }
+
+        vec3 n = hit.normal;
+        specular = hit.kind == sphere;
+        if (specular)
+        {
+            bool inside = dot(n, ray) > 0.0;
+            if (inside)
+            {
+                n = -n;
+                throughput *= exp(-vec3(0.07, 0.025, 0.012) * hit.distance);
+            }
+            float eta = inside ? view.ior : 1.0 / view.ior;
+            float r0 = (1.0 - eta) / (1.0 + eta);
+            float fresnel = r0 * r0 + (1.0 - r0 * r0) * pow(1.0 - clamp(-dot(n, ray), 0.0, 1.0), 5.0);
+            vec3 transmitted = refract(ray, n, eta);
+            bool mirror = view.material == 1u || dot(transmitted, transmitted) < 0.5 || random01() < fresnel;
+            ray = normalize(mirror ? reflect(ray, n) : transmitted);
+            origin = p + (mirror ? epsilon : -epsilon) * n;
+        }
+        else
+        {
+            throughput *= hit.color;
+            origin = p + epsilon * n;
+            vec2 xi = diffuseCount == 0u ? lampSample : vec2(random01(), random01());
+            vec2 lampPoint = view.lamp.xy + (xi * 2.0 - 1.0) * view.lamp.zw;
+            vec3 toLight = vec3(lampPoint.x, 1.0, lampPoint.y) - origin;
+            float dist2 = max(dot(toLight, toLight), 1e-7);
+            vec3 l = toLight * inversesqrt(dist2);
+            float cosine = max(0.0, dot(n, l)) * max(0.0, l.y);
+            if (cosine > 0.0 && intersectScene(origin, l).kind == emitter)
+            {
+                float area = 4.0 * view.lamp.z * view.lamp.w;
+                result += throughput * power * (area * cosine / (pi * dist2));
+            }
+            if (++diffuseCount >= view.bounces)
+            {
+                break;
+            }
+            ray = hemisphere(n);
+        }
+
+        if (bounce >= 3u)
+        {
+            float survival = clamp(max(max(throughput.r, throughput.g), throughput.b), 0.1, 0.95);
+            if (random01() >= survival)
+            {
+                break;
+            }
+            throughput /= survival;
+        }
+    }
+    return result;
+}
+
+void main()
+{
+    ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    ivec2 size = imageSize(history);
+    if (any(greaterThanEqual(pixel, size)))
+    {
+        return;
+    }
+
+    // NOTE: Pixel-specific rotations decorrelate the low-discrepancy camera and lamp samples.
+    uint seed = uint(pixel.y * size.x + pixel.x);
+    state = seed;
+    vec2 offset = vec2(random01(), random01());
+    vec2 lampOffset = vec2(random01(), random01());
+    uvec2 sequence = view.sampleIndex * uvec2(3242174889u, 2447445414u);
+    vec2 jitter = fract(offset + vec2(sequence >> 8u) / 16777216.0);
+    lampSample = fract(lampOffset + vec2(float(bitfieldReverse(view.sampleIndex)) / 4294967296.0,
+                                         float(view.sampleIndex * 2654435769u) / 4294967296.0));
+    state = seed ^ (view.sampleIndex * 0x9e3779b9u) ^ 0x735a2d97u;
+    vec2 plane = (2.0 * (vec2(pixel) + jitter) - vec2(size)) * (view.eyeFov.w / float(size.y));
+    vec3 ray = view.forwardPower.xyz + plane.x * view.right.xyz - plane.y * view.up.xyz;
+    vec3 origin = view.eyeFov.xyz;
+    if (view.right.w > 0.0)
+    {
+        // NOTE: Sample a disk while keeping the focal plane fixed.
+        float radius = view.right.w * sqrt(random01());
+        float angle = random01() * 2.0 * pi;
+        vec3 aperture = radius * (cos(angle) * view.right.xyz + sin(angle) * view.up.xyz);
+        origin += aperture;
+        ray = ray * view.up.w - aperture;
+    }
+    vec3 sampleColor = radiance(origin, normalize(ray));
+    if (view.sampleIndex != 0u)
+    {
+        vec3 previous = imageLoad(history, pixel).rgb;
+        sampleColor = previous + (sampleColor - previous) / float(view.sampleIndex + 1u);
+    }
+    imageStore(history, pixel, vec4(sampleColor, 1.0));
+}

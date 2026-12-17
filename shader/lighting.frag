@@ -12,7 +12,12 @@ void main()
     vec4 albedo = texture(colors, uv);
     vec4 data = texture(surfaceData, uv);
     vec3 surface = unpackSurface(data);
-    if (surface.x == unlit)
+    // NOTE: Cleared pixels have no encoded normal, even when inspecting unlit meshes.
+    bool skipLighting = surface.x == unlit;
+#ifdef FLINT_DEBUG
+    skipLighting = skipLighting && lights.debugView == 0u;
+#endif
+    if (all(equal(data, vec4(0.0))) || skipLighting)
     {
         pixel = albedo;
         return;

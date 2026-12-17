@@ -43,7 +43,7 @@ namespace FlintEngine::Vulkan
         Buffer m_models;
         std::unique_ptr<Buffer> m_staging;
 
-        InstanceData(vk::PhysicalDevice gpu, vk::Device device, std::span<const ModelView> models)
+        InstanceData(vk::PhysicalDevice gpu, vk::Device device, std::span<const Matrix4x4> models)
             : m_count(ui4(models.size()))
             , m_models(gpu, device, models.size_bytes(),
                        vk::BufferUsageFlagBits::eStorageBuffer | vk::BufferUsageFlagBits::eTransferDst,
@@ -60,7 +60,7 @@ namespace FlintEngine::Vulkan
 
     struct CullConstants
     {
-        ModelView m_view;
+        Matrix4x4 m_view;
         Bounds m_bounds;
         float m_near;
         float m_far;
@@ -69,7 +69,7 @@ namespace FlintEngine::Vulkan
     };
 
     static_assert(sizeof(CullConstants) == 112 && offsetof(CullConstants, m_near) == 96);
-    static_assert(sizeof(ModelView) == 64 && sizeof(VkDrawIndexedIndirectCommand) == 20);
+    static_assert(sizeof(Matrix4x4) == 64 && sizeof(VkDrawIndexedIndirectCommand) == 20);
 
     // NOTE: Each draw owns its visibility and indirect results even if two draws share the same models.
     struct InstanceBatch
@@ -129,7 +129,9 @@ namespace FlintEngine::Vulkan
         std::unique_ptr<Buffer> m_dummy;
         std::unique_ptr<InstanceBatch> m_direct;
         std::vector<InstanceBatch> m_batches;
+#ifdef _DEBUG
         ui4 m_submitted = 0;
+#endif
 
         void Warmup(vk::PhysicalDevice gpu, vk::Device device, vk::DescriptorSetLayout lights, vk::PipelineCache cache)
         {
@@ -141,7 +143,7 @@ namespace FlintEngine::Vulkan
             m_layout = device.createDescriptorSetLayoutUnique({ {}, 3, _bindings });
 
             // NOTE: Direct draws never read the buffers but share the same vertex shader interface.
-            m_dummy = std::make_unique<Buffer>(gpu, device, sizeof(ModelView), vk::BufferUsageFlagBits::eStorageBuffer,
+            m_dummy = std::make_unique<Buffer>(gpu, device, sizeof(Matrix4x4), vk::BufferUsageFlagBits::eStorageBuffer,
                                                vk::MemoryPropertyFlagBits::eDeviceLocal);
             m_direct = std::make_unique<InstanceBatch>(device, *m_layout);
             m_direct->Bind(device, *m_dummy->m_buffer, *m_dummy->m_buffer, *m_dummy->m_buffer);
@@ -157,6 +159,7 @@ namespace FlintEngine::Vulkan
             m_pipeline = device.createComputePipelineUnique(cache, { {}, _stage, *m_computeLayout }).value;
         }
 
+#ifdef _DEBUG
         void ReadStats(DisplayInfo& display)
         {
             display.m_instanceBatches = m_submitted;
@@ -173,6 +176,7 @@ namespace FlintEngine::Vulkan
             m_submitted = 0;
         }
 
+#endif
         void Dispatch(vk::CommandBuffer cmd, vk::DescriptorSet lights, ui4 slot, const CullConstants& constants) const
         {
             const vk::DescriptorSet _sets[]{ m_batches[slot].m_set, lights };
@@ -186,11 +190,14 @@ namespace FlintEngine::Vulkan
         {
             using Stage = vk::PipelineStageFlagBits;
             using Access = vk::AccessFlagBits;
-            // NOTE: Counts feed indirect draws and next-frame statistics. IDs feed vertex fetches.
-            vk::MemoryBarrier _ready(Access::eShaderWrite,
-                                     Access::eIndirectCommandRead | Access::eShaderRead | Access::eHostRead);
-            cmd.pipelineBarrier(Stage::eComputeShader, Stage::eDrawIndirect | Stage::eVertexShader | Stage::eHost, {},
-                                _ready, {}, {});
+            auto _access = Access::eIndirectCommandRead | Access::eShaderRead;
+            auto _stages = Stage::eDrawIndirect | Stage::eVertexShader;
+#ifdef _DEBUG
+            _access |= Access::eHostRead;
+            _stages |= Stage::eHost;
+#endif
+            const vk::MemoryBarrier _ready(Access::eShaderWrite, _access);
+            cmd.pipelineBarrier(Stage::eComputeShader, _stages, {}, _ready, {}, {});
         }
     };
 }

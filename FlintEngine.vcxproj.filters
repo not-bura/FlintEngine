@@ -37,6 +37,58 @@
     <Filter Include="src\Infrastructure\Allocator">
       <UniqueIdentifier>{0d76c571-bdda-47ec-9644-0edbb65c32b7}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src\Samples" />
+    <ClInclude Include="src\Presentation\Application.h">
+      <Filter>src\Presentation</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Domain\Math\Matrix3x3.h">
+      <Filter>src\Domain\Math</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Domain\Math\Matrix4x4.h">
+      <Filter>src\Domain\Math</Filter>
+    </ClInclude>
+    <ClCompile Include="src\Domain\Math\Matrix4x4.cpp">
+      <Filter>src\Domain\Math</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Samples\CornellSample.cpp">
+      <Filter>src\Samples</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Samples\MeshSamples.cpp">
+      <Filter>src\Samples</Filter>
+    </ClCompile>
+    <ClInclude Include="src\Samples\CornellSample.h">
+      <Filter>src\Samples</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Samples\MeshSamples.h">
+      <Filter>src\Samples</Filter>
+    </ClInclude>
+    <ClCompile Include="src\Samples\SampleApplication.cpp">
+      <Filter>src\Samples</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Samples\SampleControls.cpp">
+      <Filter>src\Samples</Filter>
+    </ClCompile>
+    <ClInclude Include="src\Samples\SampleControls.h">
+      <Filter>src\Samples</Filter>
+    </ClInclude>
+    <ClCompile Include="src\Samples\Shapes2D.cpp">
+      <Filter>src\Samples</Filter>
+    </ClCompile>
+    <ClInclude Include="src\Samples\Shapes2D.h">
+      <Filter>src\Samples</Filter>
+    </ClInclude>
+    <ClCompile Include="src\Samples\StudioSample.cpp">
+      <Filter>src\Samples</Filter>
+    </ClCompile>
+    <ClInclude Include="src\Samples\StudioSample.h">
+      <Filter>src\Samples</Filter>
+    </ClInclude>
+    <ClCompile Include="src\Samples\TerrainDemo.cpp">
+      <Filter>src\Samples</Filter>
+    </ClCompile>
+    <ClInclude Include="src\Samples\TerrainDemo.h">
+      <Filter>src\Samples</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\Domain\UTF8\UTF8StringBuilder.cpp">

@@ -11,7 +11,10 @@ layout(set = 1, binding = 0, std140) uniform Lights
     PointLight points[8];
     uint count;
     uint resolution;
+    uint debugView;
+    float farZ;
     vec4 projection;
+    vec4 studio;
 } lights;
 
 mat3 shadowBasis()

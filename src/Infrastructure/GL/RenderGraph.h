@@ -7,10 +7,12 @@ namespace FlintEngine::RenderGraph
 {
     enum class Pass
     {
+        PathTrace,
         ShadowMap,
         Scene,
         Geometry,
         Lighting,
+        PostProcess,
         BloomHorizontal,
         BloomVertical,
         Composite,
@@ -39,7 +41,7 @@ namespace FlintEngine::RenderGraph
 
     struct Plan
     {
-        std::array<Node, 7> m_steps{};
+        std::array<Node, 8> m_steps{};
         ui4 m_count = 0;
     };
 
@@ -84,7 +86,32 @@ namespace FlintEngine::RenderGraph
         return _plan;
     }
 
-    consteval Plan Build(bool opaque, bool deferred, bool msaa, bool shadows = false, bool bloom = false)
+    // NOTE: Move the first scene read transition to the HDR chain. Its internal images alternate locally.
+    constexpr Plan WithPost(Plan plan)
+    {
+        if (plan.m_count >= plan.m_steps.size())
+        {
+            return {};
+        }
+        for (ui4 i = 0; i < plan.m_count; ++i)
+        {
+            if (plan.m_steps[i].m_reads & SceneColor)
+            {
+                for (ui4 j = plan.m_count; j > i; --j)
+                {
+                    plan.m_steps[j] = plan.m_steps[j - 1];
+                }
+                plan.m_steps[i] = { Pass::PostProcess, SceneColor, 0 };
+                plan.m_steps[i + 1].m_reads &= ~ui4(SceneColor);
+                ++plan.m_count;
+                return plan;
+            }
+        }
+        return {};
+    }
+
+    consteval Plan Build(bool opaque, bool deferred, bool msaa, bool shadows = false, bool bloom = false,
+                         bool trace = false)
     {
         const auto _finish = [bloom](auto... passes)
         {
@@ -101,7 +128,11 @@ namespace FlintEngine::RenderGraph
         const ui4 _input = shadows ? Shadow : 0u;
         constexpr Node _shadow{ Pass::ShadowMap, 0, Shadow };
         Plan _plan;
-        if (deferred)
+        if (trace)
+        {
+            _plan = _finish(Node{ Pass::PathTrace, 0, SceneColor });
+        }
+        else if (deferred)
         {
             const Node _lighting{ Pass::Lighting, Albedo | Normal | Depth | _input, SceneColor };
             constexpr Node _geometry{ Pass::Geometry, 0, Albedo | Normal | Depth };
@@ -121,6 +152,8 @@ namespace FlintEngine::RenderGraph
         return _plan;
     }
 
+    inline constexpr Plan tracePlans[]{ Build(false, false, false, false, false, true),
+                                        Build(false, false, false, false, true, true) };
     inline constexpr Plan deferredPlans[]{ Build(true, true, false), Build(true, true, false, true) };
     inline constexpr Plan forwardPlans[3][2] = { { Build(false, false, false), Build(false, false, true) },
                                                  { Build(true, false, false), Build(true, false, true) },

@@ -2,6 +2,7 @@
 #include <sal.h>
 
 #include "GUI.h"
+#include "Application.h"
 
 using namespace FlintEngine;
 
@@ -13,8 +14,7 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE, _In_ LPSTR lpCm
 
     if (auto _window = Window::TryCreate(hInstance, &_rect, nCmdShow))
     {
-        const auto _result = _window->Run();
-        return _result;
+        return RunApplication(*_window);
     }
 
     return 1;
