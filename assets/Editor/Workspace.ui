@@ -110,6 +110,8 @@ div#workspace
                         include "Panels/Project.ui"
                     panel#console "Console"
                         include "Panels/Console.ui"
+                    panel#terminal "Terminal"
+                        include "Panels/Terminal.ui"
                     panel#history "History"
                         include "Panels/History.ui"
                     panel#shortcuts "Shortcuts"

@@ -447,11 +447,24 @@ namespace FlintEngine::Editor
             auto& _state = *tree.Resolve(tree.Handle({ i }));
             const auto _label = [&](std::string text)
             { _state.text = std::make_shared<const UTF8Text>(std::move(text)); };
-            if (_id == "sceneTitle")
+            if (_id == "commandInput")
+            {
+                m_command = tree.Handle({ i });
+                if (m_editing == m_command)
+                {
+                    _state.text = std::make_shared<const UTF8Text>(UTF8Text("> ") + m_input + UTF8Text("|"));
+                }
+                else
+                {
+                    _label("> Type help for commands");
+                }
+            }
+            else if (_id == "sceneTitle")
             {
                 _label(_active ? std::format("Scene    ({})", Session().Objects().size()) : "No scene");
             }
-            else if (_id == "projectPath" || _id == "projectInfo" || _id == "filterLog" || _id == "logCount")
+            else if (_id == "shellKind" || _id == "shellStatus" || _id == "projectPath" ||
+                     _id == "projectInfo" || _id == "filterLog" || _id == "collapseLog" || _id == "logCount")
             {
                 _state.text = std::make_shared<const UTF8Text>(panels->Label(_id, m_dirty));
             }
@@ -491,7 +504,7 @@ namespace FlintEngine::Editor
             tree.Resolve(field.button)->text =
                 std::make_shared<const UTF8Text>(std::format("{}  {}", field.name, _value));
         }
-        if (Editing())
+        if (Editing() && m_editing != m_command)
         {
             tree.Resolve(m_editing)->text = std::make_shared<const UTF8Text>(m_input + UTF8Text("|"));
         }
@@ -499,11 +512,20 @@ namespace FlintEngine::Editor
 
     bool Workspace::BeginEdit(ElementHandle handle)
     {
-        if (!Session().HasSelection() || !tree.Resolve(handle))
+        if (!tree.Resolve(handle))
         {
             return false;
         }
-        if (handle == m_selection)
+        if (handle == m_command)
+        {
+            m_input = {};
+            m_recall = 0;
+        }
+        else if (!Session().HasSelection())
+        {
+            return false;
+        }
+        else if (handle == m_selection)
         {
             m_input = Session().Selected().name;
         }
@@ -553,9 +575,74 @@ namespace FlintEngine::Editor
         }
     }
 
+    void Workspace::RecallCommand(bool older)
+    {
+        if (!Editing() || m_editing != m_command || (older ? m_recall == m_commands.size() : !m_recall))
+        {
+            return;
+        }
+        if (!m_recall)
+        {
+            m_draft = m_input;
+        }
+        m_recall = older ? m_recall + 1 : m_recall - 1;
+        m_input = m_recall ? m_commands[m_recall - 1] : m_draft;
+        m_replace = false;
+        Refresh();
+    }
+
+    void Workspace::SubmitCommand()
+    {
+        if (!Editing() || m_editing != m_command)
+        {
+            EndEdit(true);
+            return;
+        }
+        auto _line = m_input.View();
+        const auto _start = _line.find_first_not_of(' ');
+        if (_start == std::string_view::npos)
+        {
+            BeginEdit(m_command);
+            return;
+        }
+        m_commands.push_front(m_input);
+        if (m_commands.size() > 64)
+        {
+            m_commands.pop_back();
+        }
+
+        _line = _line.substr(_start, _line.find_last_not_of(' ') - _start + 1);
+        if (_line == "clear")
+        {
+            panels->Action("clearLog", Session());
+        }
+        else
+        {
+            panels->ShowAll();
+            panels->Log(UTF8Text("> ") + m_input);
+            if (_line == "help")
+            {
+                panels->Log(UTF8Text("help | echo <text> | scene | clear"));
+            }
+            else if (_line.starts_with("echo "))
+            {
+                panels->Log(UTF8Text(std::string(_line.substr(5))));
+            }
+            else if (_line == "scene")
+            {
+                panels->Log(UTF8Text(std::format("{} objects", Session().Objects().size())));
+            }
+            else
+            {
+                panels->Log(UTF8Text("Unknown command. Type help."), true);
+            }
+        }
+        BeginEdit(m_command);
+    }
+
     void Workspace::EndEdit(bool commit)
     {
-        if (commit && Session().HasSelection())
+        if (commit && m_editing != m_command && Session().HasSelection())
         {
             if (m_editing == m_selection)
             {
@@ -617,6 +704,11 @@ namespace FlintEngine::Editor
         if (!decrease && handle == m_step)
         {
             Playback(PlaybackCommand::Step);
+            return;
+        }
+        if (!decrease && handle == m_command)
+        {
+            BeginEdit(handle);
             return;
         }
         if (!decrease && panels->Action(m_source->Get(m_source->elements[handle.index.value].id), Session()))

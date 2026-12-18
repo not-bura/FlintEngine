@@ -4,6 +4,8 @@ row
         @ width 76px
     button#filterLog
         @ width 110px
+    button#collapseLog
+        @ width 110px
     label#logCount
 list#logList
     @ background #191e26
@@ -12,3 +14,6 @@ list#logList
         @ color #b5dac6
     template#errorRow
         @ color #ff8d8d
+button#commandInput "> Type help for commands"
+    @ height 26px
+    @ background #10161e

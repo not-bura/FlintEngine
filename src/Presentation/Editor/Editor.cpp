@@ -8,6 +8,7 @@
 #include "Win32Renderer.h"
 #include "Win32Text.h"
 #include <algorithm>
+#include <cstring>
 #include <windows.h>
 #include <windowsx.h>
 #include <commdlg.h>
@@ -56,6 +57,7 @@ namespace FlintEngine::Editor
             std::map<ui4, std::unique_ptr<VulkanViewport>> viewports;
             std::unique_ptr<EditorRenderer> renderer;
             DrawCommandBuffer commands;
+            std::weak_ptr<Terminal> terminal;
             std::optional<ScrollBar> scrollDrag;
             si4 grabOffset = 0;
             bool failed = false;
@@ -1322,6 +1324,37 @@ namespace FlintEngine::Editor
             return _host ? _host->HandleWindow(window, message, key, data) : DefWindowProcW(window, message, key, data);
         }
 
+        static void CopyTerminal(HWND window, const Terminal& terminal)
+        {
+            std::string _text;
+            for (size i = 0; i < terminal.Count(); ++i)
+            {
+                const auto _line = terminal.Line(i, false);
+                _text.append(_line.View()).append("\r\n");
+            }
+            const auto _wide = ToWide(_text);
+            const auto _bytes = (_wide.size() + 1) * sizeof(wchar_t);
+            if (!OpenClipboard(window))
+            {
+                return;
+            }
+            auto _block = GlobalAlloc(GMEM_MOVEABLE, _bytes);
+            if (auto* _data = GlobalLock(_block))
+            {
+                std::memcpy(_data, _wide.c_str(), _bytes);
+                GlobalUnlock(_block);
+                if (EmptyClipboard() && SetClipboardData(CF_UNICODETEXT, _block))
+                {
+                    _block = nullptr;
+                }
+            }
+            if (_block)
+            {
+                GlobalFree(_block);
+            }
+            CloseClipboard();
+        }
+
         LRESULT HandleWindow(HWND window, UINT message, WPARAM key, LPARAM data)
         {
             auto* _float = reinterpret_cast<Floating*>(GetWindowLongPtrW(window, 0));
@@ -1333,6 +1366,79 @@ namespace FlintEngine::Editor
                 return _content.panels->Scroll(_content.tree, x, y, delta, playback.Current(session)) ||
                        shortcutPanel.Scroll(_content.tree, x, y, delta) || _content.history.Scroll(x, y, delta);
             };
+            if (message == WM_LBUTTONDOWN || message == WM_RBUTTONDOWN || message == WM_KILLFOCUS ||
+                message == WM_NCLBUTTONDOWN || message == WM_CANCELMODE)
+            {
+                _caption.terminal.reset();
+                _caption.highSurrogate = 0;
+            }
+            if (message == WM_KEYDOWN || message == WM_CHAR)
+            {
+                if (auto _shell = _caption.terminal.lock(); _shell && _shell->Running() &&
+                    _shell == panels->Shells().Current())
+                {
+                    if (message == WM_KEYDOWN)
+                    {
+                        switch (key)
+                        {
+                        case VK_UP:
+                            _shell->Send("\x1b[A");
+                            break;
+                        case VK_DOWN:
+                            _shell->Send("\x1b[B");
+                            break;
+                        case VK_RIGHT:
+                            _shell->Send("\x1b[C");
+                            break;
+                        case VK_LEFT:
+                            _shell->Send("\x1b[D");
+                            break;
+                        case VK_HOME:
+                            _shell->Send("\x1b[H");
+                            break;
+                        case VK_END:
+                            _shell->Send("\x1b[F");
+                            break;
+                        case VK_DELETE:
+                            _shell->Send("\x1b[3~");
+                            break;
+                        }
+                    }
+                    else if (key == 22)
+                    {
+                        if (OpenClipboard(window))
+                        {
+                            const auto _handle = GetClipboardData(CF_UNICODETEXT);
+                            if (const auto* _text = static_cast<const wchar_t*>(GlobalLock(_handle)))
+                            {
+                                // NOTE: Paste one line without submitting it.
+                                const auto _length = static_cast<si4>(std::min<size>(wcscspn(_text, L"\r\n"), 16000));
+                                std::string _bytes(_length * 4, '\0');
+                                const auto _count = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, _text, _length,
+                                                                        _bytes.data(), _length * 4, nullptr, nullptr);
+                                _shell->Send(std::string_view(_bytes.data(), _count));
+                                GlobalUnlock(_handle);
+                            }
+                            CloseClipboard();
+                        }
+                    }
+                    else if (IS_HIGH_SURROGATE(key))
+                    {
+                        _caption.highSurrogate = static_cast<wchar_t>(key);
+                    }
+                    else
+                    {
+                        const wchar_t _units[]{ _caption.highSurrogate, static_cast<wchar_t>(key) };
+                        const bool _pair = _caption.highSurrogate && IS_LOW_SURROGATE(key);
+                        _caption.highSurrogate = 0;
+                        char _bytes[4]{};
+                        const auto _count = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, _units + (_pair ? 0 : 1),
+                                                                _pair ? 2 : 1, _bytes, 4, nullptr, nullptr);
+                        _shell->Send(std::string_view(_bytes, _count));
+                    }
+                    return 0;
+                }
+            }
             const POINT _point{ GET_X_LPARAM(data), GET_Y_LPARAM(data) };
             if (windowBranch != Action::None && window == mainWindow)
             {
@@ -1600,10 +1706,22 @@ namespace FlintEngine::Editor
                 }
                 if (_view->EditView().Editing())
                 {
-                    if (key == VK_ESCAPE || key == VK_RETURN)
+                    if (key == VK_UP || key == VK_DOWN)
+                    {
+                        _view->EditView().RecallCommand(key == VK_UP);
+                        InvalidateRect(window, nullptr, FALSE);
+                    }
+                    else if (key == VK_ESCAPE || key == VK_RETURN)
                     {
                         _caption.highSurrogate = 0;
-                        _view->EditView().EndEdit(key == VK_RETURN);
+                        if (key == VK_RETURN)
+                        {
+                            _view->EditView().SubmitCommand();
+                        }
+                        else
+                        {
+                            _view->EditView().EndEdit(false);
+                        }
                         SetTimer(mainWindow, 1, 600, nullptr);
                         UpdateViews();
                     }
@@ -1929,6 +2047,13 @@ namespace FlintEngine::Editor
                     InvalidateRect(window, nullptr, FALSE);
                     return 0;
                 }
+                const auto _output = _content.tree.BoundsOf("shellOutput");
+                if (message == WM_LBUTTONDOWN && _x >= _output.x && _y >= _output.y &&
+                    _x < _output.x + _output.width && _y < _output.y + _output.height)
+                {
+                    _caption.terminal = panels->Shells().Current();
+                    return 0;
+                }
                 const auto _hit = _content.tree.HitTest(GET_X_LPARAM(data), GET_Y_LPARAM(data));
                 auto* _state = _content.tree.Resolve(_hit);
                 if (!_state || !_state->style.enabled)
@@ -1940,7 +2065,24 @@ namespace FlintEngine::Editor
                      !_content.history.Seek(_x, _y, playback.Current(session)) &&
                      !((key & MK_SHIFT) && _content.BeginEdit(_hit))))
                 {
+                    const auto _id = definition->Get(definition->elements[_hit.index.value].id);
+                    const auto _previous = panels->Shells().Current();
+                    if (_id == "shellCopy" && message == WM_LBUTTONDOWN && _previous)
+                    {
+                        CopyTerminal(window, *_previous);
+                        return 0;
+                    }
                     _content.Activate(_hit, message == WM_RBUTTONDOWN);
+                    if (_id == "shellNew" && _previous == panels->Shells().Current())
+                    {
+                        UpdateViews();
+                        return 0;
+                    }
+                    if (message == WM_LBUTTONDOWN && (_id == "shellNew" || _id == "shellNext" || _id == "shellStop"))
+                    {
+                        _caption.terminal = panels->Shells().Current();
+                        SetTimer(mainWindow, 3, 33, nullptr);
+                    }
                 }
                 SetTimer(mainWindow, 1, 600, nullptr);
                 UpdateViews();
@@ -1985,6 +2127,26 @@ namespace FlintEngine::Editor
                 return 0;
             }
             case WM_TIMER:
+                if (window == mainWindow && key == 3)
+                {
+                    if (!panels->Shells().Current())
+                    {
+                        KillTimer(mainWindow, 3);
+                    }
+                    else if (panels->Shells().Poll())
+                    {
+                        if (!panels->Shells().Current()->Running())
+                        {
+                            UpdateViews();
+                        }
+                        InvalidateRect(mainWindow, nullptr, FALSE);
+                        for (auto& item : floating)
+                        {
+                            InvalidateRect(item->window, nullptr, FALSE);
+                        }
+                    }
+                    return 0;
+                }
                 if (window == mainWindow && key == 2 && playback.scene.Active() && !playback.paused)
                 {
                     const auto _now = GetTickCount64();

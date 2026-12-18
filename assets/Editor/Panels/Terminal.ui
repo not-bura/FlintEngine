@@ -1,0 +1,21 @@
+row
+    @ height 26px
+    button#shellKind "PowerShell"
+        @ width 120px
+    button#shellNew "New"
+        @ width 60px
+    button#shellNext "Next"
+        @ width 60px
+    button#shellStop "Ctrl+C"
+        @ width 72px
+    button#shellCopy "Copy all"
+        @ width 80px
+    button#shellClose "Close"
+        @ width 68px
+    label#shellStatus
+list#shellOutput
+    @ background #10161e
+    template#shellRow
+        @ height 20px
+        @ color #dce4ef
+        @ background #10161e

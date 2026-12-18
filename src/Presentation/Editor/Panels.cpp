@@ -60,7 +60,27 @@ namespace FlintEngine::Editor
     size Panels::Messages() const
     {
         const auto& _log = LogEntries();
-        return m_errors ? std::ranges::count_if(_log, &Message::error) : _log.size();
+        size _count = 0;
+        for (size i = 0; i < _log.size(); i += Repeats(i))
+        {
+            if (!m_errors || _log[i].error)
+            {
+                ++_count;
+            }
+        }
+        return _count;
+    }
+
+    size Panels::Repeats(size index) const
+    {
+        const auto& _log = LogEntries();
+        size _count = 1;
+        while (m_collapse && index + _count < _log.size() &&
+               _log[index].error == _log[index + _count].error && _log[index].text == _log[index + _count].text)
+        {
+            ++_count;
+        }
+        return _count;
     }
 
     void Panels::Browse(const Path& folder)
@@ -148,6 +168,10 @@ namespace FlintEngine::Editor
 
     bool Panels::Action(std::string_view id, SceneSession& session)
     {
+        if (id.starts_with("shell"))
+        {
+            return Shells().Action(id, m_project);
+        }
         if (id == "addObject" || id == "addChild")
         {
             session.Create(id == "addChild");
@@ -183,6 +207,11 @@ namespace FlintEngine::Editor
             }
             m_log = 0;
         }
+        else if (id == "collapseLog")
+        {
+            m_collapse = !m_collapse;
+            m_log = 0;
+        }
         else if (id == "filterLog")
         {
             m_errors = !m_errors;
@@ -197,9 +226,17 @@ namespace FlintEngine::Editor
 
     UTF8Text Panels::Label(std::string_view id, bool dirty) const
     {
+        if (id.starts_with("shell"))
+        {
+            return Shells().Label(id);
+        }
         if (id == "filterLog")
         {
             return UTF8Text(m_errors ? "Errors" : "All");
+        }
+        if (id == "collapseLog")
+        {
+            return UTF8Text(m_collapse ? "Expand" : "Collapse");
         }
         if (id == "logCount")
         {
@@ -291,6 +328,12 @@ namespace FlintEngine::Editor
     {
         const List _objects(tree, "objectList", "objectRow");
         const List _assets(tree, "assetList", "assetRow");
+        const List _terminal(tree, "shellOutput", "shellRow");
+        if (auto _shell = Shells().Current(); _shell && _terminal.Contains(x, y))
+        {
+            _terminal.Clamp(_shell->scroll, _shell->Count(), -delta);
+            return true;
+        }
         const List _log(tree, "logList", "logRow");
         if (_objects.Contains(x, y))
         {
@@ -358,15 +401,31 @@ namespace FlintEngine::Editor
                              m_file == i);
             }
         }
+        const List _terminal(tree, "shellOutput", "shellRow");
+        if (auto _shell = Shells().Current(); _shell && _terminal.capacity)
+        {
+            _shell->Resize((_terminal.bounds.width - 16) / 9, static_cast<si4>(_terminal.capacity));
+            _terminal.Clamp(_shell->scroll, _shell->Count());
+            const auto _end = _shell->Count() - _shell->scroll;
+            const auto _start = _end - std::min(_end, _terminal.capacity);
+            for (size i = _start; i < _end; ++i)
+            {
+                _terminal.Draw(buffer, i - _start, _shell->Line(i));
+            }
+        }
         auto _log = List(tree, "logList", "logRow");
         if (_log.capacity)
         {
             _log.Clamp(m_log, Messages());
             _log.bounds.width -= ScrollBar::Emit(buffer, tree, bars, _log.bounds, _log.capacity, Messages(), m_log);
             size _index = 0;
-            for (const auto& entry : LogEntries())
+            const auto& _entries = LogEntries();
+            for (size i = 0; i < _entries.size();)
             {
-                if (m_errors && !entry.error)
+                const auto& _entry = _entries[i];
+                const auto _count = Repeats(i);
+                i += _count;
+                if (m_errors && !_entry.error)
                 {
                     continue;
                 }
@@ -376,8 +435,9 @@ namespace FlintEngine::Editor
                 }
                 if (_index >= m_log)
                 {
-                    _log.style.color = tree.StyleOf(entry.error ? "errorRow" : "logRow").color;
-                    _log.Draw(buffer, _index - m_log, entry.text);
+                    _log.style.color = tree.StyleOf(_entry.error ? "errorRow" : "logRow").color;
+                    _log.Draw(buffer, _index - m_log, _count == 1 ? _entry.text :
+                              UTF8Text(std::format("({}) {}", _count, _entry.text.View())));
                 }
                 ++_index;
             }

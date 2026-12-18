@@ -1,0 +1,66 @@
+#include "Terminal.h"
+#include <thread>
+
+using namespace FlintEngine::Editor;
+
+int main()
+{
+    Terminals _shells;
+    _shells.Action("shellNew", {});
+    if (!_shells.Current())
+    {
+        return 4;
+    }
+    _shells.Current()->Send("Write-Output ('power' + '_ok')\r");
+    _shells.Action("shellKind", {});
+    _shells.Action("shellNew", {});
+    auto _shell = _shells.Current();
+    if (!_shell)
+    {
+        return 1;
+    }
+    _shell->Resize(80, 12);
+    _shell->Send("set FLINT_TEST=terminal\r");
+    _shell->Send("echo %FLINT_TEST%_ok\r");
+    for (si4 i = 0; i < 300; ++i)
+    {
+        _shells.Poll();
+        for (size row = 0; row < _shell->Count(); ++row)
+        {
+            const auto _line = _shell->Line(row);
+            if (_line.View().find("terminal_ok") != std::string_view::npos)
+            {
+                _shell->Send("exit\r");
+                for (si4 j = 0; j < 200 && _shell->Running(); ++j)
+                {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                    _shells.Poll();
+                }
+                if (_shell->Running())
+                {
+                    return 3;
+                }
+                _shells.Action("shellClose", {});
+                auto _power = _shells.Current();
+                for (si4 j = 0; j < 500; ++j)
+                {
+                    _shells.Poll();
+                    for (size k = 0; k < _power->Count(); ++k)
+                    {
+                        const auto _output = _power->Line(k);
+                        if (_output.View().find("power_ok") != std::string_view::npos)
+                        {
+                            _power.reset();
+                            _shells.Action("shellClose", {});
+                            return _shells.Current() ? 6 : 0;
+                        }
+                    }
+                    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                }
+                return 5;
+            }
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    return 2;
+}

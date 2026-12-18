@@ -114,6 +114,34 @@ int main()
     {
         return 10;
     }
+    _view.panels->Log(UTF8Text("repeat"), true);
+    _view.panels->Log(UTF8Text("repeat"), true);
+    _view.Activate(_find("collapseLog"));
+    if (_view.panels->Label("logCount", false) != "1 messages")
+    {
+        return 23;
+    }
+    _view.Activate(_find("clearLog"));
+    _view.Activate(_find("commandInput"));
+    _view.Input(UTF8Text("echo hello"));
+    _view.SubmitCommand();
+    if (!_view.Editing() || _view.panels->Label("logCount", false) != "2 messages")
+    {
+        return 21;
+    }
+    _view.Input(UTF8Text("clear"));
+    _view.RecallCommand(true);
+    _view.RecallCommand(false);
+    _view.SubmitCommand();
+    _view.Input(UTF8Text("unknown"));
+    _view.SubmitCommand();
+    _view.Input(UTF8Text("clear"));
+    _view.EndEdit(true);
+    _view.Activate(_find("filterLog"));
+    if (_view.panels->Label("logCount", false) != "1 messages")
+    {
+        return 22;
+    }
     _view.SetProject(DefaultLayout(), false);
     _view.Refresh();
     const auto _list = _view.tree.BoundsOf("assetList");

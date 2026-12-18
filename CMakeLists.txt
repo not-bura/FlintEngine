@@ -71,6 +71,7 @@ set(editor_layout FLINT_LAYOUT=L"${CMAKE_SOURCE_DIR}/assets/Editor/Workspace.ui"
 add_library(FlintWorkspace STATIC
     src/Presentation/Editor/Layout.cpp
     src/Presentation/Editor/Panels.cpp
+    src/Presentation/Editor/Terminal.cpp
     src/Presentation/Editor/HistoryPanel.cpp
     src/Presentation/Editor/ShortcutPanel.cpp
     src/Presentation/Editor/Docking.cpp

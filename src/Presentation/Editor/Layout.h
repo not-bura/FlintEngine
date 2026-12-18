@@ -52,7 +52,10 @@ namespace FlintEngine::Editor
         std::vector<Field> m_fields;
         UI::ElementHandle m_undo, m_redo, m_reset;
         UI::ElementHandle m_editing;
-        UTF8Text m_input;
+        UTF8Text m_input, m_draft;
+        UI::ElementHandle m_command;
+        std::deque<UTF8Text> m_commands;
+        size m_recall = 0;
         bool m_replace = false;
         UI::ElementHandle m_selection, m_component;
 
@@ -74,6 +77,8 @@ namespace FlintEngine::Editor
         void Input(const UTF8Text& text);
         void Backspace();
         void EndEdit(bool commit);
+        void SubmitCommand();
+        void RecallCommand(bool older);
         Docking docking;
         MenuBar menu;
         void Arrange(UI::Rect bounds);

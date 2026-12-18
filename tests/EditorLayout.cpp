@@ -31,6 +31,12 @@ int main()
     {
         return 8;
     }
+    _editor.Activate(_find("Terminal"));
+    _editor.Arrange({ 0, 0, 1280, 800 });
+    if (!_bounds("shellOutput").height || _bounds("console").height || _editor.panels->Shells().Current())
+    {
+        return 30;
+    }
     _editor.Activate(_find("Game"));
     _editor.Activate(_find("Console"));
     _editor.Arrange({ 0, 0, 960, 600 });
