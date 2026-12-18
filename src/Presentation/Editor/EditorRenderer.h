@@ -29,6 +29,7 @@ namespace FlintEngine::Editor
 
     class EditorRenderer
     {
+    private:
         struct State;
         std::unique_ptr<State> m_state;
 

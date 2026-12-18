@@ -6,6 +6,7 @@ namespace FlintEngine::Editor
 {
     class VulkanSurface final : public Surface
     {
+    private:
         RenderContext m_context;
         TextureHandle m_atlas = TextureHandle::None;
 

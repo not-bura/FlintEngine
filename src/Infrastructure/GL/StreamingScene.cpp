@@ -112,9 +112,9 @@ namespace FlintEngine
         StreamingStats stats;
         std::vector<Job> jobs;
 
-        State(RenderContext& context, StreamSource source)
+        State(RenderContext& context, StreamSource input)
             : context(context)
-            , source(std::move(source))
+            , source(std::move(input))
             , mipmaps(context.GetDisplayInfo().mipmaps)
             , slots(source.clusters.size() * 2)
         {
@@ -268,8 +268,15 @@ namespace FlintEngine
             const float _planeY = std::sqrt(1.f + _tanY * _tanY);
             const float _focal = display.sceneHeight / (2.f * _tanY);
 
+            // NOTE: The editor can apply non-uniform terrain scale before the camera transform.
+            const auto _axisLength = [&](std::size_t offset)
+            {
+                return std::hypot(view.values[offset], view.values[offset + 1], view.values[offset + 2]);
+            };
+            const float _scale = std::max({ _axisLength(0), _axisLength(4), _axisLength(8) });
             const auto _outside = [&](const Vector3& p, float radius)
             {
+                radius *= _scale;
                 return p.Z + radius < lens.nearPlane || p.Z - radius > lens.farPlane ||
                        std::abs(p.X) > p.Z * _tanX + radius * _planeX || std::abs(p.Y) > p.Z * _tanY + radius * _planeY;
             };
@@ -301,7 +308,7 @@ namespace FlintEngine
                         continue;
                     }
 
-                    const float _density = _focal / std::max(lens.nearPlane, _p.Z - _radius);
+                    const float _density = _focal * _scale / std::max(lens.nearPlane, _p.Z - _radius * _scale);
                     visible.push_back({ _id, _density, 2.f * _radius * _density, _p });
                 }
             };

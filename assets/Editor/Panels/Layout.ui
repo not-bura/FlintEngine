@@ -1,0 +1,29 @@
+row
+    @ height 30px
+    @ background #272f3a
+    label "Saved Layouts"
+        @ color #7adbe5
+    button "Save As..."
+        @ width 98px
+        @ enabled false
+        @ color #8894a4
+row
+    @ height 28px
+    @ background #2c3945
+    label "Default"
+    label "Built-in"
+        @ width 98px
+        @ color #9cb6c8
+list
+    @ background #191e26
+row
+    @ height 28px
+    button "Apply"
+        @ enabled false
+        @ color #8894a4
+    button "Rename"
+        @ enabled false
+        @ color #8894a4
+    button "Delete"
+        @ enabled false
+        @ color #8894a4

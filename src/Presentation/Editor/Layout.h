@@ -4,8 +4,10 @@
 #include "Domain/IO/Path.h"
 #include "Menu.h"
 #include "Panels.h"
+#include "PlaybackCommand.h"
 #include "Application/Editor/SceneSession.h"
 #include <array>
+#include <functional>
 #include "Presentation/UI/UI.h"
 #include <string_view>
 
@@ -17,6 +19,7 @@ namespace FlintEngine::Editor
 
     class Workspace
     {
+    private:
         struct Field
         {
             UI::ElementHandle button;
@@ -25,19 +28,40 @@ namespace FlintEngine::Editor
             char name;
             sf4 step;
         };
-        SceneSession& m_session;
+        SceneSession* m_session;
+        SceneSession& Session() const
+        {
+            return *m_session;
+        }
         std::shared_ptr<const UI::Definition> m_source;
         UI::ElementHandle m_createScene;
-        Path m_projectPath;
+        enum class PlaybackState
+        {
+            Stopped,
+            Playing,
+            Paused
+        };
+        PlaybackState m_playback = PlaybackState::Stopped;
+        UI::ElementHandle m_play, m_pause, m_step;
+        void RefreshPlayback();
+        void Playback(PlaybackCommand command);
+        void EmitPlayback(UI::DrawCommandBuffer& buffer);
         bool m_dirty = false;
+        std::map<ui4, std::unique_ptr<Workspace>> m_copies;
+        void EmitContent(UI::DrawCommandBuffer& buffer, ShortcutPanel* shortcuts);
         std::vector<Field> m_fields;
         UI::ElementHandle m_undo, m_redo, m_reset;
         UI::ElementHandle m_editing;
-        Utf8Text m_input;
+        UTF8Text m_input;
         bool m_replace = false;
         UI::ElementHandle m_selection, m_component;
 
     public:
+        std::function<void(PlaybackCommand)> onPlayback;
+        UI::ElementHandle playbackHover, playbackPressed;
+        UI::ElementHandle PlaybackAt(si4 x, si4 y);
+        void StopPlayback();
+        void UseSession(SceneSession& scene);
         void SetProject(const Path& path, bool dirty);
         void Refresh();
         std::shared_ptr<Panels> panels;
@@ -47,15 +71,19 @@ namespace FlintEngine::Editor
             return m_editing != UI::ElementHandle{};
         }
         bool BeginEdit(UI::ElementHandle handle);
-        void Input(const Utf8Text& text);
+        void Input(const UTF8Text& text);
         void Backspace();
         void EndEdit(bool commit);
         Docking docking;
         MenuBar menu;
         void Arrange(UI::Rect bounds);
+        Workspace& ContentAt(si4 x, si4 y);
+        Workspace& EditView();
+        bool Showing(UI::Index type) const;
         void Execute(Command command);
-        UI::ElementHandle grid;
+        UI::Rect ViewportBounds(UI::Index panel, bool game) const;
         HistoryPanel history;
+        std::vector<ScrollBar> scrollBars;
         explicit Workspace(std::shared_ptr<const UI::Definition> source, SceneSession& session,
                            std::shared_ptr<Panels> shared = {});
         void Activate(UI::ElementHandle handle, bool decrease = false);

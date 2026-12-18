@@ -4,20 +4,20 @@
 
 using namespace FlintEngine;
 
-static_assert(!std::is_convertible_v<std::string, Utf8Text>);
-static_assert(!std::is_convertible_v<Utf8Text, std::string_view>);
+static_assert(!std::is_convertible_v<std::string, UTF8Text>);
+static_assert(!std::is_convertible_v<UTF8Text, std::string_view>);
 static_assert(!std::is_convertible_v<std::filesystem::path, Path>);
 static_assert(!std::is_convertible_v<Path, std::filesystem::path>);
-static_assert(!std::is_convertible_v<Utf8Text, Path>);
-static_assert(!std::is_convertible_v<Path, Utf8Text>);
+static_assert(!std::is_convertible_v<UTF8Text, Path>);
+static_assert(!std::is_convertible_v<Path, UTF8Text>);
 
 int main()
 {
     std::string _source = "シーン🎬.flint";
-    const Utf8Text _name(_source);
+    const UTF8Text _name(_source);
     _source.clear();
-    const auto _file = Path::FromUtf8(_name);
-    if (_file.Stem() != "シーン🎬" || _file.ToUtf8() != _name)
+    const auto _file = Path::FromUTF8(_name);
+    if (_file.Stem() != "シーン🎬" || _file.ToUTF8() != _name)
     {
         return 1;
     }
@@ -25,7 +25,7 @@ int main()
     {
         try
         {
-            const Utf8Text _invalid(bytes);
+            const UTF8Text _invalid(bytes);
             return 2;
         }
         catch (const std::runtime_error&)
@@ -35,7 +35,7 @@ int main()
     }
     try
     {
-        Path::FromUtf8(Utf8Text(std::string("a\0b", 3)));
+        Path::FromUTF8(UTF8Text(std::string("a\0b", 3)));
         return 3;
     }
     catch (const std::invalid_argument&)

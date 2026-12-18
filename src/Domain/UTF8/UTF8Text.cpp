@@ -1,10 +1,10 @@
-#include "Utf8Text.h"
+#include "UTF8Text.h"
 #include "Domain/Type.h"
 #include <stdexcept>
 
 namespace FlintEngine
 {
-    Utf8Text::Utf8Text(std::string bytes)
+    UTF8Text::UTF8Text(std::string bytes)
         : m_bytes(std::move(bytes))
     {
         // NOTE: Reject overlong encodings, surrogate code points and values above U+10FFFF.

@@ -15,35 +15,94 @@ namespace FlintEngine::Editor
     {
         if (path.Empty())
         {
-            return m_folder.Join(Utf8Text("Empty.draft"));
+            return m_folder.Join(UTF8Text("Empty.draft"));
         }
         // NOTE: Projects bundled with the editor keep their draft key when the folder moves.
-        const auto _key = path.RelativeIfInside(m_folder.Parent()).GenericUtf8();
+        const auto _key = path.RelativeIfInside(m_folder.Parent()).GenericUTF8();
         ui8 _hash = 14695981039346656037ull;
         for (ui1 byte : _key.View())
         {
             _hash = (_hash ^ byte) * 1099511628211ull;
         }
-        return m_folder.Join(Utf8Text(std::to_string(_hash) + ".draft"));
+        return m_folder.Join(UTF8Text(std::to_string(_hash) + ".draft"));
     }
 
-    void ProjectSession::Apply(Path path, SceneSession scene, Utf8Text saved)
+    void ProjectSession::AddTab(Path path, SceneSession scene, UTF8Text saved)
     {
-        m_checkpoint = scene.Snapshot();
+        const bool _replace = !m_tabs.empty() && File().Empty() && !m_scene.Active() && !Dirty();
+        Tab _tab{ std::move(path), std::move(saved), scene.Snapshot() };
+        if (_replace)
+        {
+            m_tabs[m_active] = std::move(_tab);
+        }
+        else
+        {
+            m_tabs.push_back(std::move(_tab));
+            if (m_tabs.size() > 1)
+            {
+                m_tabs[m_active].suspended = std::move(m_scene);
+            }
+            m_active = m_tabs.size() - 1;
+        }
         m_scene = std::move(scene);
-        m_path = std::move(path);
-        m_saved = std::move(saved);
+    }
+
+    void ProjectSession::Select(size index)
+    {
+        if (index == m_active)
+        {
+            return;
+        }
+        auto& _next = m_tabs.at(index);
+        Checkpoint();
+        m_tabs[m_active].suspended = std::move(m_scene);
+        m_scene = std::move(_next.suspended);
+        m_active = index;
+    }
+
+    void ProjectSession::Close()
+    {
+        Close(m_active);
+    }
+
+    void ProjectSession::Close(size index)
+    {
+        if (index >= Count())
+        {
+            return;
+        }
+        if (Count() == 1)
+        {
+            if (File().Empty())
+            {
+                return;
+            }
+            Open({});
+        }
+        else if (index == m_active)
+        {
+            Select(index ? index - 1 : 1);
+        }
+        m_tabs.erase(m_tabs.begin() + index);
+        if (m_active > index)
+        {
+            --m_active;
+        }
     }
 
     void ProjectSession::Open(const Path& path)
     {
-        if (!m_checkpoint.Empty())
+        for (size i = 0; i < Count(); ++i)
         {
-            Checkpoint();
-            if (path == m_path)
+            if (File(i) == path)
             {
+                Select(i);
                 return;
             }
+        }
+        if (Count())
+        {
+            Checkpoint();
         }
         auto _scene = path.Empty() ? SceneSession::Empty() : SceneSession::Restore(m_storage.Read(path));
         auto _saved = _scene.Snapshot();
@@ -56,7 +115,7 @@ namespace FlintEngine::Editor
                 const auto _data = m_storage.Read(_draft);
                 if (_data.View().starts_with(_saved.View()))
                 {
-                    _scene = SceneSession::Restore(Utf8Text(std::string(_data.View().substr(_saved.View().size()))));
+                    _scene = SceneSession::Restore(UTF8Text(std::string(_data.View().substr(_saved.View().size()))));
                     _valid = true;
                 }
             }
@@ -69,7 +128,7 @@ namespace FlintEngine::Editor
                 m_storage.Archive(_draft);
             }
         }
-        Apply(path, std::move(_scene), std::move(_saved));
+        AddTab(path, std::move(_scene), std::move(_saved));
     }
 
     void ProjectSession::Save(const Path& path, bool create)
@@ -78,19 +137,36 @@ namespace FlintEngine::Editor
         {
             throw std::runtime_error("Choose a project file first");
         }
+        for (size i = 0; i < Count(); ++i)
+        {
+            if (File(i) == path && (create || i != m_active))
+            {
+                throw std::runtime_error("That project is already open.");
+            }
+        }
         if (create)
         {
             Checkpoint();
         }
-        else if (path == m_path && SceneSession::Restore(m_storage.Read(path)).Snapshot() != m_saved)
+        else if (path == File() && SceneSession::Restore(m_storage.Read(path)).Snapshot() != m_tabs[m_active].saved)
         {
             throw std::runtime_error("Project changed on disk. Use Save As to keep both versions.");
         }
-        auto _scene = create ? SceneSession{} : m_scene;
-        const auto _data = _scene.Snapshot();
+        auto _newScene = create ? SceneSession{} : SceneSession::Empty();
+        const auto _data = create ? _newScene.Snapshot() : m_scene.Snapshot();
         m_storage.Write(path, _data, !create);
-        const bool _promote = !create && m_path.Empty();
-        Apply(path, std::move(_scene), _data);
+        const bool _promote = !create && File().Empty();
+        if (create)
+        {
+            AddTab(path, std::move(_newScene), _data);
+        }
+        else
+        {
+            auto& _tab = m_tabs[m_active];
+            _tab.file = path;
+            _tab.saved = _data;
+            _tab.checkpoint = _data;
+        }
         m_storage.Clear(Recovery(path));
         if (_promote)
         {
@@ -101,16 +177,23 @@ namespace FlintEngine::Editor
     void ProjectSession::Checkpoint()
     {
         auto _data = m_scene.Snapshot();
-        if (_data == m_checkpoint)
+        auto& _tab = m_tabs[m_active];
+        if (_data == _tab.checkpoint)
         {
             return;
         }
-        m_storage.Write(Recovery(m_path), m_saved + _data, true);
-        m_checkpoint = std::move(_data);
+        m_storage.Write(Recovery(_tab.file), _tab.saved + _data, true);
+        _tab.checkpoint = std::move(_data);
     }
 
     bool ProjectSession::Dirty() const
     {
-        return m_scene.Snapshot() != m_saved;
+        return Dirty(m_active);
+    }
+
+    bool ProjectSession::Dirty(size index) const
+    {
+        const auto& _tab = m_tabs.at(index);
+        return index == m_active ? m_scene.Snapshot() != _tab.saved : _tab.checkpoint != _tab.saved;
     }
 }

@@ -1,4 +1,5 @@
 #include "MeshSamples.h"
+#include <numbers>
 
 namespace FlintEngine::Samples
 {
@@ -68,11 +69,14 @@ namespace FlintEngine::Samples
         return _model;
     }
 
-    static void DrawCube(Renderer3D& draw, const Matrix4x4& view, MeshHandle mesh, float angle,
-                         const Material& material)
+    Matrix4x4 ProjectModel(const Transform& transform, float yaw, float tilt, const Vector3& dimensions)
     {
-        const float _tilt = 0.4f * std::sin(angle * 0.5f);
-        draw.Mesh(mesh, view.MultiplyAffine(Model(angle, _tilt, { 0, 0, 5 })), material);
+        constexpr float _rad = std::numbers::pi_v<float> / 180;
+        const auto& _rotation = transform.rotation;
+        const auto& _scale = transform.scale;
+        const auto _size = Matrix4x4::Scale(_scale.X / dimensions.X, _scale.Y / dimensions.Y, _scale.Z / dimensions.Z);
+        const auto _model = Model(yaw + _rotation.Y * _rad, tilt + _rotation.X * _rad, transform.position);
+        return _model.MultiplyAffine(Matrix4x4::RotationZ(_rotation.Z * _rad)).MultiplyAffine(_size);
     }
 
     static void DrawGlass(Renderer3D& draw, const Matrix4x4& view)
@@ -98,7 +102,8 @@ namespace FlintEngine::Samples
         _pane(1.9f, 6.5f, { 1.f, 0.2f, 0.6f, 0.55f });
     }
 
-    void MeshSamples::Preview(Renderer3D& draw, const Camera3D& camera, float angle)
+    void MeshSamples::Preview(Renderer3D& draw, const Camera3D& camera, float angle,
+                              std::span<const SceneObject> objects)
     {
         if (m_cube == MeshHandle::Invalid)
         {
@@ -111,7 +116,19 @@ namespace FlintEngine::Samples
         {
             DrawGlass(draw, _view);
         }
-        DrawCube(draw, _view, m_cube, angle, m_material);
+        const float _tilt = 0.4f * std::sin(angle * 0.5f);
+        if (objects.empty())
+        {
+            draw.Mesh(m_cube, _view.MultiplyAffine(Model(angle, _tilt, { 0, 0, 5 })), m_material);
+        }
+        for (const auto& object : objects)
+        {
+            if (object.component == "Cube" || object.component == "Mesh Renderer")
+            {
+                const auto _model = ProjectModel(object.transform, angle, _tilt, { 2, 2, 2 });
+                draw.Mesh(m_cube, _view.MultiplyAffine(_model), m_material);
+            }
+        }
 
         constexpr Color01 _gray{ 0.55f, 0.55f, 0.55f, 1.f };
         static const Vertex3D _floor[]{ { { -5, -1.8f, 2 }, _gray },
@@ -119,10 +136,23 @@ namespace FlintEngine::Samples
                                         { { 5, -1.8f, 12 }, _gray },
                                         { { -5, -1.8f, 12 }, _gray } };
         static constexpr ui4 _indices[]{ 0, 1, 2, 0, 2, 3 };
-        draw.Mesh(_floor, _indices, _view);
+        if (objects.empty())
+        {
+            draw.Mesh(_floor, _indices, _view);
+        }
+        for (const auto& object : objects)
+        {
+            if (object.component == "Floor")
+            {
+                const auto _model = ProjectModel(object.transform, 0, 0, { 10, 0.2f, 10 });
+                auto _offset = Matrix4x4::Scale(1, 1, 1);
+                _offset.SetTranslation(0, 1.8f, -7);
+                draw.Mesh(_floor, _indices, _view.MultiplyAffine(_model).MultiplyAffine(_offset));
+            }
+        }
     }
 
-    void MeshSamples::City(Renderer3D& draw, const Camera3D& camera)
+    void MeshSamples::City(Renderer3D& draw, const Camera3D& camera, std::span<const SceneObject> objects)
     {
         if (m_cube == MeshHandle::Invalid)
         {
@@ -135,7 +165,18 @@ namespace FlintEngine::Samples
 
         draw.camera.farPlane = 90.f;
         draw.camera.verticalFov = camera.verticalFov;
-        draw.Instances(m_cube, m_city, camera.View(), m_material);
+        if (objects.empty())
+        {
+            draw.Instances(m_cube, m_city, camera.View(), m_material);
+        }
+        for (const auto& object : objects)
+        {
+            if (object.component == "City")
+            {
+                const auto _model = ProjectModel(object.transform, 0, 0, { 19.2f, 10.8f, 1 });
+                draw.Instances(m_cube, m_city, camera.View().MultiplyAffine(_model), m_material);
+            }
+        }
     }
 
     void MeshSamples::CycleMaterial()

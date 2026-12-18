@@ -30,20 +30,16 @@ div#workspace
                 @ command "shortcuts"
         menu "Window"
             @ width 72px
-            menuitem "Hierarchy"
-                @ command "show-hierarchy"
-            menuitem "Scene"
-                @ command "show-scene"
-            menuitem "Game"
-                @ command "show-game"
-            menuitem "Project"
-                @ command "show-project"
-            menuitem "Console"
-                @ command "show-console"
-            menuitem "Inspector"
-                @ command "show-inspector"
-            menuitem "History"
-                @ command "show-history"
+            menuitem "List"
+                @ command "window-list"
+            menuitem "Add"
+                @ command "window-add"
+            menuitem "Delete"
+                @ command "window-delete"
+            menuitem "Layout"
+                @ command "show-layout"
+            menuitem "Package"
+                @ command "show-package"
             menuitem "Reset Layout"
                 @ command "layout"
         template#popupItem
@@ -53,16 +49,31 @@ div#workspace
         template#popupDisabled
             @ color #848b96
     row#toolbar
-        @ height 38px
-        label#projectTitle "FLINT   /   Empty"
-        label "▶     Ⅱ     ▷"
+        @ height 24px
+        div#projectTabs
+        row#playback
             @ width 104px
-            @ background #303742
-            @ color #aab4c0
-        div
-    div
+            button#play
+            button#pause
+            button#step
+        div#toolbarSpace
+    div#toolbarGap
         @ height 2px
-        @ background #12151a
+    template#playbackButton
+        @ background #303742
+        @ color #dce4ef
+    template#playbackHover
+        @ background #414c5b
+        @ color #ffffff
+    template#playbackPressed
+        @ background #204654
+        @ color #ffffff
+    template#playbackActive
+        @ background #245864
+        @ color #80e3f1
+    template#playbackDisabled
+        @ background #21262e
+        @ color #76808e
     template#dockTab
         @ background #262b34
         @ color #e1e9f1
@@ -103,6 +114,10 @@ div#workspace
                         include "Panels/History.ui"
                     panel#shortcuts "Shortcuts"
                         include "Panels/Shortcuts.ui"
+                    panel#layout "Layout"
+                        include "Panels/Layout.ui"
+                    panel#package "Package"
+                        include "Panels/Package.ui"
             tabs
                 panel#inspector "Inspector"
                     include "Panels/Inspector.ui"

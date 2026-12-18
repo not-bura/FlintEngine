@@ -14,7 +14,7 @@ namespace FlintEngine::Editor
         std::unique_ptr<Surface> surface;
         std::unique_ptr<TextRasterizer> text;
         std::vector<Color32> pixels;
-        std::map<std::pair<Utf8Text, si4>, Rect> labels;
+        std::map<std::pair<UTF8Text, si4>, Rect> labels;
         si4 x = 1, y = 0, rowHeight = 1;
         bool dirty = true;
         std::vector<MaskVertex> vertices;
@@ -60,7 +60,11 @@ namespace FlintEngine::Editor
 
         bool Label(const TextCommand& item, const Definition& source)
         {
-            const auto& _b = item.bounds;
+            auto _b = item.bounds;
+            if (item.vertical)
+            {
+                std::swap(_b.width, _b.height);
+            }
             if (_b.width <= 24 || _b.height <= 0)
             {
                 return true;
@@ -120,8 +124,34 @@ namespace FlintEngine::Editor
             auto _mask = _found->second;
             _mask.y += std::max(0, (_mask.height - _b.height) / 2);
             _mask.height = std::min(_mask.height, _b.height);
-            Quad({ _b.x + 12, _b.y + (_b.height - _mask.height) / 2, _mask.width, _mask.height },
-                 item.color, _mask);
+            const auto _offset = (_b.height - _mask.height) / 2;
+            if (item.vertical)
+            {
+                Quad({ _b.x + _offset, _b.y + 12, _mask.height, _mask.width }, item.color, _mask);
+                // NOTE: Rotate the atlas coordinates clockwise without rasterizing a second label.
+                const auto _last = vertices.back().uv;
+                for (size i = vertices.size() - 1; i > vertices.size() - 4; --i)
+                {
+                    vertices[i].uv = vertices[i - 1].uv;
+                }
+                vertices[vertices.size() - 4].uv = _last;
+            }
+            else
+            {
+                auto _x = _b.x + 12;
+                if (item.clip)
+                {
+                    const auto _skip = std::max(0, item.clip->x - _x);
+                    _x += _skip;
+                    _mask.x += _skip;
+                    _mask.width = std::min(_mask.width - _skip, item.clip->x + item.clip->width - _x);
+                    if (_mask.width <= 0)
+                    {
+                        return true;
+                    }
+                }
+                Quad({ _x, _b.y + _offset, _mask.width, _mask.height }, item.color, _mask);
+            }
             return true;
         }
 

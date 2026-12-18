@@ -15,7 +15,7 @@ namespace FlintEngine::Editor
             bool compact;
             si4 left, width, headerWidth, capacity;
 
-            explicit Grid(const Tree& tree)
+            Grid(const Tree& tree, size count)
                 : header(tree.BoundsOf("shortcutHeader"))
                 , rows(tree.BoundsOf("shortcutRows"))
                 , footer(tree.BoundsOf("shortcutFooter"))
@@ -29,6 +29,10 @@ namespace FlintEngine::Editor
                 , headerWidth(std::max(1, compact ? header.width / 4 : (header.width - left) / 4))
                 , capacity(rows.height / height)
             {
+                if (capacity && count > static_cast<size>(capacity) && rows.width > ScrollBar::Width)
+                {
+                    width = std::max(1, (rows.width - left - ScrollBar::Width) / (compact ? 1 : 4));
+                }
             }
         };
 
@@ -100,7 +104,8 @@ namespace FlintEngine::Editor
             return false;
         }
         Cancel();
-        m_first = std::clamp(m_first + delta, 0, std::max(0, static_cast<si4>(m_rows.size()) - Grid(tree).capacity));
+        m_first = std::clamp(m_first + delta, 0,
+                             std::max(0, static_cast<si4>(m_rows.size()) - Grid(tree, m_rows.size()).capacity));
         return true;
     }
 
@@ -118,14 +123,14 @@ namespace FlintEngine::Editor
         }
         catch (const std::exception& error)
         {
-            m_status = Utf8Text(error.what());
+            m_status = UTF8Text(error.what());
         }
         return true;
     }
 
     void ShortcutPanel::Click(const Tree& tree, Rect bounds, si4 x, si4 y, bool right)
     {
-        const Grid _grid(tree);
+        const Grid _grid(tree, m_rows.size());
         if (Inside(_grid.header, x + bounds.x, y + bounds.y))
         {
             const auto _offset = x - (_grid.compact ? 0 : _grid.left);
@@ -168,7 +173,7 @@ namespace FlintEngine::Editor
         const bool _add = _layer != Layer::Default && !_line.index && _local >= _grid.width - _grid.addWidth;
         if (!m_keys.Available(_layer))
         {
-            m_status = Utf8Text("Layer unavailable. Open a project to enable Project.");
+            m_status = UTF8Text("Layer unavailable. Open a project to enable Project.");
         }
         else if (right || (!_line.index && _local < _grid.switchWidth))
         {
@@ -181,17 +186,17 @@ namespace FlintEngine::Editor
         }
         else if (_layer == Layer::Default)
         {
-            m_status = Utf8Text("Default keys are read-only. Use an override to customize.");
+            m_status = UTF8Text("Default keys are read-only. Use an override to customize.");
         }
         else if (_add || !_line.index || _line.index < _count)
         {
             m_recording = Cell{ _line.entry, _layer, _add ? _count : _line.index };
-            m_status = Utf8Text("Press a key or mouse side button    ·    Delete removes one    ·    Backspace "
+            m_status = UTF8Text("Press a key or mouse side button    ·    Delete removes one    ·    Backspace "
                                 "unbinds all    ·    Esc cancels");
         }
     }
 
-    void ShortcutPanel::Record(const Utf8Text& key, bool remove, bool unbind)
+    void ShortcutPanel::Record(const UTF8Text& key, bool remove, bool unbind)
     {
         if (!m_recording)
         {
@@ -203,7 +208,7 @@ namespace FlintEngine::Editor
         {
             if (unbind)
             {
-                m_keys.Assign(_cell.layer, _id, Utf8Text{});
+                m_keys.Assign(_cell.layer, _id, UTF8Text{});
             }
             else if (remove)
             {
@@ -215,23 +220,23 @@ namespace FlintEngine::Editor
             }
             else
             {
-                m_status = Utf8Text("Use A-Z, 0-9, F1-F12 or mouse side buttons. F10 and Alt+F4 are reserved.");
+                m_status = UTF8Text("Use A-Z, 0-9, F1-F12 or mouse side buttons. F10 and Alt+F4 are reserved.");
                 return;
             }
             Cancel();
             Rebuild();
-            m_status = Utf8Text("Saved");
+            m_status = UTF8Text("Saved");
         }
         catch (const std::exception& error)
         {
-            m_status = Utf8Text(error.what());
+            m_status = UTF8Text(error.what());
         }
     }
 
-    void ShortcutPanel::Emit(DrawCommandBuffer& buffer, const Tree& tree)
+    void ShortcutPanel::Emit(DrawCommandBuffer& buffer, const Tree& tree, std::vector<ScrollBar>* bars)
     {
         const auto _b = Bounds(tree);
-        const Grid _grid(tree);
+        const Grid _grid(tree, m_rows.size());
         if (_b.width < 40 || !_b.height)
         {
             return;
@@ -253,7 +258,7 @@ namespace FlintEngine::Editor
             _style.background = bg;
             _style.color = fg;
             buffer.Add(_rect, _style,
-                       label.empty() ? Text{} : Text{ std::make_shared<const Utf8Text>(std::move(label)) });
+                       label.empty() ? Text{} : Text{ std::make_shared<const UTF8Text>(std::move(label)) });
         };
         if (!_grid.compact)
         {
@@ -271,6 +276,7 @@ namespace FlintEngine::Editor
         }
         const auto _count = static_cast<si4>(m_rows.size());
         m_first = std::clamp(m_first, 0, std::max(0, _count - _grid.capacity));
+        ScrollBar::Emit(buffer, tree, bars, _grid.rows, _grid.capacity, m_rows.size(), m_first);
         for (si4 i = m_first; i < std::min(_count, m_first + _grid.capacity); ++i)
         {
             const auto& _row = m_rows[i];

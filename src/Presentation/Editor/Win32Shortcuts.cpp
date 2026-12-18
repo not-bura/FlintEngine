@@ -19,18 +19,18 @@ namespace FlintEngine::Editor
         {
             throw std::runtime_error("Cannot identify the Windows user");
         }
-        const auto _name = Path::FromNative(_sid).ToUtf8();
+        const auto _name = Path::FromNative(_sid).ToUTF8();
         LocalFree(_sid);
-        return settings.Join(Utf8Text("Users")).Join(_name).Join(Utf8Text("Shortcuts.cfg"));
+        return settings.Join(UTF8Text("Users")).Join(_name).Join(UTF8Text("Shortcuts.cfg"));
     }
 
-    Utf8Text ShortcutKey(WPARAM key)
+    UTF8Text ShortcutKey(WPARAM key)
     {
         return ShortcutKey(key, (GetKeyState(VK_CONTROL) & 0x8000) != 0, (GetKeyState(VK_MENU) & 0x8000) != 0,
                            (GetKeyState(VK_SHIFT) & 0x8000) != 0);
     }
 
-    Utf8Text ShortcutKey(WPARAM key, bool ctrl, bool alt, bool shift)
+    UTF8Text ShortcutKey(WPARAM key, bool ctrl, bool alt, bool shift)
     {
         if (key == VK_F10 || (alt && key == VK_F4))
         {
@@ -65,6 +65,6 @@ namespace FlintEngine::Editor
         {
             return {};
         }
-        return Utf8Text(std::move(_value));
+        return UTF8Text(std::move(_value));
     }
 }

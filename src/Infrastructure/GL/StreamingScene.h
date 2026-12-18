@@ -62,6 +62,7 @@ namespace FlintEngine
 
     class StreamingScene
     {
+    private:
         struct State;
         std::unique_ptr<State> m_state;
 

@@ -1,4 +1,4 @@
-button#selection "Select an object"
+button#selection
     @ height 34px
     @ background #263442
     @ color #ffffff

@@ -1,6 +1,6 @@
 #pragma once
 #include "Domain/Scene/SceneObject.h"
-#include "Domain/UTF8/Utf8Text.h"
+#include "Domain/UTF8/UTF8Text.h"
 #include <span>
 #include <vector>
 
@@ -24,8 +24,8 @@ namespace FlintEngine::Editor
             size object;
             Transform before, after;
             Operation operation;
-            Utf8Text name;
-            Utf8Text newName;
+            UTF8Text name;
+            UTF8Text newName;
             std::vector<SceneObject> branch;
             size previous = 0;
         };
@@ -47,8 +47,8 @@ namespace FlintEngine::Editor
         {
             return m_active;
         }
-        Utf8Text Snapshot() const;
-        static SceneSession Restore(const Utf8Text& data);
+        UTF8Text Snapshot() const;
+        static SceneSession Restore(const UTF8Text& data);
         const std::vector<SceneObject>& Objects() const;
         const SceneObject& Selected() const;
         bool HasSelection() const
@@ -63,7 +63,7 @@ namespace FlintEngine::Editor
         void Create(bool child = false);
         void Duplicate();
         void Remove();
-        void Rename(const Utf8Text& name);
+        void Rename(const UTF8Text& name);
         void Change(const Transform& transform, Operation operation = Operation::Transform);
         std::span<const Edit> History() const
         {

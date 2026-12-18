@@ -1,0 +1,42 @@
+row
+    @ height 30px
+    @ background #272f3a
+    label "Packages"
+        @ color #7adbe5
+    button "+ Add"
+        @ width 80px
+        @ enabled false
+        @ color #8894a4
+row
+    @ height 28px
+    label "In Project"
+        @ width 104px
+        @ background #34414e
+    label "Registry"
+        @ width 92px
+        @ color #a7b2c2
+    label "Search packages..."
+        @ background #151a21
+        @ color #8894a4
+row
+    list
+        @ background #191e26
+        label "No packages to display"
+            @ height 30px
+            @ color #8894a4
+    list
+        @ background #1f232b
+        label "Package Details"
+            @ height 30px
+            @ color #a7b2c2
+        label "Select a package to view its details."
+            @ height 26px
+            @ color #8894a4
+row
+    @ height 28px
+    label "0 packages"
+        @ color #8894a4
+    button "Install"
+        @ width 88px
+        @ enabled false
+        @ color #8894a4

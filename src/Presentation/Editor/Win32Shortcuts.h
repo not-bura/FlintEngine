@@ -5,6 +5,6 @@
 namespace FlintEngine::Editor
 {
     Path PersonalShortcutPath(const Path& settings);
-    Utf8Text ShortcutKey(WPARAM key, bool ctrl, bool alt, bool shift);
-    Utf8Text ShortcutKey(WPARAM key);
+    UTF8Text ShortcutKey(WPARAM key, bool ctrl, bool alt, bool shift);
+    UTF8Text ShortcutKey(WPARAM key);
 }

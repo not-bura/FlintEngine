@@ -61,6 +61,7 @@ namespace FlintEngine::RenderGraph
     template <PassKind Kind>
     class PassBuilder
     {
+    private:
         friend class DynamicGraph;
         std::array<Target, 3> m_inputs{};
         Target m_output = Target::Scene;

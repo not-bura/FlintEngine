@@ -1,11 +1,12 @@
 #pragma once
-#include "Domain/UTF8/Utf8Text.h"
+#include "Domain/UTF8/UTF8Text.h"
 #include <filesystem>
 
 namespace FlintEngine
 {
     class Path
     {
+    private:
         std::filesystem::path m_value;
         explicit Path(std::filesystem::path value);
 
@@ -16,7 +17,7 @@ namespace FlintEngine
         static Path FromNative(const char*) = delete;
         static Path FromNative(const std::string&) = delete;
 #endif
-        static Path FromUtf8(const Utf8Text& text);
+        static Path FromUTF8(const UTF8Text& text);
         bool operator==(const Path&) const = default;
         bool Empty() const noexcept
         {
@@ -30,10 +31,10 @@ namespace FlintEngine
         const std::filesystem::path& Native() const&& = delete;
 
         Path Parent() const;
-        Path Join(const Utf8Text& child) const;
+        Path Join(const UTF8Text& child) const;
         Path RelativeIfInside(const Path& root) const;
-        Utf8Text Stem() const;
-        Utf8Text ToUtf8() const;
-        Utf8Text GenericUtf8() const;
+        UTF8Text Stem() const;
+        UTF8Text ToUTF8() const;
+        UTF8Text GenericUTF8() const;
     };
 }

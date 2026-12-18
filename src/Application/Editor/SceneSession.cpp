@@ -10,7 +10,7 @@ namespace FlintEngine::Editor
 {
     namespace
     {
-        bool ValidName(const Utf8Text& name)
+        bool ValidName(const UTF8Text& name)
         {
             return name.View().size() <= 128 && name.View().find_first_not_of(' ') != std::string_view::npos &&
                    std::ranges::none_of(name.View(), [](unsigned char c) { return c < 32; });
@@ -19,9 +19,9 @@ namespace FlintEngine::Editor
 
     SceneSession::SceneSession()
         : m_objects{
-            { Utf8Text("camera"), Utf8Text("Main Camera"), Utf8Text("Camera"), { { 0, 1, -10 } } },
-            { Utf8Text("light"), Utf8Text("Directional Light"), Utf8Text("Light"), { { 0, 3, 0 }, { 50, -30, 0 } } },
-            { Utf8Text("cube"), Utf8Text("Cube"), Utf8Text("Mesh Renderer"), {} }
+            { UTF8Text("camera"), UTF8Text("Main Camera"), UTF8Text("Camera"), { { 0, 1, -10 } } },
+            { UTF8Text("light"), UTF8Text("Directional Light"), UTF8Text("Light"), { { 0, 3, 0 }, { 50, -30, 0 } } },
+            { UTF8Text("cube"), UTF8Text("Cube"), UTF8Text("Mesh Renderer"), {} }
         }
     {
     }
@@ -33,7 +33,7 @@ namespace FlintEngine::Editor
         return _scene;
     }
 
-    Utf8Text SceneSession::Snapshot() const
+    UTF8Text SceneSession::Snapshot() const
     {
         std::ostringstream _out;
         _out.imbue(std::locale::classic());
@@ -62,10 +62,10 @@ namespace FlintEngine::Editor
             }
             _out << '\n';
         }
-        return Utf8Text(_out.str());
+        return UTF8Text(_out.str());
     }
 
-    SceneSession SceneSession::Restore(const Utf8Text& data)
+    SceneSession SceneSession::Restore(const UTF8Text& data)
     {
         SceneSession _scene;
         std::istringstream _in{ std::string(data.View()) };
@@ -90,7 +90,7 @@ namespace FlintEngine::Editor
         {
             throw std::runtime_error("Invalid selection");
         }
-        std::set<Utf8Text> _ids;
+        std::set<UTF8Text> _ids;
         ui4 _maxDepth = 0;
         for (auto& object : _scene.m_objects)
         {
@@ -103,9 +103,9 @@ namespace FlintEngine::Editor
                     throw std::runtime_error("Invalid scene object");
                 }
                 _maxDepth = std::min(64u, object.depth + 1);
-                object.id = Utf8Text(_tag);
-                object.name = Utf8Text(_name);
-                object.component = Utf8Text(_component);
+                object.id = UTF8Text(_tag);
+                object.name = UTF8Text(_name);
+                object.component = UTF8Text(_component);
                 if (!_ids.insert(object.id).second || !ValidName(object.name) || !ValidName(object.component))
                 {
                     throw std::runtime_error("Invalid scene metadata");
@@ -178,7 +178,7 @@ namespace FlintEngine::Editor
         {
             return;
         }
-        SceneObject _item{ {}, Utf8Text("GameObject"), Utf8Text("Transform"), {}, child ? Selected().depth + 1 : 0 };
+        SceneObject _item{ {}, UTF8Text("GameObject"), UTF8Text("Transform"), {}, child ? Selected().depth + 1 : 0 };
         Commit({ child ? BranchEnd() : m_objects.size(),
                  {},
                  {},
@@ -200,7 +200,7 @@ namespace FlintEngine::Editor
         auto& _name = _branch.front().name;
         if (_name.View().size() <= 121)
         {
-            _name = _name + Utf8Text(" (Copy)");
+            _name = _name + UTF8Text(" (Copy)");
         }
         Commit({ _end, {}, {}, Operation::Duplicate, _name, {}, std::move(_branch), m_selected });
     }
@@ -214,7 +214,7 @@ namespace FlintEngine::Editor
         }
     }
 
-    void SceneSession::Rename(const Utf8Text& name)
+    void SceneSession::Rename(const UTF8Text& name)
     {
         if (HasSelection() && ValidName(name) && name != Selected().name)
         {
@@ -230,7 +230,7 @@ namespace FlintEngine::Editor
             {
                 return;
             }
-            std::set<Utf8Text> _ids;
+            std::set<UTF8Text> _ids;
             for (const auto& object : m_objects)
             {
                 _ids.insert(object.id);
@@ -240,7 +240,7 @@ namespace FlintEngine::Editor
             {
                 do
                 {
-                    object.id = Utf8Text("object" + std::to_string(++_suffix));
+                    object.id = UTF8Text("object" + std::to_string(++_suffix));
                 } while (_ids.contains(object.id));
             }
         }

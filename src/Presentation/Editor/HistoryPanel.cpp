@@ -6,33 +6,33 @@ namespace FlintEngine::Editor
 {
     namespace
     {
-        Utf8Text Describe(const SceneSession& session, size index)
+        UTF8Text Describe(const SceneSession& session, size index)
         {
             if (!session.Active())
             {
-                return Utf8Text("No scene open");
+                return UTF8Text("No scene open");
             }
             if (!index)
             {
-                return Utf8Text("Initial State");
+                return UTF8Text("Initial State");
             }
             const auto& _edit = session.History()[index - 1];
             const auto _name = _edit.name.View();
             using Op = SceneSession::Operation;
             if (_edit.operation == Op::Rename)
             {
-                return Utf8Text(std::format("{}    Rename    {} → {}", index, _name, _edit.newName.View()));
+                return UTF8Text(std::format("{}    Rename    {} → {}", index, _name, _edit.newName.View()));
             }
             if (_edit.operation == Op::Create || _edit.operation == Op::Duplicate || _edit.operation == Op::Delete)
             {
                 const auto _action = _edit.operation == Op::Create   ? "Create"
                                      : _edit.operation == Op::Delete ? "Delete"
                                                                      : "Duplicate";
-                return Utf8Text(std::format("{}    {}    ·    {}", index, _action, _name));
+                return UTF8Text(std::format("{}    {}    ·    {}", index, _action, _name));
             }
             if (_edit.operation == SceneSession::Operation::ResetTransform)
             {
-                return Utf8Text(std::format("{}    Reset Transform    ·    {}", index, _name));
+                return UTF8Text(std::format("{}    Reset Transform    ·    {}", index, _name));
             }
             struct Group
             {
@@ -51,12 +51,12 @@ namespace FlintEngine::Editor
                     const auto _after = (_edit.after.*group.member).*_axes[i];
                     if (_before != _after)
                     {
-                        return Utf8Text(std::format("{}    {} {}    ·    {}      {:.1f} → {:.1f}", index, group.name,
+                        return UTF8Text(std::format("{}    {} {}    ·    {}      {:.1f} → {:.1f}", index, group.name,
                                                     "XYZ"[i], _name, _before, _after));
                     }
                 }
             }
-            return Utf8Text(std::format("{}    Transform    ·    {}", index, _name));
+            return UTF8Text(std::format("{}    Transform    ·    {}", index, _name));
         }
     }
 
@@ -114,31 +114,26 @@ namespace FlintEngine::Editor
         return true;
     }
 
-    void HistoryPanel::Emit(UI::DrawCommandBuffer& buffer, const UI::Tree& tree, const SceneSession& session) const
+    void HistoryPanel::Emit(UI::DrawCommandBuffer& buffer, const UI::Tree& tree, const SceneSession& session,
+                            std::vector<ScrollBar>* bars) const
     {
         if (!m_rows || !m_bounds.width)
         {
             return;
         }
+        const auto _bar = ScrollBar::Emit(buffer, tree, bars, m_bounds, m_rows, m_total, m_first);
         const auto _end = std::min(m_first + m_rows, session.History().size() + 1);
         for (size i = m_first; i < _end; ++i)
         {
-            const UI::Rect _row{ m_bounds.x, m_bounds.y + static_cast<si4>(i - m_first) * m_rowHeight, m_bounds.width,
-                                 m_rowHeight };
+            const UI::Rect _row{ m_bounds.x, m_bounds.y + static_cast<si4>(i - m_first) * m_rowHeight,
+                                 m_bounds.width - _bar, m_rowHeight };
             const bool _current = session.Active() && i == session.Cursor();
             auto _style = tree.StyleOf("historyRow");
             if (i > session.Cursor())
             {
                 _style.color = tree.StyleOf("historyFuture").color;
             }
-            buffer.Add(_row, _style, std::make_shared<const Utf8Text>(Describe(session, i)), _current);
-        }
-        if (m_total > m_rows && m_bounds.width >= 6)
-        {
-            const auto _height = std::max(8, static_cast<si4>(m_bounds.height * m_rows / m_total));
-            const auto _offset = static_cast<si4>((m_bounds.height - _height) * m_first / (m_total - m_rows));
-            buffer.Add({ m_bounds.x + m_bounds.width - 5, m_bounds.y + _offset, 3, _height },
-                       tree.StyleOf("historyThumb"));
+            buffer.Add(_row, _style, std::make_shared<const UTF8Text>(Describe(session, i)), _current);
         }
     }
 }

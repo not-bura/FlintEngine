@@ -9,6 +9,7 @@ namespace FlintEngine::Vulkan
 {
     class FrameTimer
     {
+    private:
         using Field = float GpuTimings::*;
         // NOTE: Start, upload, culling and one boundary per render graph step.
         static constexpr ui4 capacity = 3 + ui4(RenderGraph::Plan{}.steps.size());

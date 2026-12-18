@@ -1,0 +1,4 @@
+FlintProject 2 1 1 3
+camera "Main Camera" "Camera" 0 0 4 0 27.502 0 0 1 1 1
+terrain "Streaming Terrain" "Terrain" 0 0 0 0 0 0 0 19.2 10.8 1
+sample "Terrain" "Sample Terrain" 0 0 0 0 0 0 0 1 1 1

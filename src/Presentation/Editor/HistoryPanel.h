@@ -1,4 +1,5 @@
 #pragma once
+#include "ScrollBar.h"
 #include "Application/Editor/SceneSession.h"
 #include "Presentation/UI/UI.h"
 
@@ -6,6 +7,7 @@ namespace FlintEngine::Editor
 {
     class HistoryPanel
     {
+    private:
         si4 m_rowHeight = 24;
         UI::ElementHandle m_list;
         UI::Rect m_bounds{};
@@ -24,6 +26,6 @@ namespace FlintEngine::Editor
         void Arrange(UI::Tree& tree, const SceneSession& session);
         bool Scroll(si4 x, si4 y, si4 rows);
         bool Seek(si4 x, si4 y, SceneSession& session) const;
-        void Emit(UI::DrawCommandBuffer& buffer, const UI::Tree& tree, const SceneSession& session) const;
+        void Emit(UI::DrawCommandBuffer& buffer, const UI::Tree& tree, const SceneSession& session, std::vector<ScrollBar>* bars = nullptr) const;
     };
 }

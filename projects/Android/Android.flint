@@ -1,0 +1,5 @@
+FlintProject 2 1 1 4
+camera "Main Camera" "Camera" 0 0 0 -10 0 0 0 1 1 1
+top "Navy" "Android Top" 0 0 2.7 0 0 0 0 19.2 5.4 1
+bottom "Sky" "Android Bottom" 0 0 -2.7 0 0 0 0 19.2 5.4 1
+sample "Android" "Sample Android" 0 0 0 0 0 0 0 1 1 1

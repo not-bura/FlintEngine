@@ -8,10 +8,10 @@ namespace FlintEngine::IO
 {
     Path ProjectFiles::RecoveryDirectory()
     {
-        return ExecutableDirectory().Join(Utf8Text("Recovery"));
+        return ExecutableDirectory().Join(UTF8Text("Recovery"));
     }
 
-    Utf8Text ProjectFiles::Read(const Path& path)
+    UTF8Text ProjectFiles::Read(const Path& path)
     {
         std::ifstream _input(path.Native(), std::ios::binary | std::ios::ate);
         const auto _length = _input.tellg();
@@ -25,7 +25,7 @@ namespace FlintEngine::IO
         {
             throw std::runtime_error("Incomplete project file");
         }
-        return Utf8Text(std::move(_data));
+        return UTF8Text(std::move(_data));
     }
 
     bool ProjectFiles::Exists(const Path& path)
@@ -46,7 +46,7 @@ namespace FlintEngine::IO
         std::filesystem::remove(path.Native(), _error);
     }
 
-    void ProjectFiles::Write(const Path& path, const Utf8Text& data, bool replace)
+    void ProjectFiles::Write(const Path& path, const UTF8Text& data, bool replace)
     {
         std::filesystem::create_directories(path.Native().parent_path());
         auto _temp = path.Native();

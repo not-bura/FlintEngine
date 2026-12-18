@@ -32,18 +32,23 @@ namespace FlintEngine::Editor
                     std::clamp<si8>(static_cast<si8>(first) + delta, 0, count > capacity ? count - capacity : 0));
             }
 
-            void Draw(UI::DrawCommandBuffer& buffer, size row, const Utf8Text& text, bool selected = false) const
+            void Draw(UI::DrawCommandBuffer& buffer, size row, const UTF8Text& text, bool selected = false) const
             {
                 auto _rect = bounds;
                 _rect.y += static_cast<si4>(row) * height;
                 _rect.height = height;
-                buffer.Add(_rect, style, std::make_shared<const Utf8Text>(text), selected);
+                buffer.Add(_rect, style, std::make_shared<const UTF8Text>(text), selected);
             }
         };
     }
 
-    void Panels::Log(Utf8Text message, bool error)
+    void Panels::Log(UTF8Text message, bool error)
     {
+        if (m_primary)
+        {
+            m_primary->Log(std::move(message), error);
+            return;
+        }
         m_messages.push_front({ std::move(message), error });
         if (m_messages.size() > 512)
         {
@@ -54,7 +59,8 @@ namespace FlintEngine::Editor
 
     size Panels::Messages() const
     {
-        return m_errors ? std::ranges::count_if(m_messages, &Message::error) : m_messages.size();
+        const auto& _log = LogEntries();
+        return m_errors ? std::ranges::count_if(_log, &Message::error) : _log.size();
     }
 
     void Panels::Browse(const Path& folder)
@@ -71,7 +77,7 @@ namespace FlintEngine::Editor
             }
             catch (const std::exception&)
             {
-                Log(Utf8Text("Cannot read directory: ") + folder.ToUtf8(), true);
+                Log(UTF8Text("Cannot read directory: ") + folder.ToUTF8(), true);
             }
         }
     }
@@ -86,12 +92,19 @@ namespace FlintEngine::Editor
             m_objects = 0;
             m_cursor = session.Cursor();
             Browse(project.Parent());
-            Log(project.Empty() ? Utf8Text("Empty workspace") : Utf8Text("Project: ") + project.ToUtf8());
+            if (!m_primary)
+            {
+                Log(project.Empty() ? UTF8Text("Empty workspace") : UTF8Text("Project: ") + project.ToUTF8());
+            }
         }
     }
 
     void Panels::Refresh(const SceneSession& session)
     {
+        if (m_primary)
+        {
+            SetProject(m_primary->m_project, session);
+        }
         if (m_cursor != session.Cursor())
         {
             if (session.HasSelection() && !m_collapsed.empty())
@@ -108,9 +121,14 @@ namespace FlintEngine::Editor
                 }
             }
             const auto _cursor = session.Cursor();
+            if (m_primary)
+            {
+                m_cursor = _cursor;
+                return;
+            }
             if (_cursor < m_cursor)
             {
-                Log(Utf8Text(std::format("History    {} → {}", m_cursor, _cursor)));
+                Log(UTF8Text(std::format("History    {} → {}", m_cursor, _cursor)));
             }
             else
             {
@@ -122,7 +140,7 @@ namespace FlintEngine::Editor
                                    : _edit.operation == Op::Rename         ? "Rename"
                                    : _edit.operation == Op::ResetTransform ? "Reset Transform"
                                                                            : "Transform";
-                Log(Utf8Text(std::format("{}    {}", _verb, _edit.name.View())));
+                Log(UTF8Text(std::format("{}    {}", _verb, _edit.name.View())));
             }
             m_cursor = _cursor;
         }
@@ -155,7 +173,14 @@ namespace FlintEngine::Editor
         }
         else if (id == "clearLog")
         {
-            m_messages.clear();
+            if (m_primary)
+            {
+                m_primary->Action(id, session);
+            }
+            else
+            {
+                m_messages.clear();
+            }
             m_log = 0;
         }
         else if (id == "filterLog")
@@ -170,31 +195,31 @@ namespace FlintEngine::Editor
         return true;
     }
 
-    Utf8Text Panels::Label(std::string_view id, bool dirty) const
+    UTF8Text Panels::Label(std::string_view id, bool dirty) const
     {
         if (id == "filterLog")
         {
-            return Utf8Text(m_errors ? "Errors" : "All");
+            return UTF8Text(m_errors ? "Errors" : "All");
         }
         if (id == "logCount")
         {
-            return Utf8Text(std::format("{} messages", Messages()));
+            return UTF8Text(std::format("{} messages", Messages()));
         }
         if (m_project.Empty())
         {
-            return Utf8Text(id == "projectPath" ? "File > New Project or Open Project"
+            return UTF8Text(id == "projectPath" ? "File > New Project or Open Project"
                                                 : "Ctrl+S to save your work as a project");
         }
         if (id == "projectPath")
         {
-            return m_folder.ToUtf8();
+            return m_folder.ToUTF8();
         }
         if (m_file)
         {
             const auto& _item = m_files[*m_file];
-            return Utf8Text(std::format("{}    {} bytes", _item.name.View(), _item.bytes));
+            return UTF8Text(std::format("{}    {} bytes", _item.name.View(), _item.bytes));
         }
-        return Utf8Text(std::format("{} items    ·    {}", m_files.size(), dirty ? "Unsaved changes" : "Saved"));
+        return UTF8Text(std::format("{} items    ·    {}", m_files.size(), dirty ? "Unsaved changes" : "Saved"));
     }
 
     std::vector<size> Panels::Visible(const SceneSession& session) const
@@ -286,9 +311,10 @@ namespace FlintEngine::Editor
         return true;
     }
 
-    void Panels::Emit(UI::DrawCommandBuffer& buffer, const UI::Tree& tree, const SceneSession& session)
+    void Panels::Emit(UI::DrawCommandBuffer& buffer, const UI::Tree& tree, const SceneSession& session,
+                      std::vector<ScrollBar>* bars)
     {
-        const List _objects(tree, "objectList", "objectRow");
+        List _objects(tree, "objectList", "objectRow");
         if (_objects.capacity && session.Active())
         {
             const auto _visible = Visible(session);
@@ -300,6 +326,8 @@ namespace FlintEngine::Editor
                     std::clamp(m_objects, _index + 1 > _objects.capacity ? _index + 1 - _objects.capacity : 0, _index);
             }
             _objects.Clamp(m_objects, _visible.size());
+            _objects.bounds.width -=
+                ScrollBar::Emit(buffer, tree, bars, _objects.bounds, _objects.capacity, _visible.size(), m_objects);
             for (size i = m_objects; i < std::min(_visible.size(), m_objects + _objects.capacity); ++i)
             {
                 const auto _index = _visible[i];
@@ -311,7 +339,7 @@ namespace FlintEngine::Editor
                 _row.bounds.x += _indent;
                 _row.bounds.width -= _indent;
                 _row.Draw(buffer, i - m_objects,
-                          _parent ? Utf8Text(m_collapsed.contains(_object.id) ? "▸  " : "▾  ") + _object.name
+                          _parent ? UTF8Text(m_collapsed.contains(_object.id) ? "▸  " : "▾  ") + _object.name
                                   : _object.name,
                           _index == session.Selection());
             }
@@ -320,11 +348,13 @@ namespace FlintEngine::Editor
         if (_assets.capacity)
         {
             _assets.Clamp(m_assets, m_files.size());
+            _assets.bounds.width -=
+                ScrollBar::Emit(buffer, tree, bars, _assets.bounds, _assets.capacity, m_files.size(), m_assets);
             for (size i = m_assets; i < std::min(m_files.size(), m_assets + _assets.capacity); ++i)
             {
                 const auto& _item = m_files[i];
                 _assets.style.color = tree.StyleOf(_item.folder ? "folderRow" : "assetRow").color;
-                _assets.Draw(buffer, i - m_assets, _item.folder ? Utf8Text("▸  ") + _item.name : _item.name,
+                _assets.Draw(buffer, i - m_assets, _item.folder ? UTF8Text("▸  ") + _item.name : _item.name,
                              m_file == i);
             }
         }
@@ -332,8 +362,9 @@ namespace FlintEngine::Editor
         if (_log.capacity)
         {
             _log.Clamp(m_log, Messages());
+            _log.bounds.width -= ScrollBar::Emit(buffer, tree, bars, _log.bounds, _log.capacity, Messages(), m_log);
             size _index = 0;
-            for (const auto& entry : m_messages)
+            for (const auto& entry : LogEntries())
             {
                 if (m_errors && !entry.error)
                 {

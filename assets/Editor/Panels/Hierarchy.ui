@@ -1,4 +1,4 @@
-label#sceneTitle "Untitled"
+label#sceneTitle
     @ height 28px
     @ color #e1e5ea
 button#createScene "+  Create Scene"

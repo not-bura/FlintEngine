@@ -6,9 +6,11 @@
 using namespace FlintEngine;
 using namespace FlintEngine::Samples;
 
-StudioSample::StudioSample(RenderContext& context, const Camera3D& camera, RenderPipeline::Pass3D lights)
+StudioSample::StudioSample(RenderContext& context, const Camera3D& camera, RenderPipeline::Pass3D lights,
+                           const std::vector<SceneObject>* objects)
     : m_context(context)
     , m_camera(camera)
+    , m_objects(objects)
 {
     static constexpr ui4 _blurCode[] =
 #include "soften.comp.inc"
@@ -48,15 +50,15 @@ StudioSample::StudioSample(RenderContext& context, const Camera3D& camera, Rende
     m_finish.shading = ShadingModel::PBR;
     m_finish.roughness = 0.35f;
     pipeline.AddPass(RenderPipeline::Event::BeforeScene,
-                       [this, lights](Renderer3D& draw)
-                       {
-                           lights(draw);
-                           draw.studioIntensity = m_softboxes ? 0.85f : 0.f;
-                           draw.lighting.sunIntensity *= m_finish.shading == ShadingModel::PBR ? 0.85f : 1.2f;
-                           draw.lighting.shadowExtent = 7.f;
-                           draw.filter.opaque = m_selection ? 1u << (m_selection - 1) : 7u;
-                           draw.filter.shadow = draw.filter.opaque;
-                       });
+                     [this, lights](Renderer3D& draw)
+                     {
+                         lights(draw);
+                         draw.studioIntensity = m_softboxes ? 0.85f : 0.f;
+                         draw.lighting.sunIntensity *= m_finish.shading == ShadingModel::PBR ? 0.85f : 1.2f;
+                         draw.lighting.shadowExtent = 7.f;
+                         draw.filter.opaque = m_selection ? 1u << (m_selection - 1) : 7u;
+                         draw.filter.shadow = draw.filter.opaque;
+                     });
     pipeline.SetOpaquePass(
         [this](Renderer3D& draw)
         {
@@ -83,7 +85,20 @@ StudioSample::StudioSample(RenderContext& context, const Camera3D& camera, Rende
                 const auto _model = Model(_angle, _tilt, _p);
                 auto _surface = m_finish;
                 _surface.tint = _colors[i];
-                draw.Mesh(m_shapes[i], _view.MultiplyAffine(_model), _surface, { 1u << i });
+                if (!m_objects || m_selection)
+                {
+                    draw.Mesh(m_shapes[i], _view.MultiplyAffine(_model), _surface, { 1u << i });
+                    continue;
+                }
+                constexpr std::string_view _kinds[]{ "Torus", "Tetrahedron", "Cylinder" };
+                for (const auto& object : *m_objects)
+                {
+                    if (object.component.View() == _kinds[i])
+                    {
+                        const auto _placed = ProjectModel(object.transform, m_yaw, 0, { 2, 2, 2 });
+                        draw.Mesh(m_shapes[i], _view.MultiplyAffine(_placed), _surface, { 1u << i });
+                    }
+                }
             }
         });
 }

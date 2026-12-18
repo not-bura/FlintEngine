@@ -20,7 +20,7 @@ namespace
     void Run(const std::filesystem::path& root)
     {
         IO::ProjectFiles _files;
-        Check(IO::ProjectFiles::RecoveryDirectory() == IO::ExecutableDirectory().Join(Utf8Text("Recovery")),
+        Check(IO::ProjectFiles::RecoveryDirectory() == IO::ExecutableDirectory().Join(UTF8Text("Recovery")),
               "Recovery location");
         const auto _recovery = Path::FromNative(root / "Recovery");
         const auto _first = Path::FromNative(root / L"テスト.flint");
@@ -35,6 +35,11 @@ namespace
         Check(_scene.Selected().id == "camera" && !_project.Dirty(), "New project");
         _scene.Change({ { 6, 2, 1 } });
         _project.Open({});
+        Check(_project.Count() == 2 && _project.ActiveTab() == 0 && _project.Dirty(1), "Open project tabs");
+        _project.Open(_first);
+        Check(_project.Count() == 2 && _scene.CanUndo() && _scene.Selected().transform.position.X == 6,
+              "Reopen should select the existing tab and retain history");
+        _project.Select(0);
         Check(_scene.Selected().id == "cube" && _scene.Selected().transform.position.X == 7.5f, "Draft lost");
         SceneSession _restored;
         ProjectSession _next(_restored, _files, _recovery);
@@ -54,7 +59,7 @@ namespace
         _next.Save(_first);
         Check(!_next.Dirty(), "Save");
         _restored.Create(true);
-        _restored.Rename(Utf8Text("子オブジェクト"));
+        _restored.Rename(UTF8Text("子オブジェクト"));
         _next.Checkpoint();
         _next.Open({});
         _next.Open(_first);
@@ -67,13 +72,13 @@ namespace
         Check(!_restored.Active(), "Promoted draft still active");
         _next.Open(_other);
         Check(_restored.Selected().id == "cube", "Save As");
-        _files.Write(_recovery.Join(Utf8Text("Empty.draft")), Utf8Text("broken draft"), true);
+        _files.Write(_recovery.Join(UTF8Text("Empty.draft")), UTF8Text("broken draft"), true);
         SceneSession _clean;
         ProjectSession _fresh(_clean, _files, _recovery);
-        Check(!_clean.Active() && !_files.Exists(_recovery.Join(Utf8Text("Empty.draft"))),
+        Check(!_clean.Active() && !_files.Exists(_recovery.Join(UTF8Text("Empty.draft"))),
               "Broken draft blocked startup");
         const auto _bad = Path::FromNative(root / "Invalid.flint");
-        _files.Write(_bad, Utf8Text("FlintProject 1 1 500"), false);
+        _files.Write(_bad, UTF8Text("FlintProject 1 1 500"), false);
         for (auto create : { true, false })
         {
             try
@@ -93,6 +98,21 @@ namespace
                 Check(_next.File() == _other && _restored.Selected().id == "cube", "Lost active project");
             }
         }
+
+        SceneSession _tabsScene;
+        ProjectSession _tabs(_tabsScene, _files, Path::FromNative(root / "TabRecovery"));
+        _tabs.Open(_first);
+        Check(_tabs.Count() == 1 && _tabs.File() == _first, "Replace empty startup tab");
+        _tabsScene.Rename(UTF8Text("Tab edit"));
+        _tabs.Open(_other);
+        Check(_tabs.Count() == 2 && _tabs.Dirty(0) && !_tabs.Dirty(), "Independent project changes");
+        _tabs.Close();
+        Check(_tabs.Count() == 1 && _tabs.File() == _first && _tabsScene.Selected().name == "Tab edit",
+              "Close selects adjacent project");
+        _tabsScene.Undo();
+        Check(!_tabs.Dirty(), "Undo after switching tabs");
+        _tabs.Close();
+        Check(_tabs.File().Empty() && !_tabsScene.Active(), "Close last project");
     }
 }
 

@@ -52,10 +52,17 @@ int main()
     const UI::Rect _rect{ 0, 0, 100, 24 };
     _commands.commands.emplace_back(UI::DrawRectangle{ _rect, { 0, 0, 0, 255 } });
     _commands.commands.emplace_back(
-        UI::TextCommand{ _rect, { 255, 255, 255, 255 }, std::make_shared<const Utf8Text>("File") });
+        UI::TextCommand{ _rect, { 255, 255, 255, 255 }, std::make_shared<const UTF8Text>("File") });
     if (!_renderer.Draw(_commands) || !_renderer.Draw(_commands))
     {
         return 1;
     }
-    return _gpu.uploads == 1 && _gpu.frames == 2 && _font.calls == 1 ? 0 : 2;
+    auto& _label = std::get<UI::TextCommand>(_commands.commands.back());
+    _label.bounds = { 0, 0, 26, 100 };
+    _label.vertical = true;
+    if (!_renderer.Draw(_commands))
+    {
+        return 3;
+    }
+    return _gpu.uploads == 1 && _gpu.frames == 3 && _font.calls == 1 ? 0 : 2;
 }

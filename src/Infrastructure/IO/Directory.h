@@ -7,7 +7,7 @@ namespace FlintEngine::IO
 {
     struct Entry
     {
-        Utf8Text name;
+        UTF8Text name;
         bool folder;
         ui8 bytes;
     };

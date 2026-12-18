@@ -14,6 +14,7 @@ namespace FlintEngine
 
     class Renderer2D
     {
+    private:
         friend class RenderContext;
         std::vector<Vertex2D> m_vertices;
         std::vector<ui4> m_indices;

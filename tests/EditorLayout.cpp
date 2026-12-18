@@ -82,8 +82,7 @@ int main()
     }
     DrawCommandBuffer _buffer;
     _editor.Emit(_buffer);
-    if (_buffer.commands.empty() ||
-        std::get<DrawRectangle>(_buffer.commands.back()).bounds.x != _bounds("grid").x + _bounds("grid").width / 2 - 1)
+    if (_buffer.commands.empty() || _editor.ViewportBounds(_find("Scene").index, false).width != _bounds("grid").width)
     {
         return 1;
     }

@@ -61,6 +61,7 @@ namespace FlintEngine
     // NOTE: Clamp channels at construction and map NaN to zero.
     class Color01
     {
+    private:
         float m_r, m_g, m_b, m_a;
 
     public:

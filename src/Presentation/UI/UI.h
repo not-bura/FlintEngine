@@ -1,6 +1,6 @@
 #pragma once
 #include "Domain/Color/Color.h"
-#include "Domain/UTF8/Utf8Text.h"
+#include "Domain/UTF8/UTF8Text.h"
 #include <map>
 #include <memory>
 #include <optional>
@@ -62,7 +62,7 @@ namespace FlintEngine::UI
     // NOTE: Store parents before children, in paint order.
     struct Definition
     {
-        std::vector<Utf8Text> strings{ Utf8Text{} };
+        std::vector<UTF8Text> strings{ UTF8Text{} };
         std::vector<Element> elements;
         std::vector<StringId> classes;
         std::vector<Property> properties;
@@ -82,7 +82,7 @@ namespace FlintEngine::UI
         bool enabled = true;
     };
 
-    using Text = std::variant<StringId, std::shared_ptr<const Utf8Text>>;
+    using Text = std::variant<StringId, std::shared_ptr<const UTF8Text>>;
 
     struct State
     {
@@ -103,6 +103,8 @@ namespace FlintEngine::UI
         Rect bounds;
         Color32 color;
         Text text;
+        bool vertical = false;
+        std::optional<Rect> clip{};
     };
 
     using DrawCommand = std::variant<DrawRectangle, TextCommand>;
@@ -116,6 +118,7 @@ namespace FlintEngine::UI
 
     class Tree
     {
+    private:
         struct Layout
         {
             Rect bounds{};

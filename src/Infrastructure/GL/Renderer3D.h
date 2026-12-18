@@ -120,6 +120,7 @@ namespace FlintEngine
 
     class Renderer3D
     {
+    private:
         friend class RenderContext;
 
         struct Draw

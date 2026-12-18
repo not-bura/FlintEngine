@@ -1,7 +1,10 @@
 #include "EditorHost.h"
+#include "Docking.h"
+#include "Win32Renderer.h"
 #include "Win32Shortcuts.h"
 #include <dwmapi.h>
 #include <string_view>
+#include <vector>
 
 namespace
 {
@@ -43,6 +46,13 @@ namespace
 
 int main()
 {
+    using FlintEngine::Editor::Docking;
+    const auto _text = FlintEngine::Editor::CreateDirectWriteRasterizer();
+    const auto _width = [&](std::string_view title)
+    { return _text->Rasterize(title, 1024).width + Docking::TabPadding; };
+    const auto _hierarchyWidth = _width("Hierarchy");
+    const auto _sceneWidth = _width("Scene");
+    const auto _secondTab = Docking::FloatingInset + _hierarchyWidth + 15;
     FlintEngine::Editor::EditorHost _editor;
     const auto _main = _editor.CreateWindowHandle(GetModuleHandleW(nullptr));
     if (!_main)
@@ -124,7 +134,7 @@ int main()
     {
         return 44;
     }
-    SendMessageW(_main, WM_LBUTTONDBLCLK, MK_LBUTTON, MAKELPARAM(473, 78));
+    SendMessageW(_main, WM_LBUTTONDBLCLK, MK_LBUTTON, MAKELPARAM(240 + _sceneWidth + _width("Game"), 64));
     const auto _detached = OwnedPanel(_main, L"Shortcuts");
     if (!_detached)
     {
@@ -144,13 +154,115 @@ int main()
     }
 
     // NOTE: The first tab is just below the menu and toolbar of Workspace.ui.
-    const auto _header = MAKELPARAM(30, 78);
+    const auto _header = MAKELPARAM(30, 64);
     SetWindowPos(_main, nullptr, 0, 0, 1280, 800, SWP_NOZORDER | SWP_NOACTIVATE);
     if (Hit(_main, 30, 15) != HTCLIENT || Hit(_main, 550, 15) != HTCAPTION || Hit(_main, 1250, 15) != HTCLIENT ||
         Hit(_main, 2, 2) != HTTOPLEFT)
     {
         return 13;
     }
+    using FlintEngine::Editor::PlaybackCommand;
+    std::vector<PlaybackCommand> _commands;
+    _editor.SetPlaybackHandler([&](PlaybackCommand command) { _commands.push_back(command); });
+    const auto _click = [&](int x, int y)
+    {
+        SendMessageW(_main, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(x, y));
+        SendMessageW(_main, WM_LBUTTONUP, 0, MAKELPARAM(x, y));
+    };
+    const auto _windowItem = [&](int row)
+    {
+        _click(125, 12);
+        _click(125, 24 + row * 22 + 10);
+    };
+    _windowItem(3);
+    const auto _layoutTool = OwnedPanel(_main, L"Layout");
+    if (!_layoutTool)
+    {
+        return 61;
+    }
+    _windowItem(0);
+    SendMessageW(_main, WM_KEYDOWN, VK_RIGHT, 0);
+    SendMessageW(_main, WM_KEYDOWN, VK_UP, 0);
+    SendMessageW(_main, WM_KEYDOWN, VK_RETURN, 0);
+    if (GetCapture() == _main || !IsWindow(_layoutTool))
+    {
+        return 62;
+    }
+    _windowItem(2);
+    SendMessageW(_main, WM_KEYDOWN, VK_RIGHT, 0);
+    SendMessageW(_main, WM_KEYDOWN, VK_UP, 0);
+    SendMessageW(_main, WM_KEYDOWN, VK_RETURN, 0);
+    if (IsWindow(_layoutTool))
+    {
+        return 63;
+    }
+    _windowItem(4);
+    const auto _packageTool = OwnedPanel(_main, L"Package");
+    if (!_packageTool)
+    {
+        return 64;
+    }
+    SendMessageW(_packageTool, WM_CLOSE, 0, 0);
+    _click(605, 36);
+    _click(60, 118);
+    SendMessageW(_main, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(605, 36));
+    if (GetCapture() != _main)
+    {
+        return 51;
+    }
+    SendMessageW(_main, WM_LBUTTONUP, 0, MAKELPARAM(640, 36));
+    _click(640, 36);
+    _click(605, 36);
+    _click(675, 36);
+    _click(640, 36);
+    _click(675, 36);
+    _click(640, 36);
+    _click(605, 36);
+    if (_commands != std::vector<PlaybackCommand>{ PlaybackCommand::Play, PlaybackCommand::Pause, PlaybackCommand::Step,
+                                                   PlaybackCommand::Resume, PlaybackCommand::Stop })
+    {
+        return 52;
+    }
+    _editor.SetPlaybackHandler({});
+
+    // NOTE: At minimum width only one tab fits. Select the hidden Hierarchy from List.
+    SetWindowPos(_main, nullptr, 0, 0, 560, 600, SWP_NOZORDER | SWP_NOACTIVATE);
+    SendMessageW(_main, WM_RBUTTONDOWN, MK_RBUTTON, _header);
+    for (auto key : { VK_UP, VK_RIGHT, VK_DOWN, VK_RETURN })
+    {
+        SendMessageW(_main, WM_KEYDOWN, key, 0);
+    }
+    SendMessageW(_main, WM_RBUTTONDOWN, MK_RBUTTON, _header);
+    for (auto key : { VK_UP, VK_UP, VK_RIGHT, VK_RETURN })
+    {
+        SendMessageW(_main, WM_KEYDOWN, key, 0);
+    }
+    SendMessageW(_main, WM_LBUTTONDBLCLK, MK_LBUTTON, _header);
+    if (!OwnedPanel(_main, L"Hierarchy"))
+    {
+        return 53;
+    }
+    SendMessageW(_main, WM_KEYDOWN, VK_F5, 0);
+    SetWindowPos(_main, nullptr, 0, 0, 1280, 800, SWP_NOZORDER | SWP_NOACTIVATE);
+
+    // NOTE: Add another Hierarchy, float the copy, then float the original too.
+    SendMessageW(_main, WM_RBUTTONDOWN, MK_RBUTTON, _header);
+    for (auto key : { VK_DOWN, VK_DOWN, VK_RIGHT, VK_RETURN })
+    {
+        SendMessageW(_main, WM_KEYDOWN, key, 0);
+    }
+    SendMessageW(_main, WM_LBUTTONDBLCLK, MK_LBUTTON, MAKELPARAM(_hierarchyWidth + 12, 64));
+    const auto _copy = OwnedPanel(_main, L"Hierarchy");
+    if (!_copy)
+    {
+        return 49;
+    }
+    SendMessageW(_main, WM_LBUTTONDBLCLK, MK_LBUTTON, _header);
+    if (!IsWindow(_copy) || OwnedPanel(_main, L"Hierarchy") == _copy)
+    {
+        return 50;
+    }
+    SendMessageW(_main, WM_KEYDOWN, VK_F5, 0);
     SendMessageW(_main, WM_LBUTTONDBLCLK, MK_LBUTTON, _header);
     const auto _first = OwnedPanel(_main, L"Hierarchy");
     if (!_first)
@@ -269,6 +381,12 @@ int main()
     }
 
     SendMessageW(_main, WM_LBUTTONDBLCLK, MK_LBUTTON, _header);
+    if (OwnedPanel(_main, L"Hierarchy"))
+    {
+        return 65;
+    }
+    SendMessageW(_main, WM_KEYDOWN, VK_F5, 0);
+    SendMessageW(_main, WM_LBUTTONDBLCLK, MK_LBUTTON, _header);
     const auto _fourth = OwnedPanel(_main, L"Hierarchy");
     if (!_fourth)
     {
@@ -287,12 +405,12 @@ int main()
     }
     SetWindowPos(_host, nullptr, 600, 200, 600, 400, SWP_NOZORDER | SWP_NOACTIVATE);
     Drag(_main, _header, _host, { 300, 200 });
-    if (OwnedPanel(_main, L"Hierarchy  |  Scene") != _host || Hit(_host, 190, 16) != HTCLIENT ||
+    if (OwnedPanel(_main, L"Hierarchy  |  Scene") != _host || Hit(_host, _secondTab, 16) != HTCLIENT ||
         Hit(_host, 330, 16) != HTCAPTION)
     {
         return 16;
     }
-    SendMessageW(_host, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(190, 16));
+    SendMessageW(_host, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(_secondTab, 16));
     SendMessageW(_host, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(150, -300));
     const auto _split = OwnedPanel(_main, L"Scene");
     if (!_split || _split == _host)
@@ -312,32 +430,50 @@ int main()
     }
     SetWindowPos(_game, nullptr, 20, 200, 400, 400, SWP_NOZORDER | SWP_NOACTIVATE);
     Drag(_game, MAKELPARAM(30, 15), _host, { 580, 200 });
-    if (IsWindow(_game) || Hit(_host, 360, 16) != HTCLIENT)
+    if (IsWindow(_game) || Hit(_host, 330, 16) != HTCLIENT)
     {
         return 18;
     }
-    SendMessageW(_host, WM_LBUTTONDBLCLK, MK_LBUTTON, MAKELPARAM(360, 16));
-    if (!IsWindow(_host) || Hit(_host, 360, 16) != HTCAPTION)
+    SendMessageW(_host, WM_LBUTTONDBLCLK, MK_LBUTTON, MAKELPARAM(330, 16));
+    if (!IsWindow(_host) || Hit(_host, 330, 16) != HTCAPTION)
     {
         return 19;
     }
-    const auto _closeTab = [](HWND window, LPARAM point, LPARAM release)
+    const auto _closeTab = [](HWND window, LPARAM point)
     {
-        SendMessageW(window, WM_LBUTTONDOWN, MK_LBUTTON, point);
-        SendMessageW(window, WM_LBUTTONUP, 0, release);
+        SendMessageW(window, WM_RBUTTONDOWN, MK_RBUTTON, point);
+        SendMessageW(window, WM_KEYDOWN, VK_DOWN, 0);
+        SendMessageW(window, WM_KEYDOWN, VK_RETURN, 0);
     };
-    const auto _firstClose = MAKELPARAM(141, 21);
-    _closeTab(_host, _firstClose, MAKELPARAM(20, 21));
-    if (OwnedPanel(_main, L"Hierarchy  |  Scene") != _host)
-    {
-        return 38;
-    }
-    _closeTab(_host, _firstClose, _firstClose);
+    const auto _firstTab = MAKELPARAM(24, 19);
+    _closeTab(_host, _firstTab);
     if (OwnedPanel(_main, L"Scene") != _host)
     {
         return 39;
     }
-    _closeTab(_host, _firstClose, _firstClose);
+    SendMessageW(_host, WM_RBUTTONDOWN, MK_RBUTTON, _firstTab);
+    RECT _context{};
+    if (!GetWindowRect(_popup, &_context) || GetCapture() != _host)
+    {
+        return 47;
+    }
+    POINT _add{ _context.left + 14, _context.bottom - 10 };
+    ScreenToClient(_host, &_add);
+    SendMessageW(_host, WM_MOUSEMOVE, 0, MAKELPARAM(_add.x, _add.y));
+    RECT _submenu{};
+    if (!GetWindowRect(OwnedPanel(_main, L"Flint Submenu"), &_submenu))
+    {
+        return 48;
+    }
+    POINT _item{ _submenu.left + 14, _submenu.top + 10 };
+    ScreenToClient(_host, &_item);
+    SendMessageW(_host, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(_item.x, _item.y));
+    if (OwnedPanel(_main, L"Hierarchy  |  Scene") != _host)
+    {
+        return 38;
+    }
+    _closeTab(_host, MAKELPARAM(Docking::FloatingInset + _sceneWidth + 15, 19));
+    _closeTab(_host, _firstTab);
     if (IsWindow(_host) || !IsWindow(_main))
     {
         return 40;
@@ -346,11 +482,12 @@ int main()
     {
         SendMessageW(_main, WM_KEYDOWN, VK_F10, 0);
         SendMessageW(_main, WM_KEYDOWN, VK_LEFT, 0);
+        SendMessageW(_main, WM_KEYDOWN, VK_DOWN, 0);
+        SendMessageW(_main, WM_KEYDOWN, VK_RIGHT, 0);
         SendMessageW(_main, WM_KEYDOWN, VK_RETURN, 0);
     };
     _restoreHierarchy();
-    const auto _mainClose = MAKELPARAM(99, 78);
-    _closeTab(_main, _mainClose, _mainClose);
+    _closeTab(_main, _header);
     SendMessageW(_main, WM_LBUTTONDBLCLK, MK_LBUTTON, _header);
     if (OwnedPanel(_main, L"Hierarchy"))
     {

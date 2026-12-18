@@ -6,7 +6,7 @@ namespace FlintEngine::Editor
 {
     Path DefaultLayout()
     {
-        const auto _installed = IO::ExecutableDirectory().Join(Utf8Text("assets/Editor/Workspace.ui"));
+        const auto _installed = IO::ExecutableDirectory().Join(UTF8Text("assets/Editor/Workspace.ui"));
         return std::filesystem::exists(_installed.Native()) ? _installed : Path::FromNative(FLINT_LAYOUT);
     }
 
@@ -37,7 +37,7 @@ namespace FlintEngine::Editor
             const auto _name = _file.substr(0, _file.size() - 1);
             try
             {
-                const auto _panel = IO::ReadText(path.Parent().Join(Utf8Text(_name)));
+                const auto _panel = IO::ReadText(path.Parent().Join(UTF8Text(_name)));
                 std::istringstream _body{ std::string(_panel.View()) };
                 std::string _child;
                 while (std::getline(_body, _child))

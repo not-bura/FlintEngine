@@ -1,0 +1,5 @@
+FlintProject 2 1 1 4
+camera "Main Camera" "Camera" 0 0 0 -2.9 0 0 0 1 1 1
+room "Cornell Box" "Cornell Room" 0 0 0 0 0 0 0 2 2 2
+glass "Glass Sphere" "Glass Sphere" 0 0.32 -0.68 0.63 0 0 0 0.64 0.64 0.64
+sample "Cornell" "Sample Cornell" 0 0 0 0 0 0 0 1 1 1

@@ -1,4 +1,5 @@
 #include "TerrainDemo.h"
+#include "MeshSamples.h"
 #include "Infrastructure/GL/RenderContext.h"
 #include <cmath>
 #include <algorithm>
@@ -142,7 +143,7 @@ namespace FlintEngine::Samples
     }
 
     void DrawTerrain(RenderContext& context, std::unique_ptr<StreamingScene>& scene, Renderer3D& draw, Camera3D& camera,
-                     bool manual, float distance)
+                     bool manual, float distance, std::span<const SceneObject> objects)
     {
         if (!scene)
         {
@@ -159,6 +160,19 @@ namespace FlintEngine::Samples
         }
 
         draw.camera.verticalFov = camera.verticalFov;
-        scene->Draw(draw, camera.View(), context.GetSettings().streaming);
+        auto _view = camera.View();
+        if (!objects.empty())
+        {
+            const auto _terrain = std::ranges::find_if(objects, [](const SceneObject& object)
+            {
+                return object.component == "Terrain";
+            });
+            if (_terrain == objects.end())
+            {
+                return;
+            }
+            _view = _view.MultiplyAffine(ProjectModel(_terrain->transform, 0, 0, { 19.2f, 10.8f, 1 }));
+        }
+        scene->Draw(draw, _view, context.GetSettings().streaming);
     }
 }

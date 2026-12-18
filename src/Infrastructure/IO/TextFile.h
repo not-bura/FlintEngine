@@ -5,5 +5,5 @@
 namespace FlintEngine::IO
 {
     Path ExecutableDirectory();
-    Utf8Text ReadText(const Path& path);
+    UTF8Text ReadText(const Path& path);
 }

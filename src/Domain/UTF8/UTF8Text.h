@@ -6,15 +6,16 @@
 namespace FlintEngine
 {
     // NOTE: Owns UTF-8 bytes. Borrowed views cannot outlive the owner.
-    class Utf8Text
+    class UTF8Text
     {
+    private:
         std::string m_bytes;
 
     public:
-        Utf8Text() = default;
-        explicit Utf8Text(std::string bytes);
-        auto operator<=>(const Utf8Text&) const = default;
-        bool operator==(const Utf8Text&) const = default;
+        UTF8Text() = default;
+        explicit UTF8Text(std::string bytes);
+        auto operator<=>(const UTF8Text&) const = default;
+        bool operator==(const UTF8Text&) const = default;
 
         bool operator==(std::string_view text) const noexcept
         {
@@ -33,9 +34,9 @@ namespace FlintEngine
 
         std::string_view View() const&& = delete;
 
-        Utf8Text operator+(const Utf8Text& other) const
+        UTF8Text operator+(const UTF8Text& other) const
         {
-            return Utf8Text(m_bytes + other.m_bytes);
+            return UTF8Text(m_bytes + other.m_bytes);
         }
     };
 }

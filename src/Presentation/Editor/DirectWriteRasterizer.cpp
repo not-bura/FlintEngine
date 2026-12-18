@@ -21,6 +21,7 @@ namespace FlintEngine::Editor
     // NOTE: The layout owns shaping, font fallback and trimming. Only coverage enters the GPU atlas.
     class GlyphSink final : public IDWriteTextRenderer
     {
+    private:
         IDWriteFactory& m_factory;
         TextMask& m_mask;
 
@@ -119,6 +120,7 @@ namespace FlintEngine::Editor
 
     class DirectWriteRasterizer final : public TextRasterizer
     {
+    private:
         ComPtr<IDWriteFactory> m_factory;
         ComPtr<IDWriteTextFormat> m_format;
 

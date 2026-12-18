@@ -9,15 +9,15 @@ namespace FlintEngine::Editor
         : m_storage(storage)
     {
         auto& _keys = At(Layer::Default).keys;
-        _keys[Utf8Text("new-project")].emplace_back("Ctrl+N");
-        _keys[Utf8Text("open-project")].emplace_back("Ctrl+O");
-        _keys[Utf8Text("save-project")].emplace_back("Ctrl+S");
-        _keys[Utf8Text("save-as")].emplace_back("Ctrl+Shift+S");
-        _keys[Utf8Text("reload")].emplace_back("F5");
-        _keys[Utf8Text("undo")].emplace_back("Ctrl+Z");
-        _keys[Utf8Text("redo")].emplace_back("Ctrl+Y");
-        _keys[Utf8Text("undo")].emplace_back("MouseBack");
-        _keys[Utf8Text("redo")].emplace_back("MouseForward");
+        _keys[UTF8Text("new-project")].emplace_back("Ctrl+N");
+        _keys[UTF8Text("open-project")].emplace_back("Ctrl+O");
+        _keys[UTF8Text("save-project")].emplace_back("Ctrl+S");
+        _keys[UTF8Text("save-as")].emplace_back("Ctrl+Shift+S");
+        _keys[UTF8Text("reload")].emplace_back("F5");
+        _keys[UTF8Text("undo")].emplace_back("Ctrl+Z");
+        _keys[UTF8Text("redo")].emplace_back("Ctrl+Y");
+        _keys[UTF8Text("undo")].emplace_back("MouseBack");
+        _keys[UTF8Text("redo")].emplace_back("MouseForward");
     }
 
     Shortcuts::Settings& Shortcuts::At(Layer layer)
@@ -48,16 +48,16 @@ namespace FlintEngine::Editor
             m_user = m_empty;
             if (!_personal.Empty())
             {
-                ReadUser(Path::FromUtf8(_personal.ToUtf8() + Utf8Text(".state")));
+                ReadUser(Path::FromUTF8(_personal.ToUTF8() + UTF8Text(".state")));
             }
             return;
         }
-        Load(Layer::Project, Path::FromUtf8(file.ToUtf8() + Utf8Text(".shortcuts")));
+        Load(Layer::Project, Path::FromUTF8(file.ToUTF8() + UTF8Text(".shortcuts")));
         if (!_personal.Empty())
         {
-            const auto _folder = Path::FromUtf8(file.ToUtf8() + Utf8Text(".user"));
+            const auto _folder = Path::FromUTF8(file.ToUTF8() + UTF8Text(".user"));
             const auto _sid = _personal.Parent().Stem();
-            ReadUser(_folder.Join(_sid.Empty() ? _personal.Stem() : _sid).Join(Utf8Text("Shortcuts.cfg")));
+            ReadUser(_folder.Join(_sid.Empty() ? _personal.Stem() : _sid).Join(UTF8Text("Shortcuts.cfg")));
         }
     }
 
@@ -78,7 +78,7 @@ namespace FlintEngine::Editor
             }
             else if (tag == "mute" && (input >> _id >> _key))
             {
-                _entry.muted.emplace(Utf8Text(_id), Utf8Text(_key));
+                _entry.muted.emplace(UTF8Text(_id), UTF8Text(_key));
             }
             else if ((tag == "ignore" || tag == "except") && (input >> _id))
             {
@@ -131,7 +131,7 @@ namespace FlintEngine::Editor
             {
                 if (_tag == "base" && (_in >> _id))
                 {
-                    const Utf8Text _command(_id);
+                    const UTF8Text _command(_id);
                     if (const auto* _base = Get(Layer::Default, _command))
                     {
                         _next.keys.emplace(_command, *_base);
@@ -144,7 +144,7 @@ namespace FlintEngine::Editor
                     {
                         throw std::runtime_error("Invalid shortcut assignment");
                     }
-                    const Utf8Text _command(_id);
+                    const UTF8Text _command(_id);
                     auto [_entry, _inserted] = _next.keys.try_emplace(_command);
                     auto& _list = _entry->second;
                     if (_inserted && _tag != "bind")
@@ -154,7 +154,7 @@ namespace FlintEngine::Editor
                             _list = *_base;
                         }
                     }
-                    const Utf8Text _binding(_key);
+                    const UTF8Text _binding(_key);
                     if (_tag == "drop")
                     {
                         std::erase(_list, _binding);
@@ -194,7 +194,7 @@ namespace FlintEngine::Editor
         if (layer == Layer::Personal)
         {
             // NOTE: Keep legacy preferences when the combined file is rewritten as bindings only.
-            const auto _state = Path::FromUtf8(_settings.path.ToUtf8() + Utf8Text(".state"));
+            const auto _state = Path::FromUTF8(_settings.path.ToUTF8() + UTF8Text(".state"));
             if (!m_storage.Exists(_state) &&
                 std::ranges::any_of(
                     m_empty, [](const Preferences& entry)
@@ -246,7 +246,7 @@ namespace FlintEngine::Editor
                 _out << (_delta ? "add " : "bind ") << id.View() << ' ' << keys[i].View() << '\n';
             }
         }
-        m_storage.Write(_settings.path, Utf8Text(_out.str()), true);
+        m_storage.Write(_settings.path, UTF8Text(_out.str()), true);
     }
 
     void Shortcuts::SaveUser(const Path& path, const UserSettings& settings) const
@@ -273,7 +273,7 @@ namespace FlintEngine::Editor
                 _out << "mute " << i << ' ' << id.View() << ' ' << key.View() << '\n';
             }
         }
-        m_storage.Write(path, Utf8Text(_out.str()), true);
+        m_storage.Write(path, UTF8Text(_out.str()), true);
     }
 
     void Shortcuts::CommitUser(UserSettings next)
@@ -292,25 +292,25 @@ namespace FlintEngine::Editor
         return Available(layer) && m_user.at(static_cast<ui4>(layer)).enabled;
     }
 
-    bool Shortcuts::Ignored(Layer layer, const Utf8Text& id) const
+    bool Shortcuts::Ignored(Layer layer, const UTF8Text& id) const
     {
         return !Enabled(layer, id);
     }
 
-    bool Shortcuts::Enabled(Layer layer, const Utf8Text& id) const
+    bool Shortcuts::Enabled(Layer layer, const UTF8Text& id) const
     {
         const auto& _flags = m_user.at(static_cast<ui4>(layer));
         return Available(layer) && (_flags.enabled != _flags.exceptions.contains(id));
     }
 
-    const Shortcuts::Keys* Shortcuts::Get(Layer layer, const Utf8Text& id) const
+    const Shortcuts::Keys* Shortcuts::Get(Layer layer, const UTF8Text& id) const
     {
         const auto& _keys = At(layer).keys;
         const auto _found = _keys.find(id);
         return _found == _keys.end() ? nullptr : &_found->second;
     }
 
-    std::optional<Shortcuts::Layer> Shortcuts::ActiveLayer(const Utf8Text& id) const
+    std::optional<Shortcuts::Layer> Shortcuts::ActiveLayer(const UTF8Text& id) const
     {
         for (auto layer : Layers)
         {
@@ -322,12 +322,12 @@ namespace FlintEngine::Editor
         return {};
     }
 
-    bool Shortcuts::Muted(Layer layer, const Utf8Text& id, const Utf8Text& key) const
+    bool Shortcuts::Muted(Layer layer, const UTF8Text& id, const UTF8Text& key) const
     {
         return m_user.at(static_cast<ui4>(layer)).muted.contains({ id, key });
     }
 
-    bool Shortcuts::Conflict(Layer layer, const Utf8Text& id, const Utf8Text& key) const
+    bool Shortcuts::Conflict(Layer layer, const UTF8Text& id, const UTF8Text& key) const
     {
         for (auto scope : Layers)
         {
@@ -347,7 +347,7 @@ namespace FlintEngine::Editor
         return false;
     }
 
-    Shortcuts::Keys Shortcuts::ActiveKeys(const Utf8Text& id) const
+    Shortcuts::Keys Shortcuts::ActiveKeys(const UTF8Text& id) const
     {
         Keys _result;
         if (const auto _layer = ActiveLayer(id))
@@ -372,7 +372,7 @@ namespace FlintEngine::Editor
         CommitUser(std::move(_next));
     }
 
-    void Shortcuts::Toggle(Layer layer, const Utf8Text& id)
+    void Shortcuts::Toggle(Layer layer, const UTF8Text& id)
     {
         auto _next = m_user;
         auto& _exceptions = _next.at(static_cast<ui4>(layer)).exceptions;
@@ -383,7 +383,7 @@ namespace FlintEngine::Editor
         CommitUser(std::move(_next));
     }
 
-    void Shortcuts::ToggleKey(Layer layer, const Utf8Text& id, const Utf8Text& key)
+    void Shortcuts::ToggleKey(Layer layer, const UTF8Text& id, const UTF8Text& key)
     {
         auto _next = m_user;
         auto& _muted = _next.at(static_cast<ui4>(layer)).muted;
@@ -394,7 +394,7 @@ namespace FlintEngine::Editor
         CommitUser(std::move(_next));
     }
 
-    void Shortcuts::Assign(Layer layer, const Utf8Text& id, std::optional<Utf8Text> key)
+    void Shortcuts::Assign(Layer layer, const UTF8Text& id, std::optional<UTF8Text> key)
     {
         if (!key)
         {
@@ -404,7 +404,7 @@ namespace FlintEngine::Editor
         Store(layer, id, key->Empty() ? Keys{} : Keys{ *key });
     }
 
-    void Shortcuts::EditKey(Layer layer, const Utf8Text& id, size index, std::optional<Utf8Text> key)
+    void Shortcuts::EditKey(Layer layer, const UTF8Text& id, size index, std::optional<UTF8Text> key)
     {
         const auto* _old = Get(layer, id);
         auto _list = _old ? *_old : Keys{};
@@ -438,7 +438,7 @@ namespace FlintEngine::Editor
         Store(layer, id, _list.empty() ? std::nullopt : std::optional{ std::move(_list) });
     }
 
-    void Shortcuts::Store(Layer layer, const Utf8Text& id, std::optional<Keys> key)
+    void Shortcuts::Store(Layer layer, const UTF8Text& id, std::optional<Keys> key)
     {
         if (layer == Layer::Default || !Available(layer))
         {

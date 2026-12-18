@@ -1,0 +1,39 @@
+#include "Application/Editor/SampleMode.h"
+#include "Infrastructure/IO/TextFile.h"
+#include "WorkspaceFile.h"
+
+using namespace FlintEngine;
+using namespace FlintEngine::Editor;
+
+int main()
+{
+    const auto _source = LoadLayout(DefaultLayout());
+    for (size i = 0; i < SampleComponents.size(); ++i)
+    {
+        const std::string _name(SampleComponents[i].substr(7));
+        const auto _file = Path::FromUTF8(UTF8Text(PROJECT_ROOT + _name + "/" + _name + ".flint"));
+        const auto _loaded = SceneSession::Restore(IO::ReadText(_file));
+        auto _copy = SceneSession::Restore(_loaded.Snapshot());
+        if (SampleMode(_copy) != static_cast<int>(i) + 2 || _copy.Snapshot() != _loaded.Snapshot())
+        {
+            return 10 + static_cast<int>(i);
+        }
+        Workspace _view(_source, _copy);
+        _view.Arrange({ 0, 0, 1280, 800 });
+        for (const auto panel : _view.docking.Panels())
+        {
+            const auto _id = _source->Get(_source->elements[panel.value].id);
+            if (_id == "game" || _id == "scene")
+            {
+                _view.docking.Select(panel);
+                _view.Arrange({ 0, 0, 1280, 800 });
+                const auto _r = _view.ViewportBounds(panel, _id == "game");
+                if (_r.width <= 0 || _r.height <= 0)
+                {
+                    return 2;
+                }
+            }
+        }
+    }
+    return 0;
+}

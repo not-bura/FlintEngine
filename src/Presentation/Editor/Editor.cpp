@@ -1,4 +1,5 @@
 #include "EditorHost.h"
+#include "VulkanViewport.h"
 #include "ShortcutPanel.h"
 #include "Win32Shortcuts.h"
 #include "Infrastructure/IO/TextFile.h"
@@ -18,7 +19,10 @@ namespace FlintEngine::Editor
     struct EditorHost::Impl
     {
         void (*onClosed)() = nullptr;
+        std::function<void(PlaybackCommand)> onPlayback;
         SceneSession session = SceneSession::Empty();
+        GamePlayback playback;
+        ULONGLONG lastFrame = 0;
         std::shared_ptr<Panels> panels = std::make_shared<Panels>();
         FlintEngine::IO::ProjectFiles files;
         Shortcuts shortcuts{ files };
@@ -26,8 +30,18 @@ namespace FlintEngine::Editor
         std::unique_ptr<ProjectSession> project;
         std::unique_ptr<FlintEngine::Editor::Workspace> workspace;
 
+        struct ProjectTab
+        {
+            std::shared_ptr<const UTF8Text> title;
+            si4 width = 0;
+            Rect bounds{};
+        };
+        std::vector<ProjectTab> projectTabs;
+        std::unique_ptr<TextRasterizer> tabText;
+
         HWND mainWindow{};
         std::shared_ptr<const Definition> definition;
+        static constexpr UINT arrangeAfterPress = WM_APP + 1;
         static constexpr LONG captionButtonWidth = Docking::CaptionButtonWidth;
         enum class CaptionButton
         {
@@ -39,12 +53,14 @@ namespace FlintEngine::Editor
 
         struct Caption
         {
+            std::map<ui4, std::unique_ptr<VulkanViewport>> viewports;
             std::unique_ptr<EditorRenderer> renderer;
             DrawCommandBuffer commands;
+            std::optional<ScrollBar> scrollDrag;
+            si4 grabOffset = 0;
             bool failed = false;
             CaptionButton hover = CaptionButton::None;
             CaptionButton pressed = CaptionButton::None;
-            Index closePressed{};
             wchar_t highSurrogate = 0;
         };
         Caption mainCaption;
@@ -57,18 +73,150 @@ namespace FlintEngine::Editor
             std::vector<Index> titles;
 
             Floating(Index panel, Impl& host)
-                : view(host.definition, host.session, host.panels)
+                : view(host.definition, host.playback.Current(host.session), host.panels)
             {
+                host.MeasureTabs(view, *host.definition);
                 view.docking.Isolate(panel);
             }
         };
         std::vector<std::unique_ptr<Floating>> floating;
+
+        void ArrangeProjects(const Tree& tree)
+        {
+            auto _area = tree.BoundsOf("projectTabs");
+            const bool _empty = !project || (project->Count() == 1 && project->File().Empty() && !session.Active());
+            projectTabs.resize(_empty ? 0 : project->Count());
+            si8 _total = 0;
+            for (size i = 0; i < projectTabs.size(); ++i)
+            {
+                auto& _tab = projectTabs[i];
+                const auto& _file = project->File(i);
+                const bool _dirty = project->Dirty(i);
+                auto _name = _file.Empty() ? UTF8Text("Untitled") : _file.Stem();
+                if (_dirty)
+                {
+                    _name = _name + UTF8Text(" *");
+                }
+                if (!_tab.title || *_tab.title != _name)
+                {
+                    _tab.title = std::make_shared<const UTF8Text>(std::move(_name));
+                    _tab.width = tabText->Rasterize(_tab.title->View(), 1024).width + 24;
+                }
+                _total += _tab.width;
+            }
+            for (auto& tab : projectTabs)
+            {
+                const auto _width = _total <= _area.width
+                                        ? tab.width
+                                        : static_cast<si4>(_area.width * static_cast<si8>(tab.width) / _total);
+                tab.bounds = { _area.x, _area.y, _width, _area.height };
+                _area.x += _width;
+                _area.width -= _width;
+                _total -= tab.width;
+            }
+        }
+
+        void EmitProjects(DrawCommandBuffer& buffer, const Tree& tree) const
+        {
+            for (size i = 0; i < projectTabs.size(); ++i)
+            {
+                const auto& _tab = projectTabs[i];
+                const bool _active = i == project->ActiveTab();
+                buffer.Add(_tab.bounds, tree.StyleOf(_active ? "dockTabActive" : "dockTab"), _tab.title);
+                if (_active)
+                {
+                    auto _line = _tab.bounds;
+                    _line.height = std::min(_line.height, Docking::AccentHeight);
+                    buffer.Add(_line, tree.StyleOf("dockAccent"));
+                }
+            }
+        }
+
+        void ShowGame()
+        {
+            const auto _select = [this](Workspace& view)
+            {
+                for (auto panel : view.docking.Panels())
+                {
+                    const auto _type = view.docking.TypeOf(panel);
+                    if (definition->Get(definition->elements[_type.value].id) == "game" && view.docking.Select(panel))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            };
+            if (_select(*workspace))
+            {
+                return;
+            }
+            for (auto& item : floating)
+            {
+                if (_select(item->view))
+                {
+                    ShowWindow(item->window, SW_RESTORE);
+                    return;
+                }
+            }
+            for (auto panel : workspace->docking.AllPanels())
+            {
+                if (definition->Get(definition->elements[panel.value].id) == "game")
+                {
+                    workspace->docking.Restore(panel);
+                    workspace->docking.Select(panel);
+                    return;
+                }
+            }
+        }
+
+        void SyncViewports(HWND window, Workspace& view, Caption& caption)
+        {
+            const auto _panels = view.docking.Panels();
+            std::erase_if(caption.viewports, [&](const auto& entry)
+                          { return std::ranges::find(_panels, Index{ entry.first }) == _panels.end(); });
+            for (auto panel : _panels)
+            {
+                const auto _type = view.docking.TypeOf(panel);
+                const auto _id = definition->Get(definition->elements[_type.value].id);
+                const bool _game = _id == "game";
+                if (!_game && _id != "scene")
+                {
+                    continue;
+                }
+                const auto _bounds = view.ViewportBounds(panel, _game);
+                auto& _viewport = caption.viewports[panel.value];
+                if (!_viewport && _bounds.width > 0 && _bounds.height > 0 && session.Active())
+                {
+                    _viewport = std::make_unique<VulkanViewport>(
+                        window, _game,
+                        [this](size index)
+                        {
+                            auto& _scene = playback.Current(session);
+                            if (_scene.Active() && index < _scene.Objects().size())
+                            {
+                                _scene.Select(index);
+                                UpdateViews();
+                            }
+                        },
+                        [this](const UTF8Text& error) { panels->Log(error); });
+                }
+                if (_viewport)
+                {
+                    _viewport->Sync(_bounds, session, playback);
+                    _viewport->RevealDropOutline(view.docking.DropPreview());
+                }
+            }
+        }
 
         void Arrange(HWND window, Workspace& view)
         {
             RECT _rect{};
             GetClientRect(window, &_rect);
             view.Arrange({ 0, 0, static_cast<si4>(_rect.right), static_cast<si4>(_rect.bottom) });
+            if (window == mainWindow)
+            {
+                ArrangeProjects(view.tree);
+            }
             InvalidateRect(window, nullptr, FALSE);
         }
 
@@ -98,7 +246,7 @@ namespace FlintEngine::Editor
                         {
                             _title += "  |  ";
                         }
-                        _title += definition->Get(definition->elements[panel.value].text);
+                        _title += definition->Get(definition->elements[workspace->docking.TypeOf(panel).value].text);
                     }
                     const auto _caption = ToWide(_title);
                     SetWindowTextW(item->window, _caption.c_str());
@@ -107,42 +255,52 @@ namespace FlintEngine::Editor
             }
         }
 
-        void CloseFloating(Floating& item, bool restore)
+        void CloseFloating(Floating& item)
         {
             CancelPreview();
-            if (restore)
-            {
-                for (auto panel : item.view.docking.Panels())
-                {
-                    workspace->docking.Restore(panel);
-                }
-            }
             const auto _window = item.window;
             DestroyWindow(_window);
             std::erase_if(floating, [=](const auto& entry) { return entry->window == _window; });
-            if (restore)
-            {
-                Arrange(mainWindow, *workspace);
-            }
         }
 
         void CloseAll()
         {
             while (!floating.empty())
             {
-                CloseFloating(*floating.back(), false);
+                CloseFloating(*floating.back());
+            }
+        }
+
+        bool IsTool(Index panel) const
+        {
+            if (panel == Index{})
+            {
+                return false;
+            }
+            const auto _id = definition->Get(definition->elements[workspace->docking.TypeOf(panel).value].id);
+            return _id == "shortcuts" || _id == "layout" || _id == "package";
+        }
+
+        void HideTools()
+        {
+            for (auto panel : workspace->docking.AllPanels())
+            {
+                if (IsTool(panel))
+                {
+                    workspace->docking.Detach(panel);
+                }
             }
         }
 
         RECT FloatingBounds(Index panel, POINT point, Workspace& source, HWND moving = nullptr)
         {
-            const auto _bounds = source.tree.Bounds(panel);
+            const auto _bounds = source.docking.ContentBounds(source.tree, panel);
             MONITORINFO _monitor{ sizeof(MONITORINFO) };
             GetMonitorInfoW(MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST), &_monitor);
             const auto& _work = _monitor.rcWork;
             LONG _width = std::clamp(_bounds.width + 16, 360, 1000);
             LONG _height = std::clamp(_bounds.height + Docking::FloatingHeaderHeight, 320, 800);
-            if (panel == shortcutPanel.Panel() && !_bounds.width)
+            if (IsTool(panel) && !_bounds.width)
             {
                 _width = 1000;
                 _height = 680;
@@ -164,9 +322,32 @@ namespace FlintEngine::Editor
         Caption ghostCaption;
         HWND menuWindow{};
         Caption menuCaption;
+        HWND subWindow{};
+        Caption subCaption;
+        TabMenu tabMenu;
+        HWND tabOwner{};
+        Index tabTarget{}, clickedTab{};
+        POINT tabAnchor{};
+        std::optional<size> clickedProject;
+        std::vector<Index> tabChoices;
+        std::vector<Index> listedTabs;
+        si4 tabPosition = -1;
+        si4 tabCount = 0;
+
+        Action windowBranch = Action::None;
+
+        void HideBranch()
+        {
+            windowBranch = Action::None;
+            if (subWindow)
+            {
+                ShowWindow(subWindow, SW_HIDE);
+            }
+        }
 
         void HideMenu()
         {
+            HideBranch();
             workspace->menu.Close(workspace->tree);
             if (menuWindow)
             {
@@ -230,6 +411,16 @@ namespace FlintEngine::Editor
             POINT _local{ _x, _y };
             ScreenToClient(mainWindow, &_local);
             _menu.PositionPopup(_local.x, _local.y);
+            Rect _parent{};
+            const auto _branch = _menu.Branch(_parent);
+            HideBranch();
+            if (_branch != Action::None)
+            {
+                _parent.x += _x - _local.x;
+                _parent.y += _y - _local.y;
+                OpenWindowBranch(_branch, _parent,
+                                 { _work.left, _work.top, _work.right - _work.left, _work.bottom - _work.top });
+            }
             menuCaption.commands.source = definition;
             _menu.EmitPopup(menuCaption.commands, workspace->tree, shortcuts);
             SetWindowPos(menuWindow, HWND_TOP, _x, _y, _size.cx, _size.cy,
@@ -255,13 +446,17 @@ namespace FlintEngine::Editor
 
         LRESULT HandlePopup(HWND window, UINT message, WPARAM key, LPARAM data)
         {
-            auto& _caption = window == menuWindow ? menuCaption : ghostCaption;
+            auto& _caption = window == menuWindow ? menuCaption : window == subWindow ? subCaption : ghostCaption;
             if (message == WM_DESTROY)
             {
                 _caption = {};
                 if (window == menuWindow)
                 {
                     menuWindow = nullptr;
+                }
+                if (window == subWindow)
+                {
+                    subWindow = nullptr;
                 }
                 return 0;
             }
@@ -309,11 +504,12 @@ namespace FlintEngine::Editor
         {
             if (!ghost)
             {
-                const auto _title = ToWide(definition->Get(definition->elements[panel.value].text));
+                const auto _title =
+                    ToWide(definition->Get(definition->elements[workspace->docking.TypeOf(panel).value].text));
                 // NOTE: Mouse hit testing must reach the dock target underneath the preview.
                 ghost = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
-                                          L"FlintDetachPreview", _title.c_str(), WS_POPUP, 0, 0, 0, 0, mainWindow,
-                                          nullptr, GetModuleHandleW(nullptr), this);
+                                        L"FlintDetachPreview", _title.c_str(), WS_POPUP, 0, 0, 0, 0, mainWindow,
+                                        nullptr, GetModuleHandleW(nullptr), this);
                 if (!ghost)
                 {
                     return;
@@ -329,7 +525,8 @@ namespace FlintEngine::Editor
                 _border.background = _preview.color;
                 _buffer.Add({ 0, 0, _w, _h }, _border);
                 _buffer.Add({ 1, 1, _w - 2, _h - 2 }, _preview);
-                _buffer.Add(_header, workspace->tree.StyleOf("menubar"), definition->elements[panel.value].text);
+                _buffer.Add(_header, workspace->tree.StyleOf("menubar"),
+                            definition->elements[workspace->docking.TypeOf(panel).value].text);
             }
             SetWindowPos(ghost, HWND_TOP, bounds.left, bounds.top, bounds.right - bounds.left,
                          bounds.bottom - bounds.top, SWP_NOACTIVATE | SWP_SHOWWINDOW);
@@ -340,7 +537,7 @@ namespace FlintEngine::Editor
             auto _item = std::make_unique<Floating>(panel, *this);
             const auto _r = FloatingBounds(panel, point, source);
             const auto _window =
-                CreateWindowW(L"FlintEditor", L"Flint Editor", WS_OVERLAPPEDWINDOW, _r.left, _r.top, _r.right - _r.left,
+                CreateWindowW(L"FlintEditor", L"Flint Editor", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, _r.left, _r.top, _r.right - _r.left,
                               _r.bottom - _r.top, mainWindow, nullptr, GetModuleHandleW(nullptr), _item.get());
             if (!_window)
             {
@@ -382,7 +579,8 @@ namespace FlintEngine::Editor
 
         Destination DestinationAt(POINT screen)
         {
-            const auto _hit = WindowFromPoint(screen);
+            // NOTE: Vulkan viewports are child windows. Keep floating docks distinct from their owner.
+            const auto _hit = GetAncestor(WindowFromPoint(screen), GA_ROOT);
             const auto _visible = IsWindowVisible(mainWindow);
             for (const auto& item : floating)
             {
@@ -490,9 +688,22 @@ namespace FlintEngine::Editor
             }
             if (sourceWindow && _source.Panels().empty())
             {
-                CloseFloating(*sourceWindow, false);
+                CloseFloating(*sourceWindow);
             }
             UpdateViews();
+        }
+
+        void MeasureTabs(Workspace& view, const Definition& source)
+        {
+            if (!tabText)
+            {
+                tabText = CreateDirectWriteRasterizer();
+            }
+            for (auto panel : view.docking.AllPanels())
+            {
+                const auto _title = source.Get(source.elements[panel.value].text);
+                view.docking.SetTitleWidth(panel, tabText->Rasterize(_title, 1024).width);
+            }
         }
 
         bool Reload(HWND window)
@@ -501,18 +712,52 @@ namespace FlintEngine::Editor
             {
                 auto _def = LoadLayout(DefaultLayout());
                 auto _next = std::make_unique<Workspace>(_def, session, panels);
-                panels->Log(Utf8Text("Editor layouts loaded"));
+                MeasureTabs(*_next, *_def);
+                _next->onPlayback = [this](PlaybackCommand command)
+                {
+                    if (onPlayback)
+                    {
+                        onPlayback(command);
+                        return;
+                    }
+                    playback.Command(command, session);
+                    auto& _scene = playback.Current(session);
+                    workspace->UseSession(_scene);
+                    for (auto& item : floating)
+                    {
+                        item->view.UseSession(_scene);
+                    }
+                    if (playback.scene.Active() && !playback.paused)
+                    {
+                        lastFrame = GetTickCount64();
+                        SetTimer(mainWindow, 2, 16, nullptr);
+                    }
+                    else
+                    {
+                        KillTimer(mainWindow, 2);
+                    }
+                    if (command == PlaybackCommand::Play)
+                    {
+                        ShowGame();
+                    }
+                    UpdateViews();
+                };
+                if (workspace)
+                {
+                    workspace->StopPlayback();
+                }
+                panels->Log(UTF8Text("Editor layouts loaded"));
                 CloseAll();
                 definition = _def;
                 workspace = std::move(_next);
                 shortcutPanel.Refresh(workspace->menu, *definition);
-                workspace->docking.Detach(shortcutPanel.Panel());
+                HideTools();
                 UpdateViews();
                 return true;
             }
             catch (const std::exception& error)
             {
-                panels->Log(Utf8Text("Layout reload failed"), true);
+                panels->Log(UTF8Text("Layout reload failed"), true);
                 MessageBoxA(window, error.what(), "Workspace.ui", MB_ICONERROR);
                 return false;
             }
@@ -544,13 +789,13 @@ namespace FlintEngine::Editor
             }
             if (action == Action::CloseProject)
             {
-                project->Open({});
+                project->Close();
                 return;
             }
             if (action == Action::SaveProject && !project->File().Empty())
             {
                 project->Save(project->File());
-                panels->Log(Utf8Text("Saved project"));
+                panels->Log(UTF8Text("Saved project"));
                 return;
             }
 
@@ -588,11 +833,275 @@ namespace FlintEngine::Editor
             else
             {
                 project->Save(_file, _create);
-                panels->Log(Utf8Text(_create ? "Created project" : "Saved project"));
+                panels->Log(UTF8Text(_create ? "Created project" : "Saved project"));
             }
         }
 
-        void Dispatch(Command command)
+        void CloseTabMenu()
+        {
+            const auto _owner = tabOwner;
+            tabOwner = nullptr;
+            if (subWindow)
+            {
+                ShowWindow(subWindow, SW_HIDE);
+            }
+            if (menuWindow)
+            {
+                ShowWindow(menuWindow, SW_HIDE);
+            }
+            if (_owner && GetCapture() == _owner)
+            {
+                ReleaseCapture();
+            }
+        }
+
+        void DrawTabMenu()
+        {
+            for (bool child : { false, true })
+            {
+                if (!child && windowBranch != Action::None)
+                {
+                    continue;
+                }
+                auto& _window = child ? subWindow : menuWindow;
+                if (child && !tabMenu.Expanded())
+                {
+                    if (_window)
+                    {
+                        ShowWindow(_window, SW_HIDE);
+                    }
+                    break;
+                }
+                const auto _r = child ? tabMenu.submenu : tabMenu.root;
+                if (!_window)
+                {
+                    _window = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"FlintMenuPopup",
+                                              child ? L"Flint Submenu" : L"Flint Menu", WS_POPUP, _r.x, _r.y, _r.width,
+                                              _r.height, mainWindow, nullptr, GetModuleHandleW(nullptr), this);
+                    if (!_window)
+                    {
+                        CloseTabMenu();
+                        return;
+                    }
+                }
+                auto& _commands = child ? subCaption.commands : menuCaption.commands;
+                _commands.source = definition;
+                tabMenu.Emit(_commands, workspace->tree, child);
+                SetWindowPos(_window, HWND_TOP, _r.x, _r.y, _r.width, _r.height,
+                             SWP_NOACTIVATE | (IsWindowVisible(tabOwner ? tabOwner : mainWindow) ? SWP_SHOWWINDOW : 0));
+                InvalidateRect(_window, nullptr, FALSE);
+            }
+        }
+
+        void OpenTabMenu(HWND window, POINT point, std::vector<UTF8Text> names, bool close, bool fold = false,
+                         std::vector<UTF8Text> list = {})
+        {
+            ClientToScreen(window, &point);
+            MONITORINFO _monitor{ sizeof(MONITORINFO) };
+            if (!GetMonitorInfoW(MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST), &_monitor))
+            {
+                return;
+            }
+            const auto& _r = _monitor.rcWork;
+            tabMenu.Open(workspace->tree, { _r.left, _r.top, _r.right - _r.left, _r.bottom - _r.top }, point.x, point.y,
+                         std::move(names), close, fold, tabPosition, tabCount, std::move(list));
+            tabOwner = window;
+            SetCapture(window);
+            DrawTabMenu();
+        }
+
+        bool DockMenu(HWND window, POINT point, Workspace& view)
+        {
+            auto& _dock = view.docking;
+            tabCount = 0;
+            tabPosition = -1;
+            listedTabs.clear();
+            clickedTab = {};
+            tabAnchor = point;
+            tabTarget = {};
+            if (_dock.HasControl(point.x, point.y) && !_dock.Busy())
+            {
+                OpenTabMenu(window, point, {}, false, true);
+                return true;
+            }
+            tabTarget = _dock.HeaderAt(point.x, point.y);
+            if (tabTarget == Index{} || _dock.Busy())
+            {
+                return false;
+            }
+            clickedTab = _dock.TabAt(point.x, point.y);
+            listedTabs = _dock.Tabs(tabTarget);
+            tabCount = static_cast<si4>(listedTabs.size());
+            if (clickedTab != Index{})
+            {
+                tabPosition =
+                    static_cast<si4>(std::find(listedTabs.begin(), listedTabs.end(), clickedTab) - listedTabs.begin());
+            }
+            std::vector<UTF8Text> _list;
+            for (auto panel : listedTabs)
+            {
+                const auto _title = definition->Get(definition->elements[_dock.TypeOf(panel).value].text);
+                _list.emplace_back(std::to_string(_list.size() + 1) + ".  " + std::string(_title));
+            }
+            std::vector<UTF8Text> _names;
+            tabChoices = _dock.AllPanels();
+            for (auto panel : tabChoices)
+            {
+                _names.emplace_back(std::string(definition->Get(definition->elements[panel.value].text)));
+            }
+            OpenTabMenu(window, point, std::move(_names), clickedTab != Index{}, _dock.CanDisableFold(tabTarget),
+                        std::move(_list));
+            return true;
+        }
+
+        std::vector<Index> OpenPanels() const
+        {
+            auto _open = workspace->docking.Panels();
+            for (const auto& item : floating)
+            {
+                const auto _panels = item->view.docking.Panels();
+                _open.insert(_open.end(), _panels.begin(), _panels.end());
+            }
+            return _open;
+        }
+
+        Index AvailablePanel(Index type) const
+        {
+            const auto _open = OpenPanels();
+            auto _panel = type;
+            while (std::find(_open.begin(), _open.end(), _panel) != _open.end())
+            {
+                _panel = workspace->docking.NextInstance(_panel);
+            }
+            return _panel;
+        }
+
+        void OpenWindowBranch(Action action, Rect parent, Rect work)
+        {
+            auto& _dock = workspace->docking;
+            tabChoices = action == Action::WindowAdd ? _dock.AllPanels() : OpenPanels();
+            if (tabChoices.empty())
+            {
+                return;
+            }
+            std::vector<UTF8Text> _labels;
+            for (auto panel : tabChoices)
+            {
+                const auto _type = _dock.TypeOf(panel);
+                auto _title = std::string(definition->Get(definition->elements[_type.value].text));
+                if (_type != panel)
+                {
+                    _title += " (" + std::to_string(1 + panel.value / definition->elements.size()) + ")";
+                }
+                _labels.emplace_back(std::move(_title));
+            }
+            windowBranch = action;
+            tabMenu.OpenChild(workspace->tree, work, parent, std::move(_labels));
+            DrawTabMenu();
+        }
+
+        void AcceptWindowBranch()
+        {
+            const auto _index = static_cast<size>(tabMenu.Choice() - 2);
+            if (_index >= tabChoices.size())
+            {
+                return;
+            }
+            const auto _panel = tabChoices[_index];
+            if (windowBranch == Action::WindowList)
+            {
+                Dispatch({ Action::ShowPanel, _panel });
+                return;
+            }
+            const auto _add = windowBranch == Action::WindowAdd;
+            HideMenu();
+            auto& _dock = workspace->docking;
+            if (_add)
+            {
+                const auto _instance = AvailablePanel(_panel);
+                if (_instance == _panel && IsTool(_panel))
+                {
+                    Dispatch({ Action::ShowPanel, _panel });
+                    return;
+                }
+                _dock.Restore(_instance);
+                _dock.Select(_instance);
+            }
+            else if (!_dock.Detach(_panel))
+            {
+                for (const auto& item : floating)
+                {
+                    if (item->view.docking.Detach(_panel))
+                    {
+                        if (item->view.docking.Panels().empty())
+                        {
+                            CloseFloating(*item);
+                        }
+                        break;
+                    }
+                }
+            }
+            UpdateViews();
+        }
+
+        void AcceptTabMenu(Workspace& view, Floating* owner)
+        {
+            const auto _choice = tabMenu.Choice();
+            if (!_choice)
+            {
+                tabMenu.Navigate(1, 0);
+                DrawTabMenu();
+                return;
+            }
+            CloseTabMenu();
+            if (tabMenu.Listing() && _choice >= 2 && static_cast<size>(_choice - 2) < listedTabs.size())
+            {
+                view.docking.Select(listedTabs[_choice - 2]);
+                UpdateViews();
+                return;
+            }
+            if (_choice == TabMenu::DisableFold)
+            {
+                view.docking.DisableFold(tabTarget, tabAnchor.x, tabAnchor.y);
+                UpdateViews();
+                return;
+            }
+            if (tabTarget == Index{})
+            {
+                if (_choice == 1)
+                {
+                    Dispatch({ Action::CloseProject }, clickedProject);
+                }
+                else
+                {
+                    Dispatch({ _choice == 2 ? Action::NewProject : Action::OpenProject });
+                }
+                return;
+            }
+            auto& _dock = view.docking;
+            if (_choice == 1 && clickedTab != Index{})
+            {
+                if (_dock.Detach(clickedTab) && owner && _dock.Panels().empty())
+                {
+                    CloseFloating(*owner);
+                }
+            }
+            else if (_choice < 0)
+            {
+                const auto _position = _choice == TabMenu::MoveFirst ? 0
+                                       : _choice == TabMenu::MoveLast
+                                           ? tabCount - 1
+                                           : tabPosition + (_choice == TabMenu::MoveLeft ? -1 : 1);
+                _dock.MoveTab(clickedTab, _position);
+            }
+            else if (_choice >= 2 && static_cast<size>(_choice - 2) < tabChoices.size())
+            {
+                _dock.AddTab(tabTarget, AvailablePanel(tabChoices[_choice - 2]));
+            }
+            UpdateViews();
+        }
+
+        void Dispatch(Command command, std::optional<size> tab = {})
         {
             HideMenu();
             if (command.action == Action::NewProject || command.action == Action::OpenProject ||
@@ -602,9 +1111,24 @@ namespace FlintEngine::Editor
                 try
                 {
                     const auto _previous = project ? project->File() : Path{};
-                    ProjectCommand(command.action);
+                    if (tab)
+                    {
+                        if (command.action == Action::CloseProject)
+                        {
+                            project->Close(*tab);
+                        }
+                        else
+                        {
+                            project->Select(*tab);
+                        }
+                    }
+                    else
+                    {
+                        ProjectCommand(command.action);
+                    }
                     if (project && _previous != project->File())
                     {
+                        workspace->StopPlayback();
                         try
                         {
                             shortcuts.SetProject(project->File());
@@ -618,7 +1142,7 @@ namespace FlintEngine::Editor
                 }
                 catch (const std::exception& error)
                 {
-                    panels->Log(Utf8Text("Project operation failed"), true);
+                    panels->Log(UTF8Text("Project operation failed"), true);
                     MessageBoxA(mainWindow, error.what(), "Flint Project", MB_ICONERROR);
                 }
             }
@@ -654,7 +1178,8 @@ namespace FlintEngine::Editor
                         }
                     }
                 }
-                if (_shortcuts && command.panel != Index{} && !workspace->docking.Select(command.panel))
+                if (command.action == Action::ShowPanel && IsTool(command.panel) &&
+                    !workspace->docking.Select(command.panel))
                 {
                     workspace->docking.Restore(command.panel);
                     RECT _frame{};
@@ -668,7 +1193,7 @@ namespace FlintEngine::Editor
                 }
                 if (command.action == Action::ResetLayout)
                 {
-                    workspace->docking.Detach(shortcutPanel.Panel());
+                    HideTools();
                 }
                 SetTimer(mainWindow, 1, 600, nullptr);
             }
@@ -678,7 +1203,7 @@ namespace FlintEngine::Editor
         si4 CaptionHeight(HWND window)
         {
             return window == mainWindow && workspace ? workspace->menu.HeaderHeight(workspace->tree)
-                                                         : Docking::FloatingHeaderHeight;
+                                                     : Docking::FloatingHeaderHeight;
         }
 
         CaptionButton ButtonAt(HWND window, POINT point)
@@ -718,7 +1243,8 @@ namespace FlintEngine::Editor
             }
             if (point.y < CaptionHeight(window) && ButtonAt(window, point) == CaptionButton::None)
             {
-                if (view && (floatingWindow ? view->docking.TabAt(point.x, point.y) ||
+                if (view && (floatingWindow ? view->docking.TabAt(point.x, point.y) != Index{} ||
+                                                  view->docking.ScrollButtonAt(point.x, point.y) ||
                                                   view->docking.HorizontalDivider(point.x, point.y).has_value()
                                             : view->menu.HeaderAt(view->tree, point.x, point.y)))
                 {
@@ -745,7 +1271,8 @@ namespace FlintEngine::Editor
                 if (button == item.hover)
                 {
                     item.commands.Add({ _left, 0, captionButtonWidth, CaptionHeight(window) },
-                                      button == CaptionButton::Close ? workspace->tree.StyleOf("captionClose") : _caption);
+                                      button == CaptionButton::Close ? workspace->tree.StyleOf("captionClose")
+                                                                     : _caption);
                 }
                 const si4 _x = _left + captionButtonWidth / 2;
                 const auto _y = CaptionHeight(window) / 2;
@@ -800,9 +1327,128 @@ namespace FlintEngine::Editor
             auto* _float = reinterpret_cast<Floating*>(GetWindowLongPtrW(window, 0));
             auto* _view = _float ? &_float->view : workspace.get();
             auto& _caption = _float ? _float->caption : mainCaption;
+            const auto _scrollRows = [this](Workspace& view, si4 x, si4 y, si4 delta)
+            {
+                auto& _content = view.ContentAt(x, y);
+                return _content.panels->Scroll(_content.tree, x, y, delta, playback.Current(session)) ||
+                       shortcutPanel.Scroll(_content.tree, x, y, delta) || _content.history.Scroll(x, y, delta);
+            };
             const POINT _point{ GET_X_LPARAM(data), GET_Y_LPARAM(data) };
+            if (windowBranch != Action::None && window == mainWindow)
+            {
+                if (message == WM_MOUSEMOVE || message == WM_LBUTTONDOWN)
+                {
+                    auto _screen = _point;
+                    ClientToScreen(window, &_screen);
+                    const auto _bounds = tabMenu.submenu;
+                    if (_screen.x >= _bounds.x && _screen.x < _bounds.x + _bounds.width && _screen.y >= _bounds.y &&
+                        _screen.y < _bounds.y + _bounds.height)
+                    {
+                        tabMenu.Move(_screen.x, _screen.y);
+                        if (message == WM_LBUTTONDOWN)
+                        {
+                            AcceptWindowBranch();
+                        }
+                        else
+                        {
+                            DrawTabMenu();
+                        }
+                        return 0;
+                    }
+                    if (tabMenu.Choice())
+                    {
+                        tabMenu.Navigate(-1, 0);
+                        DrawTabMenu();
+                    }
+                }
+                if (message == WM_MOUSEWHEEL)
+                {
+                    tabMenu.Scroll(GET_WHEEL_DELTA_WPARAM(key) > 0 ? -3 : 3);
+                    tabMenu.Move(_point.x, _point.y);
+                    DrawTabMenu();
+                    return 0;
+                }
+                if (message == WM_KEYDOWN)
+                {
+                    if (key == VK_RETURN && tabMenu.Choice())
+                    {
+                        AcceptWindowBranch();
+                        return 0;
+                    }
+                    if (key == VK_RIGHT || key == VK_RETURN ||
+                        (tabMenu.Choice() && (key == VK_LEFT || key == VK_UP || key == VK_DOWN)))
+                    {
+                        tabMenu.Navigate((key == VK_RIGHT || key == VK_RETURN) - (key == VK_LEFT),
+                                         (key == VK_DOWN) - (key == VK_UP));
+                        DrawTabMenu();
+                        return 0;
+                    }
+                }
+            }
+            if (tabOwner && window == tabOwner)
+            {
+                if (message == WM_CANCELMODE || message == WM_KILLFOCUS || message == WM_CAPTURECHANGED ||
+                    message == WM_MOVE || message == WM_SIZE || message == WM_CLOSE || message == WM_RBUTTONDOWN)
+                {
+                    CloseTabMenu();
+                }
+                else if (message == WM_MOUSEMOVE || message == WM_LBUTTONDOWN)
+                {
+                    auto _screen = _point;
+                    ClientToScreen(window, &_screen);
+                    const bool _inside = tabMenu.Move(_screen.x, _screen.y);
+                    if (message == WM_MOUSEMOVE)
+                    {
+                        DrawTabMenu();
+                    }
+                    else if (_inside)
+                    {
+                        AcceptTabMenu(*_view, _float);
+                    }
+                    else
+                    {
+                        CloseTabMenu();
+                    }
+                    return 0;
+                }
+                else if (message == WM_MOUSEWHEEL && tabMenu.Expanded())
+                {
+                    tabMenu.Scroll(GET_WHEEL_DELTA_WPARAM(key) > 0 ? -3 : 3);
+                    tabMenu.Move(_point.x, _point.y);
+                    DrawTabMenu();
+                    return 0;
+                }
+                else if (message == WM_MOUSEWHEEL || message == WM_LBUTTONDBLCLK || message == WM_SYSKEYDOWN)
+                {
+                    CloseTabMenu();
+                    return 0;
+                }
+                else if (message == WM_KEYDOWN)
+                {
+                    if (key == VK_ESCAPE)
+                    {
+                        CloseTabMenu();
+                    }
+                    else if (key == VK_RETURN)
+                    {
+                        AcceptTabMenu(*_view, _float);
+                    }
+                    else
+                    {
+                        tabMenu.Navigate((key == VK_RIGHT) - (key == VK_LEFT), (key == VK_DOWN) - (key == VK_UP));
+                        DrawTabMenu();
+                    }
+                    return 0;
+                }
+            }
             switch (message)
             {
+            case arrangeAfterPress:
+                if (_view)
+                {
+                    Arrange(window, *_view);
+                }
+                return 0;
             case WM_CREATE:
             {
                 const DWM_WINDOW_CORNER_PREFERENCE _corners = DWMWCP_ROUND;
@@ -826,6 +1472,17 @@ namespace FlintEngine::Editor
                 _limits.ptMinTrackSize = mainWindow && window != mainWindow ? POINT{ 350, 140 } : POINT{ 560, 320 };
                 return 0;
             }
+            case WM_NCRBUTTONUP:
+                if (_float && key == HTCAPTION)
+                {
+                    auto _client = _point;
+                    ScreenToClient(window, &_client);
+                    if (DockMenu(window, _client, *_view))
+                    {
+                        return 0;
+                    }
+                }
+                break;
             case WM_NCHITTEST:
                 return FrameHit(window, _point, _view, _float != nullptr);
             case WM_NCACTIVATE:
@@ -844,20 +1501,24 @@ namespace FlintEngine::Editor
             case WM_CANCELMODE:
             case WM_KILLFOCUS:
             case WM_CAPTURECHANGED:
-                if (_view && _view->Editing() && message != WM_CAPTURECHANGED)
+                if (_view && _view->EditView().Editing() && message != WM_CAPTURECHANGED)
                 {
                     _caption.highSurrogate = 0;
-                    _view->EndEdit(false);
+                    _view->EditView().EndEdit(false);
                     InvalidateRect(window, nullptr, FALSE);
                 }
                 if (workspace)
                 {
                     shortcutPanel.Cancel();
+                    _caption.scrollDrag.reset();
                     _caption.pressed = CaptionButton::None;
-                    _caption.closePressed = {};
-                    _view->docking.HoverClose({});
+                    _view->playbackHover = _view->playbackPressed = {};
                     CancelPreview();
                     _view->docking.End(true);
+                    if (message == WM_KILLFOCUS)
+                    {
+                        _view->docking.DismissOutside(-1, -1);
+                    }
                     if (workspace->menu.Open())
                     {
                         HideMenu();
@@ -875,6 +1536,12 @@ namespace FlintEngine::Editor
                     POINT _cursor{};
                     GetCursorPos(&_cursor);
                     ScreenToClient(window, &_cursor);
+                    if (_view->docking.HasControl(_cursor.x, _cursor.y) ||
+                        _view->docking.ScrollButtonAt(_cursor.x, _cursor.y))
+                    {
+                        SetCursor(LoadCursorW(nullptr, IDC_HAND));
+                        return TRUE;
+                    }
                     if (const auto _axis = _view->docking.HorizontalDivider(_cursor.x, _cursor.y))
                     {
                         SetCursor(LoadCursorW(nullptr, *_axis ? IDC_SIZEWE : IDC_SIZENS));
@@ -883,11 +1550,11 @@ namespace FlintEngine::Editor
                 }
                 break;
             case WM_CHAR:
-                if (_view && _view->Editing())
+                if (_view && _view->EditView().Editing())
                 {
                     if (key == VK_BACK)
                     {
-                        _view->Backspace();
+                        _view->EditView().Backspace();
                     }
                     else if (key >= 32 && key != 127)
                     {
@@ -901,10 +1568,10 @@ namespace FlintEngine::Editor
                         _caption.highSurrogate = 0;
                         char _bytes[4]{};
                         const auto _count = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, _units + (_pair ? 0 : 1),
-                                                                 _pair ? 2 : 1, _bytes, 4, nullptr, nullptr);
+                                                                _pair ? 2 : 1, _bytes, 4, nullptr, nullptr);
                         if (_count)
                         {
-                            _view->Input(Utf8Text(std::string(_bytes, _count)));
+                            _view->EditView().Input(UTF8Text(std::string(_bytes, _count)));
                         }
                     }
                     InvalidateRect(window, nullptr, FALSE);
@@ -931,18 +1598,18 @@ namespace FlintEngine::Editor
                 {
                     return _handled;
                 }
-                if (_view->Editing())
+                if (_view->EditView().Editing())
                 {
                     if (key == VK_ESCAPE || key == VK_RETURN)
                     {
                         _caption.highSurrogate = 0;
-                        _view->EndEdit(key == VK_RETURN);
+                        _view->EditView().EndEdit(key == VK_RETURN);
                         SetTimer(mainWindow, 1, 600, nullptr);
                         UpdateViews();
                     }
                     return _handled;
                 }
-                if (shortcutPanel.Recording() && shortcutPanel.Bounds(_view->tree).height)
+                if (shortcutPanel.Recording() && _view->Showing(shortcutPanel.Panel()))
                 {
                     if (key == VK_ESCAPE)
                     {
@@ -993,9 +1660,17 @@ namespace FlintEngine::Editor
                     auto _cursor = _point;
                     ScreenToClient(window, &_cursor);
                     const auto _delta = GET_WHEEL_DELTA_WPARAM(key);
-                    if (panels->Scroll(_view->tree, _cursor.x, _cursor.y, _delta > 0 ? -3 : 3, session) ||
-                        shortcutPanel.Scroll(_view->tree, _cursor.x, _cursor.y, _delta > 0 ? -3 : 3) ||
-                        _view->history.Scroll(_cursor.x, _cursor.y, _delta > 0 ? -3 : 3))
+                    if (_caption.scrollDrag)
+                    {
+                        return 0;
+                    }
+                    const auto _pixels = _delta > 0 ? -std::max(1, _delta / 2) : std::max(1, -_delta / 2);
+                    if (_view->docking.ScrollTabs(_cursor.x, _cursor.y, _pixels))
+                    {
+                        Arrange(window, *_view);
+                        return 0;
+                    }
+                    if (_scrollRows(*_view, _cursor.x, _cursor.y, _delta > 0 ? -3 : 3))
                     {
                         InvalidateRect(window, nullptr, FALSE);
                         return 0;
@@ -1003,21 +1678,34 @@ namespace FlintEngine::Editor
                 }
                 break;
             case WM_MOUSELEAVE:
-                _caption.hover = CaptionButton::None;
                 if (_view)
                 {
-                    _view->docking.HoverClose({});
+                    _view->playbackHover = {};
                 }
+                _caption.hover = CaptionButton::None;
                 InvalidateRect(window, nullptr, FALSE);
                 return 0;
             case WM_MOUSEMOVE:
+                if (_view && _caption.scrollDrag)
+                {
+                    auto& _bar = *_caption.scrollDrag;
+                    const auto _row = _bar.Row(_point.y - _caption.grabOffset);
+                    if (_row != _bar.first)
+                    {
+                        _scrollRows(*_view, _bar.track.x, _bar.track.y, _row - _bar.first);
+                        _bar.first = _row;
+                        InvalidateRect(window, nullptr, FALSE);
+                    }
+                    return 0;
+                }
                 if (_view && !_view->docking.Busy())
                 {
                     const auto _hover = ButtonAt(window, _point);
-                    auto& _dock = _view->docking;
-                    const auto _close = workspace->menu.Open() ? Index{} : _dock.CloseAt(_point.x, _point.y);
-                    if (_dock.HoverClose(_close) || _hover != _caption.hover)
+                    const auto _playback =
+                        !_float && !workspace->menu.Open() ? _view->PlaybackAt(_point.x, _point.y) : ElementHandle{};
+                    if (_hover != _caption.hover || _playback != _view->playbackHover)
                     {
+                        _view->playbackHover = _playback;
                         _caption.hover = _hover;
                         TRACKMOUSEEVENT _track{ sizeof(TRACKMOUSEEVENT), TME_LEAVE, window, 0 };
                         TrackMouseEvent(&_track);
@@ -1037,21 +1725,24 @@ namespace FlintEngine::Editor
                 }
                 return 0;
             case WM_LBUTTONUP:
-                if (_view && _caption.closePressed != Index{})
+                if (_caption.scrollDrag)
                 {
-                    const auto _panel = _caption.closePressed;
-                    _caption.closePressed = {};
-                    auto& _dock = _view->docking;
-                    const bool _close = _dock.CloseAt(_point.x, _point.y) == _panel;
+                    _caption.scrollDrag.reset();
                     ReleaseCapture();
-                    if (_close && _dock.Detach(_panel))
+                    return 0;
+                }
+                if (_view && _view->playbackPressed != ElementHandle{})
+                {
+                    const auto _pressed = _view->playbackPressed;
+                    const auto _hit = _view->PlaybackAt(_point.x, _point.y);
+                    _view->playbackPressed = {};
+                    ReleaseCapture();
+                    if (_pressed == _hit)
                     {
-                        if (_float && _dock.Panels().empty())
-                        {
-                            CloseFloating(*_float, false);
-                        }
-                        UpdateViews();
+                        _view->Activate(_pressed);
                     }
+                    _view->playbackHover = _view->PlaybackAt(_point.x, _point.y);
+                    InvalidateRect(window, nullptr, FALSE);
                     return 0;
                 }
                 if (_caption.pressed != CaptionButton::None)
@@ -1075,7 +1766,8 @@ namespace FlintEngine::Editor
                 }
                 return 0;
             case WM_LBUTTONDBLCLK:
-                if (_view && !_view->menu.Open() && _view->docking.Begin(_point.x, _point.y))
+                if (_view && !_view->menu.Open() && !_view->docking.HasControl(_point.x, _point.y) &&
+                    _view->docking.Begin(_point.x, _point.y))
                 {
                     const auto _panel = _view->docking.Dragged();
                     _view->docking.End(true);
@@ -1087,7 +1779,7 @@ namespace FlintEngine::Editor
                             workspace->docking.Restore(_panel);
                             if (_view->docking.Panels().empty())
                             {
-                                CloseFloating(*_float, false);
+                                CloseFloating(*_float);
                             }
                             UpdateViews();
                         }
@@ -1104,6 +1796,7 @@ namespace FlintEngine::Editor
             case WM_RBUTTONDOWN:
             case WM_LBUTTONDOWN:
             {
+                SetFocus(window);
                 if (!workspace || workspace->docking.Busy())
                 {
                     return 0;
@@ -1113,15 +1806,21 @@ namespace FlintEngine::Editor
                     shortcutPanel.Cancel();
                     InvalidateRect(window, nullptr, FALSE);
                 }
-                if (_view->Editing())
+                if (_view->EditView().Editing())
                 {
-                    _view->EndEdit(true);
+                    _view->EditView().EndEdit(true);
                     _caption.highSurrogate = 0;
                     SetTimer(mainWindow, 1, 600, nullptr);
                     UpdateViews();
                 }
                 const auto _x = GET_X_LPARAM(data);
                 const auto _y = GET_Y_LPARAM(data);
+                if (!workspace->menu.Open() && !_view->docking.HasControl(_x, _y) &&
+                    _view->docking.DismissOutside(_x, _y))
+                {
+                    // NOTE: Hit-test this press before closing the temporary pane shifts the target.
+                    PostMessageW(window, arrangeAfterPress, 0, 0);
+                }
                 Command _command;
                 if (message != WM_RBUTTONDOWN)
                 {
@@ -1143,10 +1842,28 @@ namespace FlintEngine::Editor
                         }
                         return 0;
                     }
-                    if (const auto _panel = _view->docking.CloseAt(_x, _y); _panel != Index{})
+                    if (!_float)
                     {
-                        _caption.closePressed = _panel;
-                        SetCapture(window);
+                        if (const auto _button = _view->PlaybackAt(_x, _y); _button != ElementHandle{})
+                        {
+                            _view->playbackPressed = _view->playbackHover = _button;
+                            SetCapture(window);
+                            InvalidateRect(window, nullptr, FALSE);
+                            return 0;
+                        }
+                        for (size i = 0; i < projectTabs.size(); ++i)
+                        {
+                            const auto& _r = projectTabs[i].bounds;
+                            if (_x >= _r.x && _x < _r.x + _r.width && _y >= _r.y && _y < _r.y + _r.height)
+                            {
+                                Dispatch({ Action::OpenProject }, i);
+                                return 0;
+                            }
+                        }
+                    }
+                    if (_view->docking.ScrollTabs(_x, _y) || _view->docking.ExpandAt(_x, _y))
+                    {
+                        Arrange(window, *_view);
                         return 0;
                     }
                     if (_view->docking.Begin(_x, _y))
@@ -1161,22 +1878,69 @@ namespace FlintEngine::Editor
                     HideMenu();
                     return 0;
                 }
-                if (shortcutPanel.Press(_view->tree, _x, _y, message == WM_RBUTTONDOWN))
+                if (message == WM_RBUTTONDOWN)
+                {
+                    if (DockMenu(window, _point, *_view))
+                    {
+                        return 0;
+                    }
+                    const auto _area = _view->tree.BoundsOf("projectTabs");
+                    if (!_float && project && _x >= _area.x && _x < _area.x + _area.width && _y >= _area.y &&
+                        _y < _area.y + _area.height)
+                    {
+                        std::optional<size> _tab;
+                        for (size i = 0; i < projectTabs.size(); ++i)
+                        {
+                            const auto& _r = projectTabs[i].bounds;
+                            if (_x >= _r.x && _x < _r.x + _r.width)
+                            {
+                                _tab = i;
+                                break;
+                            }
+                        }
+                        clickedProject = _tab;
+                        OpenTabMenu(window, _point, { UTF8Text("New Project..."), UTF8Text("Open Project...") },
+                                    _tab && (project->Count() > 1 || !project->File().Empty()));
+                        return 0;
+                    }
+                }
+                auto& _content = _view->ContentAt(_x, _y);
+                for (const auto& bar : _content.scrollBars)
+                {
+                    if (bar.Contains(_x, _y))
+                    {
+                        if (message == WM_LBUTTONDOWN)
+                        {
+                            const auto _offset = _y - bar.thumb.y;
+                            const bool _inside = _offset >= 0 && _offset < bar.thumb.height;
+                            _caption.scrollDrag = bar;
+                            _caption.grabOffset = _inside ? _offset : bar.thumb.height / 2;
+                            SetCapture(window);
+                            if (!_inside)
+                            {
+                                SendMessageW(window, WM_MOUSEMOVE, MK_LBUTTON, data);
+                            }
+                        }
+                        return 0;
+                    }
+                }
+                if (shortcutPanel.Press(_content.tree, _x, _y, message == WM_RBUTTONDOWN))
                 {
                     InvalidateRect(window, nullptr, FALSE);
                     return 0;
                 }
-                const auto _hit = _view->tree.HitTest(GET_X_LPARAM(data), GET_Y_LPARAM(data));
-                auto* _state = _view->tree.Resolve(_hit);
+                const auto _hit = _content.tree.HitTest(GET_X_LPARAM(data), GET_Y_LPARAM(data));
+                auto* _state = _content.tree.Resolve(_hit);
                 if (!_state || !_state->style.enabled)
                 {
                     return 0;
                 }
                 if (message != WM_LBUTTONDOWN ||
-                    (!panels->Press(_view->tree, _x, _y, session) && !_view->history.Seek(_x, _y, session) &&
-                     !((key & MK_SHIFT) && _view->BeginEdit(_hit))))
+                    (!_content.panels->Press(_content.tree, _x, _y, playback.Current(session)) &&
+                     !_content.history.Seek(_x, _y, playback.Current(session)) &&
+                     !((key & MK_SHIFT) && _content.BeginEdit(_hit))))
                 {
-                    _view->Activate(_hit, message == WM_RBUTTONDOWN);
+                    _content.Activate(_hit, message == WM_RBUTTONDOWN);
                 }
                 SetTimer(mainWindow, 1, 600, nullptr);
                 UpdateViews();
@@ -1196,8 +1960,13 @@ namespace FlintEngine::Editor
                             _caption.renderer = CreateWindowRenderer(window);
                         }
                         _view->Emit(_caption.commands, &shortcutPanel);
+                        if (!_float)
+                        {
+                            EmitProjects(_caption.commands, _view->tree);
+                        }
                         EmitCaption(window, _caption);
                         _retry = !_caption.renderer->Draw(_caption.commands);
+                        SyncViewports(window, *_view, _caption);
                     }
                 }
                 catch (const std::exception& error)
@@ -1216,6 +1985,33 @@ namespace FlintEngine::Editor
                 return 0;
             }
             case WM_TIMER:
+                if (window == mainWindow && key == 2 && playback.scene.Active() && !playback.paused)
+                {
+                    const auto _now = GetTickCount64();
+                    const float _seconds = std::min(0.1f, float(_now - lastFrame) * 0.001f);
+                    lastFrame = _now;
+                    if (!IsIconic(mainWindow))
+                    {
+                        // NOTE: Advance once, then present the same instant in every dock and floating view.
+                        playback.Advance(_seconds);
+                        const auto _draw = [_seconds](Caption& caption)
+                        {
+                            for (auto& entry : caption.viewports)
+                            {
+                                if (entry.second)
+                                {
+                                    entry.second->Tick(_seconds);
+                                }
+                            }
+                        };
+                        _draw(mainCaption);
+                        for (auto& item : floating)
+                        {
+                            _draw(item->caption);
+                        }
+                    }
+                    return 0;
+                }
                 if (window == mainWindow && key == 1)
                 {
                     Checkpoint();
@@ -1225,16 +2021,18 @@ namespace FlintEngine::Editor
             case WM_CLOSE:
                 if (_float)
                 {
-                    CloseFloating(*_float, true);
+                    CloseFloating(*_float);
                     return 0;
                 }
                 if (!Checkpoint())
                 {
                     return 0;
                 }
+                workspace->StopPlayback();
                 CloseAll();
                 break;
             case WM_DESTROY:
+                _caption.viewports.clear();
                 _caption.renderer.reset();
                 if (!_float)
                 {
@@ -1254,7 +2052,7 @@ namespace FlintEngine::Editor
             try
             {
                 project = std::make_unique<ProjectSession>(session, files,
-                                                             FlintEngine::IO::ProjectFiles::RecoveryDirectory());
+                                                           FlintEngine::IO::ProjectFiles::RecoveryDirectory());
                 return true;
             }
             catch (const std::exception& error)
@@ -1272,8 +2070,8 @@ namespace FlintEngine::Editor
             }
             try
             {
-                const auto _settings = FlintEngine::IO::ExecutableDirectory().Join(Utf8Text("Settings"));
-                shortcuts.Initialize(PersonalShortcutPath(_settings), _settings.Join(Utf8Text("Shortcuts.cfg")));
+                const auto _settings = FlintEngine::IO::ExecutableDirectory().Join(UTF8Text("Settings"));
+                shortcuts.Initialize(PersonalShortcutPath(_settings), _settings.Join(UTF8Text("Shortcuts.cfg")));
             }
             catch (const std::exception& error)
             {
@@ -1303,7 +2101,7 @@ namespace FlintEngine::Editor
                 return nullptr;
             }
 
-            const auto _window = CreateWindowW(_type.lpszClassName, L"Flint Editor", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT,
+            const auto _window = CreateWindowW(_type.lpszClassName, L"Flint Editor", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT,
                                                CW_USEDEFAULT, 1280, 800, nullptr, nullptr, instance, this);
             mainWindow = _window;
             if (_window && !Reload(_window))
@@ -1327,6 +2125,11 @@ namespace FlintEngine::Editor
         {
             DestroyWindow(m_impl->mainWindow);
         }
+    }
+
+    void EditorHost::SetPlaybackHandler(std::function<void(PlaybackCommand)> handler)
+    {
+        m_impl->onPlayback = std::move(handler);
     }
 
     bool EditorHost::InitializeProjects()

@@ -18,7 +18,7 @@ namespace FlintEngine::IO
         return Path::FromNative(_path).Parent();
     }
 
-    Utf8Text ReadText(const Path& path)
+    UTF8Text ReadText(const Path& path)
     {
         std::ifstream _file(path.Native(), std::ios::binary);
         if (!_file)
@@ -26,6 +26,6 @@ namespace FlintEngine::IO
             throw std::runtime_error("Cannot open UI file");
         }
         _file.exceptions(std::ios::badbit);
-        return Utf8Text(std::string(std::istreambuf_iterator<char>{ _file }, {}));
+        return UTF8Text(std::string(std::istreambuf_iterator<char>{ _file }, {}));
     }
 }

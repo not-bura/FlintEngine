@@ -35,7 +35,7 @@ add_library(FlintDomain STATIC
     src/Domain/UTF8/UTF8Char.cpp
     src/Domain/UTF8/UTF8Memory.cpp
     src/Domain/UTF8/UTF8String.cpp
-    src/Domain/UTF8/Utf8Text.cpp
+    src/Domain/UTF8/UTF8Text.cpp
     src/Domain/IO/Path.cpp
     src/Domain/UTF8/UTF8StringBuilder.cpp
 )
@@ -84,6 +84,7 @@ target_link_libraries(FlintWorkspace PUBLIC FlintUI FlintApplication PRIVATE Fli
 
 if(FLINT_BUILD_SAMPLES OR FLINT_BUILD_EDITOR)
     include(cmake/Vulkan.cmake)
+    include(cmake/Samples.cmake)
 endif()
 
 if(FLINT_BUILD_EDITOR)
@@ -96,9 +97,10 @@ if(FLINT_BUILD_EDITOR)
         src/Presentation/Editor/DirectWriteRasterizer.cpp
         src/Presentation/Editor/Win32Shortcuts.cpp
         src/Presentation/Editor/VulkanRenderer.cpp
+        src/Presentation/Editor/VulkanViewport.cpp
     )
     target_link_libraries(FlintEditorWindow PUBLIC FlintWorkspace FlintEditorRenderer
-                          PRIVATE FlintRendering user32 dwrite dwmapi comdlg32 advapi32)
+                          PRIVATE FlintSampleRuntime FlintRendering user32 dwrite dwmapi comdlg32 advapi32)
     set_target_properties(FlintEditorWindow FlintEditorRenderer PROPERTIES FOLDER "Libraries/Presentation")
     file(GLOB panel_layouts CONFIGURE_DEPENDS assets/Editor/Panels/*.ui)
     add_executable(Editor WIN32 src/Presentation/Editor/Entry.cpp assets/Editor/Workspace.ui ${panel_layouts})
@@ -127,9 +129,6 @@ set_target_properties(${apps} PROPERTIES
 install(TARGETS ${apps} RUNTIME DESTINATION .)
 install(DIRECTORY assets/Editor DESTINATION assets FILES_MATCHING PATTERN "*.ui")
 
-if(FLINT_BUILD_SAMPLES)
-    include(cmake/Samples.cmake)
-endif()
 if(BUILD_TESTING)
     add_subdirectory(tests)
 endif()

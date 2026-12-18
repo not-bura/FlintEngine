@@ -18,7 +18,7 @@ namespace FlintEngine::IO
             const auto _bytes = _folder ? 0 : entry.file_size(_error);
             if (!_error)
             {
-                _result.push_back({ Path::FromNative(entry.path().filename()).ToUtf8(), _folder, _bytes });
+                _result.push_back({ Path::FromNative(entry.path().filename()).ToUTF8(), _folder, _bytes });
             }
         }
         std::ranges::sort(_result, [](const Entry& a, const Entry& b)

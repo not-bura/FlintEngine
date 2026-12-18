@@ -9,28 +9,29 @@ namespace
 {
     class MemoryFiles final : public ProjectStorage
     {
-        std::map<Utf8Text, Utf8Text> m_files;
+    private:
+        std::map<UTF8Text, UTF8Text> m_files;
 
     public:
         bool readOnly = false;
 
-        Utf8Text Read(const Path& path) override
+        UTF8Text Read(const Path& path) override
         {
-            return m_files.at(path.ToUtf8());
+            return m_files.at(path.ToUTF8());
         }
 
         bool Exists(const Path& path) override
         {
-            return m_files.contains(path.ToUtf8());
+            return m_files.contains(path.ToUTF8());
         }
 
-        void Write(const Path& path, const Utf8Text& data, bool) override
+        void Write(const Path& path, const UTF8Text& data, bool) override
         {
             if (readOnly)
             {
                 throw std::runtime_error("Read-only");
             }
-            m_files.insert_or_assign(path.ToUtf8(), data);
+            m_files.insert_or_assign(path.ToUTF8(), data);
         }
 
         void Archive(const Path&) override
@@ -49,21 +50,21 @@ int main()
 {
     using enum Shortcuts::Layer;
     MemoryFiles _storage;
-    const auto _user = Path::FromUtf8(Utf8Text("User.cfg"));
-    const auto _editor = Path::FromUtf8(Utf8Text("Editor.cfg"));
-    const auto _first = Path::FromUtf8(Utf8Text("シーン.flint"));
-    const auto _other = Path::FromUtf8(Utf8Text("Second.flint"));
-    const Utf8Text _save("save-project"), _open("open-project");
+    const auto _user = Path::FromUTF8(UTF8Text("User.cfg"));
+    const auto _editor = Path::FromUTF8(UTF8Text("Editor.cfg"));
+    const auto _first = Path::FromUTF8(UTF8Text("シーン.flint"));
+    const auto _other = Path::FromUTF8(UTF8Text("Second.flint"));
+    const UTF8Text _save("save-project"), _open("open-project");
     Shortcuts _keys(_storage);
     _keys.Initialize(_user, _editor);
     if (_keys.Available(Project) || _keys.ActiveKeys(_save).at(0) != "Ctrl+S")
     {
         return 1;
     }
-    _keys.Assign(Editor, _save, Utf8Text("F2"));
+    _keys.Assign(Editor, _save, UTF8Text("F2"));
     _keys.SetProject(_first);
-    _keys.Assign(Project, _save, Utf8Text("F3"));
-    _keys.Assign(Personal, _save, Utf8Text("F6"));
+    _keys.Assign(Project, _save, UTF8Text("F3"));
+    _keys.Assign(Personal, _save, UTF8Text("F6"));
     if (_keys.ActiveLayer(_save) != Personal)
     {
         return 2;
@@ -102,7 +103,7 @@ int main()
     {
         return 7;
     }
-    _next.Assign(Project, _open, Utf8Text("F2"));
+    _next.Assign(Project, _open, UTF8Text("F2"));
     _next.Assign(Project, _save, std::nullopt);
     if (!_next.ActiveKeys(_save).empty() || _next.ActiveKeys(_open).empty())
     {
@@ -110,7 +111,7 @@ int main()
     }
     try
     {
-        _next.Assign(Project, _save, Utf8Text("F2"));
+        _next.Assign(Project, _save, UTF8Text("F2"));
         return 9;
     }
     catch (const std::runtime_error&)
@@ -119,12 +120,12 @@ int main()
     SceneSession _session;
     Workspace _view(LoadLayout(DefaultLayout()), _session);
     _view.Arrange({ 0, 0, 1280, 800 });
-    if (_view.menu.Lookup(_next, Utf8Text("F2")).action != Action::OpenProject ||
-        _view.menu.Lookup(_next, Utf8Text("Ctrl+O")).action != Action::None)
+    if (_view.menu.Lookup(_next, UTF8Text("F2")).action != Action::OpenProject ||
+        _view.menu.Lookup(_next, UTF8Text("Ctrl+O")).action != Action::None)
     {
         return 10;
     }
-    _next.Assign(Project, _open, Utf8Text{});
+    _next.Assign(Project, _open, UTF8Text{});
     if (!_next.ActiveKeys(_open).empty() || _next.ActiveKeys(_save).empty())
     {
         return 11;
@@ -136,11 +137,11 @@ int main()
     {
         return 12;
     }
-    const auto _legacy = Path::FromUtf8(Utf8Text("Legacy.cfg"));
-    _storage.Write(_legacy, Utf8Text("FlintShortcuts1\nbind save-project Ctrl+S\n"), true);
+    const auto _legacy = Path::FromUTF8(UTF8Text("Legacy.cfg"));
+    _storage.Write(_legacy, UTF8Text("FlintShortcuts1\nbind save-project Ctrl+S\n"), true);
     Shortcuts _multi(_storage);
     _multi.Initialize(_legacy, _editor);
-    const Utf8Text _triple("Ctrl+Alt+Shift+K"), _original("Ctrl+S");
+    const UTF8Text _triple("Ctrl+Alt+Shift+K"), _original("Ctrl+S");
     _multi.EditKey(Personal, _save, 1, _triple);
     const auto _delta = _storage.Read(_legacy);
     if (_delta.View().find("Ctrl+S") != std::string_view::npos ||
@@ -201,34 +202,34 @@ int main()
         {
             return 19;
         }
-        _panel.Record(Utf8Text(chord), false, false);
+        _panel.Record(UTF8Text(chord), false, false);
     }
     _panel.Press(_floating.tree, 220, _top + 32, false);
-    if (_restored.ActiveKeys(Utf8Text("new-project")) != Shortcuts::Keys{ Utf8Text("Ctrl+N") })
+    if (_restored.ActiveKeys(UTF8Text("new-project")) != Shortcuts::Keys{ UTF8Text("Ctrl+N") })
     {
         return 20;
     }
     _panel.Press(_floating.tree, 180, _top, false);
-    if (_restored.Enabled(Personal, Utf8Text("new-project")) || !_restored.Enabled(Personal, _save))
+    if (_restored.Enabled(Personal, UTF8Text("new-project")) || !_restored.Enabled(Personal, _save))
     {
         return 22;
     }
-    const Utf8Text _undo("undo"), _redo("redo"), _back("MouseBack"), _forward("MouseForward");
+    const UTF8Text _undo("undo"), _redo("redo"), _back("MouseBack"), _forward("MouseForward");
     _session.Change({});
     _view.Arrange({ 0, 0, 1280, 800 });
     if (_view.menu.Lookup(_restored, _back).action != Action::Undo ||
-        _view.menu.Lookup(_restored, Utf8Text("Ctrl+Z")).action != Action::Undo)
+        _view.menu.Lookup(_restored, UTF8Text("Ctrl+Z")).action != Action::Undo)
     {
         return 23;
     }
     _view.Execute(_view.menu.Lookup(_restored, _back));
     _view.Arrange({ 0, 0, 1280, 800 });
     if (_view.menu.Lookup(_restored, _forward).action != Action::Redo ||
-        _view.menu.Lookup(_restored, Utf8Text("Ctrl+Y")).action != Action::Redo)
+        _view.menu.Lookup(_restored, UTF8Text("Ctrl+Y")).action != Action::Redo)
     {
         return 24;
     }
-    const auto _shared = Path::FromUtf8(_first.ToUtf8() + Utf8Text(".shortcuts"));
+    const auto _shared = Path::FromUTF8(_first.ToUTF8() + UTF8Text(".shortcuts"));
     const auto _before = _storage.Read(_shared);
     const auto _personalBefore = _storage.Read(_legacy);
     _restored.SetProject(_first);
@@ -265,7 +266,7 @@ int main()
     _panel.Press(_floating.tree, 850, _undoY, false);
     _restored.Toggle(Editor, _open);
     if (_storage.Read(_shared) != _before || _storage.Read(_legacy) != _personalBefore ||
-        _restored.ActiveKeys(_undo) != Shortcuts::Keys{ Utf8Text("Ctrl+Z") })
+        _restored.ActiveKeys(_undo) != Shortcuts::Keys{ UTF8Text("Ctrl+Z") })
     {
         return 25;
     }
@@ -280,7 +281,7 @@ int main()
         return 27;
     }
     Shortcuts _anotherUser(_storage);
-    _anotherUser.Initialize(Path::FromUtf8(Utf8Text("Another.cfg")), _editor);
+    _anotherUser.Initialize(Path::FromUTF8(UTF8Text("Another.cfg")), _editor);
     _anotherUser.SetProject(_first);
     if (!_anotherUser.Enabled(Editor, _open) || _anotherUser.Muted(Default, _undo, _back))
     {

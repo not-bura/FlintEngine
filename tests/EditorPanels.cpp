@@ -22,9 +22,23 @@ int main()
     };
     _view.Arrange({ 0, 0, 1280, 800 });
     const auto _legacy = _scene.Snapshot();
+    auto _live = SceneSession::Restore(_legacy);
+    _view.UseSession(_live);
+    _view.BeginEdit(_find("positionX"));
+    _view.Input(UTF8Text("4.5"));
+    _view.EndEdit(true);
+    if (_live.Selected().transform.position.X != 4.5f || _scene.Snapshot() != _legacy)
+    {
+        return 17;
+    }
+    _view.UseSession(_scene);
+    if (_scene.CanUndo() || !_live.CanUndo())
+    {
+        return 18;
+    }
     _view.Activate(_find("addChild"));
     _view.Activate(_find("selection"));
-    _view.Input(Utf8Text("子オブジェクト!"));
+    _view.Input(UTF8Text("子オブジェクト!"));
     _view.Backspace();
     _view.EndEdit(true);
     if (_scene.Selected().depth != 1 || _scene.Selected().name != "子オブジェクト")
@@ -32,10 +46,10 @@ int main()
         return 1;
     }
     _view.BeginEdit(_find("positionX"));
-    _view.Input(Utf8Text("-3.125"));
+    _view.Input(UTF8Text("-3.125"));
     _view.EndEdit(true);
     _view.BeginEdit(_find("positionX"));
-    _view.Input(Utf8Text("NaN"));
+    _view.Input(UTF8Text("NaN"));
     _view.EndEdit(true);
     if (_scene.Selected().transform.position.X != -3.125f || _scene.Cursor() != 3)
     {
@@ -110,9 +124,35 @@ int main()
         return 11;
     }
     _view.Activate(_find("projectUp"));
-    if (_view.panels->Label("projectPath", false) != DefaultLayout().Parent().ToUtf8())
+    if (_view.panels->Label("projectPath", false) != DefaultLayout().Parent().ToUTF8())
     {
         return 12;
+    }
+    const auto _hierarchy = _view.tree.BoundsOf("objectList");
+    const auto _barAtRight = [&](const ScrollBar& bar)
+    { return bar.Contains(_hierarchy.x + _hierarchy.width - 1, _hierarchy.y); };
+    _view.Emit(_buffer);
+    if (std::ranges::any_of(_view.scrollBars, _barAtRight))
+    {
+        return 14;
+    }
+    for (int i = 0; i < 40; ++i)
+    {
+        _view.Activate(_find("addObject"));
+    }
+    _view.Emit(_buffer);
+    const auto _bar = std::ranges::find_if(_view.scrollBars, _barAtRight);
+    if (_bar == _view.scrollBars.end() || !_bar->range || _bar->Row(_hierarchy.y) != 0 ||
+        _bar->Row(_hierarchy.y + _hierarchy.height) != _bar->range || _bar->first != _bar->range)
+    {
+        return 15;
+    }
+    _view.panels->Scroll(_view.tree, _bar->track.x, _bar->track.y, -_bar->range, _scene);
+    _view.Emit(_buffer);
+    const auto _top = std::ranges::find_if(_view.scrollBars, _barAtRight);
+    if (_top == _view.scrollBars.end() || _top->first || _top->thumb.y != _hierarchy.y)
+    {
+        return 16;
     }
     return 0;
 }

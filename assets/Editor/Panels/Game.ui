@@ -1,2 +1,2 @@
-label "Game preview unavailable"
-    @ background #14171c
+viewport#gameView
+    @ background #101318

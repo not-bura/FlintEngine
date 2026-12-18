@@ -1,0 +1,198 @@
+#include "VulkanViewport.h"
+#include "EditorHost.h"
+#include "Win32Renderer.h"
+#include "Infrastructure/IO/TextFile.h"
+#include <iostream>
+
+using namespace FlintEngine;
+using namespace FlintEngine::Editor;
+
+int main()
+{
+    const auto _parent = CreateWindowW(L"Static", L"Test", WS_POPUP | WS_CLIPCHILDREN, 0, 0, 1280, 720, nullptr,
+                                       nullptr, GetModuleHandleW(nullptr), nullptr);
+    if (!_parent)
+    {
+        return 1;
+    }
+    bool _failed = false;
+    const auto _error = [&](const UTF8Text& text)
+    {
+        _failed = true;
+        std::cerr << text.View() << std::endl;
+    };
+    size _picked = 0;
+    GamePlayback _playback;
+    SceneSession _scene = SceneSession::Empty();
+    VulkanViewport _sceneView(_parent, false, [&](size index) { _picked = index; }, _error);
+    VulkanViewport _game(_parent, true, [](size) {}, _error);
+    const UI::Rect _bounds{ 640, 0, 640, 360 };
+    for (const auto component : SampleComponents)
+    {
+        const std::string _name(component.substr(7));
+        std::cout << _name << std::endl;
+        const auto _file = Path::FromUTF8(UTF8Text(PROJECT_ROOT + _name + "/" + _name + ".flint"));
+        _scene = SceneSession::Restore(IO::ReadText(_file));
+        const auto _original = _scene.Snapshot();
+        const auto _initial = _sceneView.Frames();
+        _sceneView.Sync({ 0, 0, 640, 360 }, _scene, _playback);
+        _game.Sync(_bounds, _scene, _playback);
+        const auto _window = _game.Handle();
+        const auto _tick = [&]()
+        {
+            _playback.Advance(0.025f);
+            _sceneView.Tick(0.025f);
+            _game.Tick(0.025f);
+        };
+        const auto _command = [&](PlaybackCommand command)
+        {
+            _playback.Command(command, _scene);
+            _sceneView.Sync({ 0, 0, 640, 360 }, _scene, _playback);
+            _game.Sync(_bounds, _scene, _playback);
+        };
+        if (_failed || _sceneView.Frames() <= _initial || GetParent(_window) != _parent ||
+            !IsChild(_parent, _sceneView.Handle()))
+        {
+            return 2;
+        }
+        if (_name == "Shapes2D")
+        {
+            SendMessageW(_sceneView.Handle(), WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(320, 140));
+            if (_picked != 2)
+            {
+                return 3;
+            }
+        }
+        _command(PlaybackCommand::Play);
+        const auto _sceneStart = _sceneView.Frames();
+        const auto _start = _game.Frames();
+        SendMessageW(_window, WM_KEYDOWN, 'M', 0);
+        _tick();
+        if (_game.Frames() <= _start || _window != _game.Handle() || _sceneView.Frames() <= _sceneStart ||
+            _playback.world.elapsed != double(0.025f) || _playback.world.commands.size() != 1)
+        {
+            return 4;
+        }
+        _command(PlaybackCommand::Pause);
+        const auto _paused = _game.Frames();
+        const auto _scenePaused = _sceneView.Frames();
+        const auto _time = _playback.world.elapsed;
+        _tick();
+        if (_game.Frames() != _paused || _sceneView.Frames() != _scenePaused || _playback.world.elapsed != _time)
+        {
+            return 5;
+        }
+        _command(PlaybackCommand::Step);
+        _tick();
+        if (_game.Frames() != _paused + 1 || _sceneView.Frames() != _scenePaused + 1 ||
+            _playback.world.elapsed != _time + 1.f / 60)
+        {
+            return 6;
+        }
+        if (_name == "Shapes2D")
+        {
+            auto& _live = _playback.Current(_scene);
+            _live.Select(2);
+            auto _transform = _live.Selected().transform;
+            _transform.position.X += 5;
+            _live.Change(_transform);
+            _sceneView.Sync({ 0, 0, 640, 360 }, _scene, _playback);
+            _game.Sync(_bounds, _scene, _playback);
+            SendMessageW(_sceneView.Handle(), WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(320, 140));
+            if (_picked == 2 || _game.Frames() != _paused + 2 || _scene.Snapshot() != _original)
+            {
+                return 13;
+            }
+        }
+        _command(PlaybackCommand::Resume);
+        _tick();
+        if (_game.Frames() <= _paused + 1)
+        {
+            return 7;
+        }
+        _game.Sync({}, _scene, _playback);
+        const auto _hidden = _game.Frames();
+        const auto _visible = _sceneView.Frames();
+        const auto _before = _playback.world.elapsed;
+        _tick();
+        if (_game.Frames() != _hidden || _sceneView.Frames() != _visible + 1 ||
+            _playback.world.elapsed != _before + double(0.025f))
+        {
+            return 14;
+        }
+        _game.Sync({ 640, 0, 512, 288 }, _scene, _playback);
+        _tick();
+        _command(PlaybackCommand::Stop);
+        _tick();
+        if (_failed || _window != _game.Handle() || _playback.scene.Active() ||
+            _playback.Current(_scene).Snapshot() != _original)
+        {
+            return 8;
+        }
+    }
+    DestroyWindow(_parent);
+    // NOTE: Exercise the real toolbar and docking callbacks with the window outside the desktop.
+    EditorHost _host;
+    const auto _editor = _host.CreateWindowHandle(GetModuleHandleW(nullptr));
+    if (!_editor)
+    {
+        return 9;
+    }
+    SetWindowPos(_editor, nullptr, GetSystemMetrics(SM_XVIRTUALSCREEN) - 1500, 0, 1280, 800,
+                 SWP_NOACTIVATE | SWP_NOZORDER | SWP_SHOWWINDOW);
+    UpdateWindow(_editor);
+    const auto _click = [&](int x, int y)
+    {
+        SendMessageW(_editor, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(x, y));
+        SendMessageW(_editor, WM_LBUTTONUP, 0, MAKELPARAM(x, y));
+        UpdateWindow(_editor);
+    };
+    _click(60, 118);
+    const auto _scenePanel = FindWindowExW(_editor, nullptr, L"FlintVulkanViewport", L"Scene");
+    if (!IsWindowVisible(_scenePanel))
+    {
+        return 10;
+    }
+    _click(605, 36);
+    const auto _gamePanel = FindWindowExW(_editor, nullptr, L"FlintVulkanViewport", L"Game");
+    if (!IsWindowVisible(_gamePanel) || IsWindowVisible(_scenePanel) || GetAncestor(_gamePanel, GA_ROOT) != _editor)
+    {
+        return 11;
+    }
+    _click(640, 36);
+    _click(675, 36);
+    _click(640, 36);
+    _click(605, 36);
+    if (!IsWindowVisible(_gamePanel))
+    {
+        return 12;
+    }
+    RECT _before{};
+    GetWindowRect(_gamePanel, &_before);
+    MapWindowPoints(nullptr, _editor, reinterpret_cast<POINT*>(&_before), 2);
+    const auto _text = CreateDirectWriteRasterizer();
+    const auto _tab = _before.left + _text->Rasterize("Scene", 1024).width + Docking::TabPadding + 12;
+    const auto _target = MAKELPARAM(_before.right - 8, (_before.top + _before.bottom) / 2);
+    SendMessageW(_editor, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(_tab, _before.top - 12));
+    SendMessageW(_editor, WM_MOUSEMOVE, MK_LBUTTON, _target);
+    UpdateWindow(_editor);
+    const auto _region = CreateRectRgn(0, 0, 0, 0);
+    const auto _width = _before.right - _before.left;
+    const auto _middle = (_before.bottom - _before.top) / 2;
+    const bool _preview = GetWindowRgn(_gamePanel, _region) != ERROR &&
+                          !PtInRegion(_region, _width - 1, _middle) && PtInRegion(_region, _width - 8, _middle);
+    DeleteObject(_region);
+    SendMessageW(_editor, WM_LBUTTONUP, 0, _target);
+    UpdateWindow(_editor);
+    RECT _left{}, _right{};
+    GetWindowRect(_scenePanel, &_left);
+    GetWindowRect(_gamePanel, &_right);
+    if (!_preview || !IsWindowVisible(_scenePanel) || !IsWindowVisible(_gamePanel) ||
+        _left.right + Docking::DividerWidth != _right.left ||
+        _right.right - _left.left != _before.right - _before.left)
+    {
+        return 15;
+    }
+    SendMessageW(_editor, WM_CLOSE, 0, 0);
+    return 0;
+}

@@ -34,7 +34,31 @@ $bin = "./out/build/windows-x64/bin/Debug"
 
 ## Flint Editor（Windows x64）
 
-下記のセットアップ後、PowerShell で実行します。Win32 でウィンドウを管理し、Vulkan で UI を描画します。文字の整形とマスク生成には Windows 標準の DirectWrite を使い、マスクを Vulkan テクスチャにキャッシュします。Scene はグリッド、Game は仮表示で、カメラ映像の合成は未実装です。
+下記のセットアップ後、PowerShell で実行します。Win32 でウィンドウを管理し、Vulkan で UI を描画します。文字の整形とマスク生成には Windows 標準の DirectWrite を使い、マスクを Vulkan テクスチャにキャッシュします。Scene と Game はそれぞれドッキング領域内に Vulkan の描画面を持ちます。
+
+### サンプルプロジェクト
+
+通常の Editor ビルドで全サンプルを実行できます。Ctrl+O で下表のファイルを開き、Scene または Hierarchy でオブジェクトを選び、Inspector で編集します。Ctrl+S で保存できます。
+
+| キー | プロジェクト | 内容と編集対象 |
+|---|---|---|
+| 2 | [Shapes2D](projects/Shapes2D/Shapes2D.flint) | 四角・三角・円。位置 XY、回転 Z、スケール XY |
+| 3 | [Cube](projects/Cube/Cube.flint) | 回転する立方体と床の Transform |
+| 4 | [Mixed](projects/Mixed/Mixed.flint) | 2D 図形と立方体と床の合成 |
+| 5 | [Terrain](projects/Terrain/Terrain.flint) | ストリーミング地形全体の Transform。初期カメラでは自動移動 |
+| 6 | [City](projects/City/City.flint) | 129 × 129 個のインスタンス群全体の Transform |
+| 7 | [Cornell](projects/Cornell/Cornell.flint) | パストレーシング。球の位置 XZ と直径（スケール X）。球は箱の内側に配置 |
+| 8 | [StudioPBR](projects/StudioPBR/StudioPBR.flint) | トーラス、四面体、円柱の Transform と PBR 表示 |
+| 9 | [StudioToon](projects/StudioToon/StudioToon.flint) | 同じ3モデルをトゥーン表示 |
+| — | [Android](projects/Android/Android.flint) | Android の上下2色の画面を Windows の矩形で再現 |
+
+**Scene** と **Game** は同じ Vulkan レンダリングパイプラインを使います。3D の Scene では右ドラッグで視線を変え、右ボタンを押しながら WASD と QE で移動し、ホイールで画角を調節します。Scene での視点移動はプロジェクトの Camera を変更しません。クリック選択は 2D 図形の形状と 3D モデルの投影範囲を使います。個々の三角形やインスタンスは判定しないため、重なったモデルは Hierarchy から選択できます。
+
+**Play** で未保存の編集を含むシーンを1つ複製し、Game タブに切り替えます。再生中は Scene と Game が同じオブジェクトと時間を共有します。カメラは独立しており、Scene だけを表示しても再生は続きます。Game をクリックすると入力がゲームに移り、Esc で Editor に戻ります。Pause と 1/60 秒ずつのコマ送りは両方のビューに反映されます。
+
+再生中の Hierarchy と Inspector は再生用のシーンを編集します。**Stop で再生中の変更を破棄し、再生前の編集状態と Undo 履歴に戻ります。** 保存と下書きの対象は再生前の編集データです。Android の実機版は従来の Gradle ビルドを使います。
+
+単体実行も必要なら `./Setup.ps1 -Build -Samples` で `Samples.exe` を追加します。例として `./out/build/windows-x64/samples/Release/Samples.exe ./projects/StudioPBR/StudioPBR.flint` を実行します。
 
 ```powershell
 cmake --preset windows-x64
@@ -89,7 +113,7 @@ row#root.dark
 | Project | 開いた .flint のあるフォルダーを起点に、フォルダーのクリックで移動、Up で上へ移動、Refresh で再取得。ファイルを選ぶと名前とバイト数を表示します。 |
 | Console | 編集や保存、入力エラーなどを新しい順に最大 512 件表示。All / Errors で絞り込み、Clear で消去します。 |
 
-現在の上限はシーンあたり 4,096 オブジェクト、ルートからの深さ 64、オブジェクト名は UTF-8 で 128 バイトです。親子関係はツリーの構造と編集単位に使います。Scene の十字は選択中の Position を直接表示します。
+現在の上限はシーンあたり 4,096 オブジェクト、ルートからの深さ 64、オブジェクト名は UTF-8 で 128 バイトです。親子関係はツリーの構造と編集単位に使います。
 - Raw文字列、プロパティブロック、言語命令、コメントは未対応です。
 
 ### ショートカット
@@ -130,16 +154,17 @@ File、Edit、Window のドロップダウンは専用の Win32 ポップアッ�
 
 タブをドラッグすると水色の枠で移動先を確認できます。中央に落とすとタブに加わり、四辺では領域を分割します。最後のタブを移すと空の領域は自動で閉じます。境界をドラッグすると比率が変わります。Esc でドラッグを取り消せます。
 
-Window からパネルを選択できます。Window → Reset Layout で読み込み時の配置に戻ります。配置変更はメモリ内のみで、F5 と再起動時には [Workspace.ui](assets/Editor/Workspace.ui) の配置になります。
+Window → List は分離中のタブを含めて表示し、選択したタブを前面に出します。Add でパネルを追加し、Delete で指定したタブだけを閉じます。同じ種類のパネルを複数開くこともできます。
+
+Window → Layout と Package は管理画面のプレビューです。レイアウトの保存やパッケージのインストールは未実装です。Window → Reset Layout で読み込み時の配置に戻ります。配置変更はメモリ内のみで、F5 と再起動時には [Workspace.ui](assets/Editor/Workspace.ui) の配置になります。
 
 #### ウィンドウ分離
 
 - メインのタブをダブルクリックするか、ウィンドウ外の空き領域にドラッグすると分離できます。選択・Transform・Undo履歴は全ウィンドウで共有します。
 - メインと分離先のどちらもドロップ先にできます。パネル中央またはタブ列へのドロップでタブを追加し、四辺へのドロップで分割します。分離先同士でも移動でき、最後のパネルを移すと空のウィンドウは閉じます。
 - メインではメニュー、分離先ではタブがウィンドウ操作ボタンと同じ段に並びます。余白をドラッグするとウィンドウが移動し、余白のダブルクリックで最大化・復元できます。角の丸みはWindowsの標準設定に従います。
-- 分離先のタブをダブルクリックするとそのパネルだけがメインに戻ります。分離先の「×」ではそのウィンドウ内の全パネルがメインに戻ります。
-- 各タブ右端の「×」でパネルを閉じます。Window メニューから閉じたパネルを選ぶとメインに再表示し、分離中のパネルを選ぶと前面に出ます。分離ウィンドウの最後のタブを閉じると、そのウィンドウも閉じます。
-- 分離ウィンドウ右上の「×」は残っているパネルをメインに戻します。Reset Layout または F5 の再読み込み成功時は、閉じたパネルを含めて初期配置に戻ります。
+- 分離先のタブをダブルクリックするとそのパネルだけがメインに戻ります。分離ウィンドウ右上の「×」はそのウィンドウ内のタブをすべて閉じます。
+- タブの右クリックメニューから Close を選ぶと、そのタブを閉じます。分離ウィンドウの最後のタブを閉じると、そのウィンドウも閉じます。
 
 ```text
 div#workspace
@@ -159,7 +184,7 @@ div#workspace
                 panel#scene "Scene"
                     viewport#grid
                 panel#game "Game"
-                    label "Game preview"
+                    viewport#gameView
             tabs
                 panel#inspector "Inspector"
                     label#selection
@@ -169,10 +194,10 @@ div#workspace
 - `menu` の下に `menuitem` を置きます。`@ command` は `reload`、`exit`、`undo`、`redo`、`reset`（Transform）、`layout`（配置）、`show-パネルID` に対応します。処理は [Menu.cpp](src/Presentation/Editor/Menu.cpp) で解決します。
 - F10 でメニューを開き、左右でメニュー、上下で項目を選択します。Enter で実行、Esc で閉じます。履歴のない Undo / Redo は選択できません。
 
-Scene / Game と Project / Console は独立して切り替えられます。Scene はグリッド表示です。
-選択したオブジェクトのXY位置を十字で表示します。Inspectorの各軸は左クリックで増加、右クリックで減少します。移動は0.5単位、回転は5度、拡縮は0.1単位です。Resetで初期姿勢に戻し、Ctrl+ZとCtrl+Yで編集を取り消し・再実行できます。
+Scene / Game と Project / Console は独立して切り替えられます。
+Inspectorの各軸は左クリックで増加、右クリックで減少します。移動は0.5単位、回転は5度、拡縮は0.1単位です。Resetで初期姿勢に戻し、Ctrl+ZとCtrl+Yで編集を取り消し・再実行できます。
 
-シーンの型は `src/Domain/Scene`、サンプルシーンと編集履歴は `src/Application/Editor`、画面と入力は `src/Presentation/Editor` にあります。編集はメモリ内のみです。再生、Game描画、実ファイルやログとの連携は未実装です。
+シーンの型は `src/Domain/Scene`、サンプルシーンと編集履歴は `src/Application/Editor`、画面と入力は `src/Presentation/Editor` にあります。Editor と単体版は `FlintSampleRuntime` を共有し、Editor 内の再生は同じプロセスで行います。
 
 ### UIの所有関係と描画
 
@@ -284,8 +309,8 @@ ctest --preset windows-ninja-debug
 
 [EditorHost](src/Presentation/Editor/EditorHost.h) がシーン、プロジェクト、ワークスペース、分離ウィンドウとドラッグ状態を所有します。Win32 のコールバックは各ウィンドウから所有元を取得します。メッセージループの終了は起動側が決めます。
 
-- [Utf8Text](src/Domain/UTF8/Utf8Text.h) は検証済み UTF-8 を所有します。`View()` で取得した参照は所有元の寿命内で使用します。従来の `UTF8String` は元のバッファを参照します。
-- [Path](src/Domain/IO/Path.h) は `FromUtf8()` または `FromNative()` で作成します。UI 表示には `ToUtf8()`、OS やファイル API には `Native()` を使います。
+- [UTF8Text](src/Domain/UTF8/UTF8Text.h) は検証済み UTF-8 を所有します。`View()` で取得した参照は所有元の寿命内で使用します。従来の `UTF8String` は元のバッファを参照します。
+- [Path](src/Domain/IO/Path.h) は `FromUTF8()` または `FromNative()` で作成します。UI 表示には `ToUTF8()`、OS やファイル API には `Native()` を使います。
 - 文字列から Win32 の UTF-16 への変換は [Win32Text.h](src/Presentation/Editor/Win32Text.h) にまとめています。
 
 ## Editor の描画構成
@@ -297,7 +322,7 @@ ctest --preset windows-ninja-debug
 3. [Surface](src/Presentation/Editor/EditorRenderer.h) はアトラス変更時に `UpdateAtlas` を受け取り、毎フレーム `Present` で描画します。座標は左上原点のピクセル、UV は左上原点の正規化座標です。入力の span は呼び出し中だけ有効です。
 4. [VulkanSurface](src/Presentation/Editor/VulkanRenderer.cpp) が GPU リソースと描画先を管理します。現時点で実装済みの描画 API は Vulkan のみです。
 
-DirectX や OpenGL を追加する場合は `Surface` を実装し、[Windows の生成処理](src/Presentation/Editor/Win32Renderer.h) とビルド対象に接続します。Metal で macOS に対応する場合はウィンドウ管理と `TextRasterizer` の実装も必要です。Scene と Game の映像を合成するには、今後テクスチャを参照できる描画命令が必要です。
+DirectX や OpenGL を追加する場合は `Surface` を実装し、[Windows の生成処理](src/Presentation/Editor/Win32Renderer.h) とビルド対象に接続します。Metal で macOS に対応する場合はウィンドウ管理と `TextRasterizer` の実装も必要です。Scene と Game は [VulkanViewport](src/Presentation/Editor/VulkanViewport.cpp) から [SampleRuntime](src/Samples/SampleRuntime.cpp) を呼び、各パネルの Vulkan スワップチェーンに描画します。
 
 ## Vulkan サンプル（任意）
 
@@ -332,7 +357,8 @@ Android 8.0 以降が対象です。`AndroidEntry.cpp` の android_main から�
 
 | ファイル | 担当 |
 | --- | --- |
-| SampleApplication.cpp | RunApplication の実装、入力とサンプル切り替え、フレーム進行 |
+| SampleApplication.cpp | 単体起動、プロジェクト読込、メッセージループ |
+| SampleRuntime.cpp | Editor と単体版で共有する入力、サンプル切り替え、フレーム進行 |
 | Shapes2D.cpp | 2D 図形とカーソル |
 | MeshSamples.cpp | キューブ、透明面、インスタンス群 |
 | StudioSample.cpp | プリミティブ、PBR・Toon、動的グラフ |

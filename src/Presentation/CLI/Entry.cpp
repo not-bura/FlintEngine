@@ -69,7 +69,7 @@ int wmain(int count, wchar_t** args)
     }
     catch (const std::exception& error)
     {
-        const auto _name = _path.ToUtf8();
+        const auto _name = _path.ToUTF8();
         std::cerr << _name.View() << ": " << error.what() << '\n';
         return 1;
     }
