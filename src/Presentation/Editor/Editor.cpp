@@ -1,3 +1,4 @@
+#include "Layout.h"
 #include "EditorHost.h"
 #include "VulkanViewport.h"
 #include "ShortcutPanel.h"

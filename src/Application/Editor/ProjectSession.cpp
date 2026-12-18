@@ -194,6 +194,6 @@ namespace FlintEngine::Editor
     bool ProjectSession::Dirty(size index) const
     {
         const auto& _tab = m_tabs.at(index);
-        return index == m_active ? m_scene.Snapshot() != _tab.saved : _tab.checkpoint != _tab.saved;
+        return index == m_active ? m_scene.CachedSnapshot() != _tab.saved : _tab.checkpoint != _tab.saved;
     }
 }

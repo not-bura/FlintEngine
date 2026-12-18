@@ -36,6 +36,10 @@ namespace FlintEngine::Editor
         size m_cursor = 0;
         size m_selected = 0;
         bool m_active = true;
+        // NOTE: Selection and history changes invalidate the serialized scene.
+        mutable UTF8Text m_snapshot;
+        UTF8Text Serialize() const;
+        SceneSession(const std::vector<SceneObject>& objects, size selected, bool active);
         size BranchEnd() const;
         void Commit(Edit edit);
         void Apply(const Edit& edit, bool forward);
@@ -43,10 +47,13 @@ namespace FlintEngine::Editor
     public:
         SceneSession();
         static SceneSession Empty();
+        SceneSession ForPlayback() const;
         bool Active() const
         {
             return m_active;
         }
+        const UTF8Text& CachedSnapshot() const&;
+        const UTF8Text& CachedSnapshot() const&& = delete;
         UTF8Text Snapshot() const;
         static SceneSession Restore(const UTF8Text& data);
         const std::vector<SceneObject>& Objects() const;

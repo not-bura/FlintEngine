@@ -26,6 +26,18 @@ namespace FlintEngine::Editor
     {
     }
 
+    SceneSession::SceneSession(const std::vector<SceneObject>& objects, size selected, bool active)
+        : m_objects(objects)
+        , m_selected(selected)
+        , m_active(active)
+    {
+    }
+
+    SceneSession SceneSession::ForPlayback() const
+    {
+        return SceneSession(m_objects, m_selected, m_active);
+    }
+
     SceneSession SceneSession::Empty()
     {
         SceneSession _scene;
@@ -33,7 +45,21 @@ namespace FlintEngine::Editor
         return _scene;
     }
 
+    const UTF8Text& SceneSession::CachedSnapshot() const&
+    {
+        if (m_snapshot.Empty())
+        {
+            m_snapshot = Serialize();
+        }
+        return m_snapshot;
+    }
+
     UTF8Text SceneSession::Snapshot() const
+    {
+        return CachedSnapshot();
+    }
+
+    UTF8Text SceneSession::Serialize() const
     {
         std::ostringstream _out;
         _out.imbue(std::locale::classic());
@@ -150,7 +176,11 @@ namespace FlintEngine::Editor
         {
             throw std::out_of_range("Unknown object");
         }
-        m_selected = index;
+        if (m_selected != index)
+        {
+            m_snapshot = {};
+            m_selected = index;
+        }
     }
 
     void SceneSession::Change(const Transform& transform, Operation operation)
@@ -251,6 +281,7 @@ namespace FlintEngine::Editor
 
     void SceneSession::Apply(const Edit& edit, bool forward)
     {
+        m_snapshot = {};
         m_selected = edit.object;
         switch (edit.operation)
         {

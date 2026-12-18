@@ -1,7 +1,13 @@
+#include "Presentation/CLI/Batch.h"
 #include "EditorHost.h"
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show)
 {
+    if (__argc > 1)
+    {
+        return FlintEngine::Editor::RunBatch(__argc, __wargv);
+    }
+
     FlintEngine::Editor::EditorHost _host([]() { PostQuitMessage(0); });
     if (!_host.InitializeProjects())
     {

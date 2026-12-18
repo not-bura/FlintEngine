@@ -9,7 +9,7 @@ namespace FlintEngine::Editor
         switch (command)
         {
         case PlaybackCommand::Play:
-            scene = SceneSession::Restore(source.Snapshot());
+            scene = source.ForPlayback();
             world = {};
             paused = false;
             steps = 0;
@@ -175,7 +175,7 @@ namespace FlintEngine::Editor
             }
             return;
         }
-        const auto _snapshot = _source.Snapshot();
+        const auto& _snapshot = _source.CachedSnapshot();
         const bool _restart = m_generation != playback.generation;
         const bool _changed = _restart || m_snapshot != _snapshot;
         if (m_failed && !_changed)
@@ -186,7 +186,10 @@ namespace FlintEngine::Editor
         {
             m_failed = false;
             m_generation = playback.generation;
-            m_snapshot = _snapshot;
+            if (_changed)
+            {
+                m_snapshot = _snapshot;
+            }
             const bool _resize = !m_visible || bounds.width != m_bounds.width || bounds.height != m_bounds.height;
             if (_resize || bounds.x != m_bounds.x || bounds.y != m_bounds.y)
             {

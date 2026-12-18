@@ -164,18 +164,15 @@ namespace FlintEngine::Editor
         {
             tree.Resolve(tree.Handle(panel))->placement = Rect{};
         }
-        tree.Arrange(m_floating ? Rect{} : bounds);
-        if (m_host == Index{})
+        tree.Arrange(m_floating ? Rect{} : bounds, m_host, [&](Rect host)
         {
-            return;
-        }
-        m_headers.clear();
-        m_backgrounds.clear();
-        m_scrollButtons.clear();
-        tree.Resolve(tree.Handle(m_host))->style.background = tree.StyleOf("menubar").background;
-        Measure(m_root);
-        Place(m_root, m_floating ? bounds : tree.Bounds(m_host), tree);
-        tree.Arrange(m_floating ? Rect{} : bounds);
+            m_headers.clear();
+            m_backgrounds.clear();
+            m_scrollButtons.clear();
+            tree.Resolve(tree.Handle(m_host))->style.background = tree.StyleOf("menubar").background;
+            Measure(m_root);
+            Place(m_root, m_floating ? bounds : host, tree);
+        });
     }
 
     void Docking::SetTitleWidth(Index panel, si4 width)
@@ -331,6 +328,20 @@ namespace FlintEngine::Editor
             }
         }
         return &node;
+    }
+
+    std::vector<Index> Docking::AttachedCopies() const
+    {
+        std::vector<Index> _copies;
+        _copies.reserve(m_copies.size());
+        for (const auto& entry : m_copies)
+        {
+            if (!Detached({ entry.first }))
+            {
+                _copies.push_back({ entry.first });
+            }
+        }
+        return _copies;
     }
 
     std::vector<Index> Docking::Panels() const

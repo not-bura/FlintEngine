@@ -1,3 +1,4 @@
+#include "Layout.h"
 #include "WorkspaceFile.h"
 #include "ShortcutPanel.h"
 #include <stdexcept>

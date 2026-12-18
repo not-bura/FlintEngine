@@ -1,3 +1,4 @@
+#include "Layout.h"
 #include "WorkspaceFile.h"
 #include <stdexcept>
 
@@ -6,6 +7,34 @@ using namespace FlintEngine::Editor;
 
 int main()
 {
+    SceneSession _probe;
+    const auto _initial = _probe.Snapshot();
+    _probe.Select(1);
+    const auto _selected = _probe.Snapshot();
+    _probe.Rename(UTF8Text("Changed"));
+    const auto _changed = _probe.Snapshot();
+    _probe.Undo();
+    if (_initial == _selected || _selected == _changed || _probe.CachedSnapshot() != _selected)
+    {
+        return 101;
+    }
+    _probe.Redo();
+    if (_probe.CachedSnapshot() != _changed)
+    {
+        return 102;
+    }
+
+    auto _play = _probe.ForPlayback();
+    if (_play.CanUndo() || _play.CanRedo() || _play.Snapshot() != _changed)
+    {
+        return 103;
+    }
+    _play.Remove();
+    if (_probe.Snapshot() != _changed || _play.Snapshot() == _changed)
+    {
+        return 104;
+    }
+
     const auto _layout = LoadLayout(DefaultLayout());
     SceneSession _session;
     Workspace _editor(_layout, _session);

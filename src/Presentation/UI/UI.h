@@ -131,6 +131,7 @@ namespace FlintEngine::UI
         std::map<std::string_view, Index, std::less<>> m_ids;
         std::vector<bool> m_templates;
         std::vector<Layout> m_layouts;
+        void ArrangeRange(Rect bounds, size first, size end);
         std::vector<Index> m_first, m_next;
 
     public:
@@ -144,6 +145,21 @@ namespace FlintEngine::UI
         Rect BoundsOf(std::string_view id) const;
         const Style& StyleOf(std::string_view id) const;
         void Arrange(Rect bounds);
+
+        template<class PlaceChildren>
+        void Arrange(Rect bounds, Index host, PlaceChildren place)
+        {
+            // NOTE: Parents precede descendants. Keep the layout cursors intact across both ranges.
+            const auto _firstChild = static_cast<size>(host.value) + 1;
+            if (_firstChild > m_states.size())
+            {
+                Arrange(bounds);
+                return;
+            }
+            ArrangeRange(bounds, 0, _firstChild);
+            place(Bounds(host));
+            ArrangeRange(bounds, _firstChild, m_states.size());
+        }
         ElementHandle HitTest(si4 x, si4 y) const;
         void Emit(DrawCommandBuffer& buffer) const;
     };

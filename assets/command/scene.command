@@ -1,0 +1,4 @@
+create CreateObject
+create-child CreateChild
+duplicate DuplicateObject
+delete DeleteObject

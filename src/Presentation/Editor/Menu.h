@@ -1,30 +1,10 @@
 #pragma once
+#include "Commands.h"
 #include "Presentation/UI/UI.h"
 #include "Application/Editor/Shortcuts.h"
 
 namespace FlintEngine::Editor
 {
-    enum class Action
-    {
-        None,
-        Undo,
-        Redo,
-        ResetTransform,
-        EditShortcuts,
-        WindowList,
-        WindowAdd,
-        WindowDelete,
-        ShowPanel,
-        ResetLayout,
-        NewProject,
-        OpenProject,
-        SaveProject,
-        SaveAs,
-        CloseProject,
-        Reload,
-        Exit
-    };
-
     struct Command
     {
         Action action = Action::None;
@@ -114,7 +94,7 @@ namespace FlintEngine::Editor
             return m_menus.empty() ? 0 : tree.Bounds(m_menus.front().index).height;
         }
 
-        MenuBar(const UI::Definition& source, UI::Tree& tree);
+        MenuBar(const UI::Definition& source, UI::Tree& tree, const Commands& commands = LoadCommands());
         void Arrange(UI::Tree& tree, UI::Rect bounds, bool undo, bool redo);
         bool Press(UI::Tree& tree, si4 x, si4 y, Command& command);
         bool Move(UI::Tree& tree, si4 x, si4 y);

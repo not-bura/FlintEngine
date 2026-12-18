@@ -142,6 +142,11 @@ namespace FlintEngine::UI
 
     void Tree::Arrange(Rect bounds)
     {
+        ArrangeRange(bounds, 0, m_states.size());
+    }
+
+    void Tree::ArrangeRange(Rect bounds, size first, size end)
+    {
         // NOTE: Reserve fixed and relative space before sharing the remainder.
         const auto _length = [](const auto& spec, si4 available)
         {
@@ -156,7 +161,7 @@ namespace FlintEngine::UI
             return available;
         };
 
-        for (ui4 i = 0; i < m_states.size(); ++i)
+        for (size i = first; i < end; ++i)
         {
             if (m_templates[i])
             {

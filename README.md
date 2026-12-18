@@ -1,5 +1,7 @@
 # FlintEngine
-Windows の通常構成は編集用の `Editor.exe` と自動化用の `CLI.exe` です。Vulkan 描画デモは任意の `Samples.exe`、Android は Gradle でビルドします。
+Windows の通常構成は編集用の `editor.exe` と自動化用の `cli.exe` です。Vulkan 描画デモは任意の `Samples.exe`、Android は Gradle でビルドします。
+
+[ツールの依存関係・機能追加・配布方法](docs/architecture.md)
 
 ## Windows クイックスタート
 
@@ -8,8 +10,8 @@ Visual Studio 2026 の C++ デスクトップ開発と CMake ツールを導入�
 ```powershell
 ./Setup.ps1 -Build
 $bin = "./out/build/windows-x64/bin/Debug"
-& "$bin/CLI.exe" ui check
-& "$bin/Editor.exe"
+& "$bin/cli.exe" ui check
+& "$bin/editor.exe"
 ```
 
 | 操作 | コマンド |
@@ -22,12 +24,50 @@ $bin = "./out/build/windows-x64/bin/Debug"
 
 `-Test` は両アプリとテストをビルドして CTest を実行します。`-App` は通常の Windows ビルド対象を絞るオプションです。`-Samples` を省いて再構成するとサンプルが外れます。
 
+### コマンド定義
+
+`cli.exe command list` は登録 ID と操作の種別（query / edit / window）を表示します。
+`cli.exe command run ui-tree` と `cli.exe ui tree` は同じ処理です。
+引数付きの `editor.exe` と `cli.exe` は同じバッチ処理を実行します。引数なしでは前者は GUI、後者はヘルプを開きます。
+Windows の GUI 実行ファイルで出力や終了を待つ場合はパイプやプロセスのリダイレクトを使います。
+query は `command run ID [file]`、edit は `scene edit 入力 出力 ID...` を使います。
+window は開いている画面を必要とする操作です。起動中の Editor への接続は行いません。
+
+例として `cli.exe scene edit projects/Cube/Cube.flint copy.flint create create-child duplicate undo` は、
+読み込んだシーンの選択状態から順に編集し、全操作の成功後に新規ファイルを作ります。
+既存ファイルの上書きは拒否します。undo と redo の履歴はその実行中に限ります。
+利用可能な編集 ID は create、create-child、duplicate、delete、reset、undo、redo です。
+
+MSVC の Release は編集系ターゲットでサイズ最適化を有効にします。速度優先の比較には CMake で `-DFLINT_COMPACT_TOOLS=OFF` を指定します。
+
+[assets/command](assets/command) 直下の UTF-8 の *.command ファイルに、1 行につき「ID 操作名」を書きます。
+例えば `outline UITree` を追加すると次回の `cli.exe command run outline` で UI ツリーを出力できます。
+Editor では Workspace.ui の @ command に ID を指定します。既存のキー割り当ては ID を維持すると引き継げます。
+空行と # で始まる行は無視します。ID は英小文字、数字、ハイフンのみです。show- はパネル用に予約しています。
+重複、未知の操作名、余分な引数は読み込みエラーです。操作名は Actions.h の操作一覧に限定します。
+新規の処理には C++ 実装が必要です。実行ファイル隣の assets/command が存在する場合はそのディレクトリを優先します。
+
+### 編集処理の計測
+
+`cmake --build out/build/windows-x64 --config Release --target EditorBenchmark` で計測用ターゲットをビルドし、
+`./out/build/windows-x64/tests/Release/EditorBenchmark.exe` を実行します。各列は 1 回あたりの平均時間（µs）です。
+
+1. ウィンドウ幅を変えたワークスペースの再配置
+2. 128 オブジェクトのシーンをメモリ上のテキストから検証・復元
+3. 変更のないシーンの Snapshot 取得と内容比較
+4. 選択を交互に変更した後のシーンの文字列化
+5. 再生用の独立したシーン複製（履歴なし）
+
+同じマシンで他のビルドが終了してから各構成を交互に実行し、複数回の中央値を比較します。
+ディスク読み込み、GPU 描画、アプリの起動時間は含みません。
+`FLINT_COMPACT_TOOLS=ON` のときに `FLINT_FAST_EDITING=ON` を併用すると、UI とレイアウト、シーン処理に速度優先の設定を適用できます。
+
 ### CLI
 
 ```powershell
-& "$bin/CLI.exe" --help
-& "$bin/CLI.exe" ui check ./assets/Editor/Workspace.ui
-& "$bin/CLI.exe" ui tree
+& "$bin/cli.exe" --help
+& "$bin/cli.exe" ui check ./assets/editor/Workspace.ui
+& "$bin/cli.exe" ui tree
 ```
 
 `ui check` は UI の構文、ドックの構造、メニューコマンドを Editor と共通の処理で検証します。`ui tree` は検証後に要素名、ID、クラスを階層表示します。ファイル省略時は Editor と同じレイアウトを読みます。終了コードは成功が 0、読み込み・検証エラーが 1、引数エラーが 2 です。エラーは標準エラー出力に書き込みます。
@@ -63,7 +103,7 @@ $bin = "./out/build/windows-x64/bin/Debug"
 ```powershell
 cmake --preset windows-x64
 cmake --build --preset windows-debug --target Editor
-./out/build/windows-x64/bin/Debug/Editor.exe
+./out/build/windows-x64/bin/Debug/editor.exe
 ```
 
 ### プロジェクトと下書き
@@ -78,13 +118,13 @@ cmake --build --preset windows-debug --target Editor
 | Save As（Ctrl+Shift+S） | 名前を付けて保存して切り替え |
 | Close Project | プロジェクトを閉じ、プロジェクト未指定の下書きに戻る |
 
-編集後約600ms、切り替え時、終了時に `Editor.exe` と同じ階層の `Recovery/` に下書きを退避します。書き込み可能な場所に ZIP を展開してください。起動時は `Empty.draft` を復元します。Editor 配下のプロジェクトは相対パスで識別するため、`Recovery/` と一緒にフォルダごと移動しても復元できます。外部のプロジェクトは絶対パスで識別します。保存後に外部で内容が変わった場合や下書きの破損時は、該当する下書きを `.bak` として残します。
+編集後約600ms、切り替え時、終了時に `editor.exe` と同じ階層の `Recovery/` に下書きを退避します。書き込み可能な場所に ZIP を展開してください。起動時は `Empty.draft` を復元します。Editor 配下のプロジェクトは相対パスで識別するため、`Recovery/` と一緒にフォルダごと移動しても復元できます。外部のプロジェクトは絶対パスで識別します。保存後に外部で内容が変わった場合や下書きの破損時は、該当する下書きを `.bak` として残します。
 
 他の人に配布する ZIP には個人の下書きが入らないよう、`Recovery/` を含めないでください。`cmake --install` は下書きをコピーしません。
 
 プロジェクトにはシーンの有無、各オブジェクトの ID・名前・親子関係・コンポーネント名・Transform と選択位置を保存します。従来の3オブジェクト構成は形式 1 のまま保存し、追加や改名などがある場合は形式 2 を使用します。Undo 履歴とドッキング配置は保存対象外です。
 
-開発時は [assets/Editor/Workspace.ui](assets/Editor/Workspace.ui) を直接読みます。実行ファイルの隣に `assets/Editor/Workspace.ui` があれば、そちらが優先されます。
+開発時は [assets/editor/Workspace.ui](assets/editor/Workspace.ui) を直接読みます。実行ファイルの隣に `assets/editor/Workspace.ui` があれば、そちらが優先されます。
 UTF-8 で保存し、F5 で再読み込みします。選択・編集値・履歴は維持され、構文エラーの場合は行番号を表示して元の配置を維持します。
 
 ```text
@@ -102,7 +142,7 @@ row#root.dark
 - ルートは1つ、インデントは4スペースです。`row` は横、それ以外は縦に配置します。要素名の後に任意の一意なID、クラス、引用符付き文字列を書けます。クラスは保存のみです。
 - `@ 名前 値` は子要素より前に1行ずつ書きます。幅と高さには非負の整数pxか0〜100%を指定できます。並び方向のサイズを省略した子は残りを均等に分けます。色は `color` と `background` に #RRGGBB で指定します。
 - File → Reload UI または F5 で再読み込みできます。`@ enabled false` でボタンを無効化できます。
-- 各ドックの内部は [Panels](assets/Editor/Panels) 内の同名のファイルに定義します。Workspace.ui の各 panel の子に `include "Panels/Hierarchy.ui"` のように書きます。パスは Workspace.ui 基準で、展開後の ID は全パネルで一意にします。配布時は Panels も同梱します。
+- 各ドックの内部は [Panels](assets/editor/Panels) 内の同名のファイルに定義します。Workspace.ui の各 panel の子に `include "Panels/Hierarchy.ui"` のように書きます。パスは Workspace.ui 基準で、展開後の ID は全パネルで一意にします。配布時は Panels も同梱します。
 
 ### パネルの操作
 
@@ -138,7 +178,7 @@ Personal、Project、Editor、Default の順で最初の有効な層を採用し
 
 | 保存対象 | 保存場所 |
 | --- | --- |
-| Editor の割り当て | Editor.exe 横の `Settings/Shortcuts.cfg` |
+| Editor の割り当て | editor.exe 横の `Settings/Shortcuts.cfg` |
 | Personal の割り当て | `Settings/Users/<Windows SID>/Shortcuts.cfg` |
 | Project の割り当て | 例として `Demo.flint` の隣の `Demo.flint.shortcuts` |
 | プロジェクト別の有効・無効 | `Demo.flint.user/<Windows SID>/Shortcuts.cfg` |
@@ -156,7 +196,7 @@ File、Edit、Window のドロップダウンは専用の Win32 ポップアッ�
 
 Window → List は分離中のタブを含めて表示し、選択したタブを前面に出します。Add でパネルを追加し、Delete で指定したタブだけを閉じます。同じ種類のパネルを複数開くこともできます。
 
-Window → Layout と Package は管理画面のプレビューです。レイアウトの保存やパッケージのインストールは未実装です。Window → Reset Layout で読み込み時の配置に戻ります。配置変更はメモリ内のみで、F5 と再起動時には [Workspace.ui](assets/Editor/Workspace.ui) の配置になります。
+Window → Layout と Package は管理画面のプレビューです。レイアウトの保存やパッケージのインストールは未実装です。Window → Reset Layout で読み込み時の配置に戻ります。配置変更はメモリ内のみで、F5 と再起動時には [Workspace.ui](assets/editor/Workspace.ui) の配置になります。
 
 #### ウィンドウ分離
 
@@ -201,7 +241,7 @@ Inspectorの各軸は左クリックで増加、右クリックで減少しま�
 
 ### UIの所有関係と描画
 
-[Workspace.ui](assets/Editor/Workspace.ui) の `row#menubar` の背景色は File、Edit、Window と分離ウィンドウのヘッダーで共有します。Shortcuts のヘッダー、一覧、フッターは通常の要素です。配置後の矩形は `Tree::BoundsOf` で参照できます。
+[Workspace.ui](assets/editor/Workspace.ui) の `row#menubar` の背景色は File、Edit、Window と分離ウィンドウのヘッダーで共有します。Shortcuts のヘッダー、一覧、フッターは通常の要素です。配置後の矩形は `Tree::BoundsOf` で参照できます。
 
 履歴やキー割り当てのように件数が変わる部分は `template#ID` に行の寸法や色を指定します。テンプレート自体は配置、描画、クリック判定の対象外です。各パネルは `Tree::StyleOf` からスタイルを取得し、表示範囲の行を `DrawCommandBuffer::Add` で描画します。例えば `historyRow` の高さを変えると、履歴の表示件数とクリック判定も変わります。変更は F5 で再読み込みできます。
 

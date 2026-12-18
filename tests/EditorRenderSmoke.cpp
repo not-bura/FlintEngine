@@ -1,3 +1,4 @@
+#include "Layout.h"
 #include "Win32Renderer.h"
 #include "WorkspaceFile.h"
 #include "ShortcutPanel.h"

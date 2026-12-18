@@ -131,6 +131,7 @@ namespace FlintEngine::Editor
         {
             return m_panels;
         }
+        std::vector<UI::Index> AttachedCopies() const;
         std::vector<UI::Index> Panels() const;
         bool Begin(si4 x, si4 y);
         UI::Index Dragged() const;

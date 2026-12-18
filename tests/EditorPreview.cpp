@@ -1,3 +1,4 @@
+#include "Layout.h"
 #include "Application/Editor/SampleMode.h"
 #include "Infrastructure/IO/TextFile.h"
 #include "WorkspaceFile.h"

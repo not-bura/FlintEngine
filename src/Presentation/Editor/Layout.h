@@ -13,8 +13,6 @@
 
 namespace FlintEngine::Editor
 {
-    std::shared_ptr<const UI::Definition> Parse(std::string_view source);
-
     class ShortcutPanel;
 
     class Workspace

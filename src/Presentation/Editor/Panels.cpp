@@ -1,3 +1,4 @@
+#include "Commands.h"
 #include "Panels.h"
 #include <algorithm>
 #include <format>
@@ -174,15 +175,15 @@ namespace FlintEngine::Editor
         }
         if (id == "addObject" || id == "addChild")
         {
-            session.Create(id == "addChild");
+            ApplyEdit(session, id == "addChild" ? Editor::Action::CreateChild : Editor::Action::CreateObject);
         }
         else if (id == "duplicateObject")
         {
-            session.Duplicate();
+            ApplyEdit(session, Editor::Action::DuplicateObject);
         }
         else if (id == "deleteObject")
         {
-            session.Remove();
+            ApplyEdit(session, Editor::Action::DeleteObject);
         }
         else if (id == "projectRefresh")
         {

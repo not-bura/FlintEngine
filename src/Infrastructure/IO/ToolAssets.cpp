@@ -1,0 +1,34 @@
+#include "ToolAssets.h"
+#include "TextFile.h"
+#include <stdexcept>
+
+namespace FlintEngine::IO
+{
+    namespace
+    {
+        UTF8Text Folder(ToolAsset kind)
+        {
+            switch (kind)
+            {
+            case ToolAsset::Editor:
+                return UTF8Text("editor");
+            case ToolAsset::Command:
+                return UTF8Text("command");
+            case ToolAsset::Icon:
+                return UTF8Text("icon");
+            }
+            throw std::invalid_argument("Unknown asset category");
+        }
+    }
+
+    Path AssetDirectory(ToolAsset kind)
+    {
+        const auto _name = Folder(kind);
+        const auto _installed = ExecutableDirectory().Join(UTF8Text("assets")).Join(_name);
+        if (std::filesystem::is_directory(_installed.Native()))
+        {
+            return _installed;
+        }
+        return Path::FromNative(FLINT_ASSETS).Join(_name);
+    }
+}

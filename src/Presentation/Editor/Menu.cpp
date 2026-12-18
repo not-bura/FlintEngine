@@ -7,7 +7,7 @@ namespace FlintEngine::Editor
     using namespace UI;
     namespace
     {
-        Command ResolveCommand(const Definition& source, const Element& item, UTF8Text& id)
+        Command ResolveCommand(const Commands& commands, const Definition& source, const Element& item, UTF8Text& id)
         {
             for (ui4 i = 0; i < item.propertyCount; ++i)
             {
@@ -23,65 +23,10 @@ namespace FlintEngine::Editor
                 }
                 const auto& _name = source.Get(*_id);
                 id = source.strings.at(_id->value);
-                if (_name == "shortcuts")
+                const auto _found = commands.find(_name);
+                if (_found != commands.end() && !IsQuery(_found->second))
                 {
-                    return { Action::EditShortcuts };
-                }
-                if (_name == "new-project")
-                {
-                    return { Action::NewProject };
-                }
-                if (_name == "open-project")
-                {
-                    return { Action::OpenProject };
-                }
-                if (_name == "save-project")
-                {
-                    return { Action::SaveProject };
-                }
-                if (_name == "save-as")
-                {
-                    return { Action::SaveAs };
-                }
-                if (_name == "close-project")
-                {
-                    return { Action::CloseProject };
-                }
-                if (_name == "undo")
-                {
-                    return { Action::Undo };
-                }
-                if (_name == "redo")
-                {
-                    return { Action::Redo };
-                }
-                if (_name == "reset")
-                {
-                    return { Action::ResetTransform };
-                }
-                if (_name == "window-list")
-                {
-                    return { Action::WindowList };
-                }
-                if (_name == "window-add")
-                {
-                    return { Action::WindowAdd };
-                }
-                if (_name == "window-delete")
-                {
-                    return { Action::WindowDelete };
-                }
-                if (_name == "layout")
-                {
-                    return { Action::ResetLayout };
-                }
-                if (_name == "reload")
-                {
-                    return { Action::Reload };
-                }
-                if (_name == "exit")
-                {
-                    return { Action::Exit };
+                    return { _found->second };
                 }
                 if (_name.starts_with("show-"))
                 {
@@ -110,7 +55,7 @@ namespace FlintEngine::Editor
         }
     }
 
-    MenuBar::MenuBar(const Definition& source, Tree& tree)
+    MenuBar::MenuBar(const Definition& source, Tree& tree, const Commands& commands)
     {
         for (ui4 i = 0; i < source.elements.size(); ++i)
         {
@@ -128,7 +73,7 @@ namespace FlintEngine::Editor
                 }
                 auto& _items = m_menus.back().items;
                 UTF8Text _id;
-                const auto _command = ResolveCommand(source, _node, _id);
+                const auto _command = ResolveCommand(commands, source, _node, _id);
                 _items.push_back({ { i }, _node.text, _command, std::move(_id) });
                 // NOTE: Popup items belong to a separate window.
                 tree.Resolve(tree.Handle({ i }))->placement = Rect{};

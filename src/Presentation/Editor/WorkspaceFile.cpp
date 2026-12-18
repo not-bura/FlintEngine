@@ -1,3 +1,4 @@
+#include "Infrastructure/IO/ToolAssets.h"
 #include "WorkspaceFile.h"
 #include <sstream>
 #include "Infrastructure/IO/TextFile.h"
@@ -6,8 +7,7 @@ namespace FlintEngine::Editor
 {
     Path DefaultLayout()
     {
-        const auto _installed = IO::ExecutableDirectory().Join(UTF8Text("assets/Editor/Workspace.ui"));
-        return std::filesystem::exists(_installed.Native()) ? _installed : Path::FromNative(FLINT_LAYOUT);
+        return IO::AssetDirectory(IO::ToolAsset::Editor).Join(UTF8Text("Workspace.ui"));
     }
 
     std::shared_ptr<const UI::Definition> LoadLayout(const Path& path)

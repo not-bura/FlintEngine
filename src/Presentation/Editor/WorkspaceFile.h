@@ -1,9 +1,10 @@
 #pragma once
-#include "Layout.h"
+#include "Presentation/UI/UI.h"
 #include "Domain/IO/Path.h"
 
 namespace FlintEngine::Editor
 {
+    std::shared_ptr<const UI::Definition> Parse(std::string_view source);
     Path DefaultLayout();
     std::shared_ptr<const UI::Definition> LoadLayout(const Path& path);
 }
