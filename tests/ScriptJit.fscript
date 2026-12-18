@@ -1,0 +1,32 @@
+import Bench.Local;
+import Bench.Linked;
+import Bench.Branch;
+import Bench.Batch;
+export fn Trig(x) { return sin(x) * cos(x) + sin(-x); }
+export fn Compare(x) {
+    let enabled: bool = x < 5;
+    if (enabled == false) { x = x / 2; } else { x = 3 - x; }
+    return -x;
+}
+export fn Early(x) {
+    if (x < 1) { return -x; }
+    return Trig(x);
+}
+export fn Nested(x) {
+    let t: float = 0;
+    while (t < 3) { x = Early(x) + t; t = t + 1; }
+    return x;
+}
+export fn Alias(x) { x = 4 / (x + 1); x = 2 - x; return x; }
+export fn Unordered(x) {
+    let n: float = x / 0;
+    if (n < 0) { return 1; }
+    return n + x;
+}
+export fn Spin(x) { while (true) { x = x + 1; } return x; }
+export fn TestLocal(x) { return Local(x); }
+export fn TestLinked(x) { return Linked(x); }
+export fn TestBranch(x) { return Branch(x); }
+export fn TestBatch(x) { return Batch(x); }
+export fn Limit(x) { while (x > 0) { x = x - 1; } return x; }
+export fn Diamond(x) { while (x > 0) { if (x < 5) { x = x - 1; } else { x = x - 1; } } return x; }

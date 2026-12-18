@@ -1,0 +1,8 @@
+export BackgroundBlue color
+time input
+wave sin time
+zero constant 0
+dark constant 0.12
+light constant 0.78
+negative less wave zero
+color select negative dark light

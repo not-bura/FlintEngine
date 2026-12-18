@@ -91,8 +91,11 @@ namespace FlintEngine
             {
                 for (int j = 0; j < 4; ++j)
                 {
-                    _result.values[i + j] = values[j] * _b[i] + values[j + 4] * _b[i + 1] +
-                                              values[j + 8] * _b[i + 2] + values[j + 12] * _b[i + 3];
+                    _result.values[i + j]
+                        = values[j]         * _b[i]
+                        + values[j + 4]     * _b[i + 1]
+                        + values[j + 8]     * _b[i + 2]
+                        + values[j + 12]    * _b[i + 3];
                 }
             }
             return _result;

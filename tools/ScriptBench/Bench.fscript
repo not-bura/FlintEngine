@@ -1,0 +1,42 @@
+import MathLib.Step;
+export fn Local(n) {
+    let x: float = 0;
+    while (n > 0) {
+        x = x * 0.99991 + 0.001;
+        n = n - 1;
+    }
+    return x;
+}
+export fn Linked(n) {
+    let x: float = 0;
+    while (n > 0) {
+        x = Step(x);
+        n = n - 1;
+    }
+    return x;
+}
+export fn Branch(n) {
+    let x: float = 0;
+    while (n > 0) {
+        if (x < 5) { x = x + 0.0625; } else { x = x - 1.125; }
+        n = n - 1;
+    }
+    return x;
+}
+export fn Batch(x) { return Step(x); }
+
+export fn Mixed(n) {
+    let x: float = 17;
+    let score: float = 0;
+    while (n > 0) {
+        x = x + x;
+        if (x > 1000003) {
+            x = x - 1000003;
+            score = score + 1;
+        } else {
+            score = score - 1;
+        }
+        n = n - 1;
+    }
+    return score + x;
+}

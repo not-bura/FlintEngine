@@ -1,0 +1,587 @@
+#include "Jit.h"
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <Windows.h>
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <cmath>
+#include <cstring>
+#include <stdexcept>
+
+#if !defined(_M_X64) && !defined(__x86_64__)
+#error FlintScript JIT requires Windows x64
+#endif
+
+namespace FlintEngine::Script
+{
+    namespace
+    {
+        // Windows x64 leaf ABI: RCX points at the frame, EDX counts remaining instructions.
+        // Only volatile registers are used. Native code never calls out or modifies RSP.
+        constexpr ui4 SlotCount = 2048;
+        struct Frame
+        {
+            ui4 budget = InstructionLimit;
+            sf4 slots[SlotCount];
+        };
+        struct Resume
+        {
+            Op op;
+            ui4 src;
+            ui4 dst;
+            size offset;
+        };
+        struct Fixup
+        {
+            size displacement;
+            size target;
+        };
+        class Encoder
+        {
+        public:
+            std::vector<ui1> bytes;
+            std::vector<Resume> math;
+            size Here() const
+            {
+                return bytes.size();
+            }
+            void Emit(std::initializer_list<ui1> data)
+            {
+                bytes.insert(bytes.end(), data);
+            }
+            void Word(ui4 value)
+            {
+                auto _data = std::bit_cast<std::array<ui1, 4>>(value);
+                bytes.insert(bytes.end(), _data.begin(), _data.end());
+            }
+            void Patch(size location, size target)
+            {
+                const auto _delta = static_cast<si4>(target) - static_cast<si4>(location + 4);
+                std::memcpy(bytes.data() + location, &_delta, 4);
+            }
+            size Jump(ui1 condition = 0)
+            {
+                if (condition)
+                {
+                    Emit({ 0x0f, condition });
+                }
+                else
+                {
+                    Emit({ 0xe9 });
+                }
+                const auto _location = Here();
+                Word(0);
+                return _location;
+            }
+            void Exit(ui4 status)
+            {
+                Emit({ 0xb8 });
+                Word(status);
+                Emit({ 0xc3 });
+            }
+            void Immediate(ui4 bits, ui1 dst = 0)
+            {
+                Emit({ 0xb8 });
+                Word(bits);
+                Emit({ 0x66, 0x0f, 0x6e, static_cast<ui1>(0xc0 | (dst << 3)) }); // movd xmm,eax
+            }
+            void Memory(ui1 op, ui1 xmm, ui4 slot)
+            {
+                Emit({ 0xf3, 0x0f, op, static_cast<ui1>(0x81 | (xmm << 3)) });
+                Word(4 + slot * 4);
+            }
+            void Reg(ui1 op, ui1 dst, ui1 src)
+            {
+                if (op == 0x10)
+                {
+                    Emit({ 0x0f, 0x28, static_cast<ui1>(0xc0 | (dst << 3) | src) });
+                    return;
+                }
+                Emit({ 0xf3, 0x0f, op, static_cast<ui1>(0xc0 | (dst << 3) | src) });
+            }
+        };
+    }
+
+    class JitCompiler
+    {
+    public:
+        Encoder Compile(const Function& source)
+        {
+            Assign(source);
+            m_code.Emit({ 0x8b, 0x11 }); // mov edx,[rcx]
+            Generate(source, 0, 0, 1);
+            m_code.Exit(0);
+            const auto _error = m_code.Here();
+            m_code.Exit(1);
+            for (auto _location : m_checks)
+            {
+                m_code.Patch(_location, _error);
+            }
+            return std::move(m_code);
+        }
+
+    private:
+        Encoder m_code;
+        std::vector<size> m_checks;
+        std::array<ui1, SlotCount> m_xmm{};
+        size m_expanded{};
+        void Assign(const Function& source)
+        {
+            // Keep the most frequently read operands in XMM1..4. XMM0 and XMM5 are scratch.
+            std::array<ui4, 256> _scores{};
+            for (const auto& _i : source.m_body)
+            {
+                if (_i.op >= Op::Add && _i.op <= Op::Div)
+                {
+                    _scores[_i.dst] += 3;
+                }
+                if (_i.op != Op::Literal && _i.op != Op::Jump)
+                {
+                    ++_scores[_i.a];
+                }
+                if ((_i.op >= Op::Add && _i.op <= Op::Div) || _i.op == Op::BranchLessFalse || _i.op == Op::Less ||
+                    _i.op == Op::Equal)
+                {
+                    ++_scores[_i.b];
+                }
+            }
+            for (ui1 i = 1; i <= 4; ++i)
+            {
+                auto _best = std::max_element(_scores.begin(), _scores.end());
+                if (!*_best)
+                {
+                    break;
+                }
+                m_xmm[_best - _scores.begin()] = i;
+                *_best = 0;
+            }
+        }
+        void Load(ui4 slot, ui1 dst = 0)
+        {
+            if (m_xmm[slot])
+            {
+                m_code.Reg(0x10, dst, m_xmm[slot]);
+            }
+            else
+            {
+                m_code.Memory(0x10, dst, slot);
+            }
+        }
+        void Store(ui4 slot)
+        {
+            if (m_xmm[slot])
+            {
+                m_code.Reg(0x10, m_xmm[slot], 0);
+            }
+            else
+            {
+                m_code.Memory(0x11, 0, slot);
+            }
+        }
+        void Binary(ui1 op, ui4 rhs)
+        {
+            if (m_xmm[rhs])
+            {
+                m_code.Reg(op, 0, m_xmm[rhs]);
+            }
+            else
+            {
+                m_code.Memory(op, 0, rhs);
+            }
+        }
+        void Math(Op op, ui4 src, ui4 dst)
+        {
+            // Yield to the host for libm, then resume with the same frame and instruction budget.
+            for (ui4 i = 0; i < 256; ++i)
+            {
+                if (m_xmm[i])
+                {
+                    m_code.Memory(0x11, m_xmm[i], i);
+                }
+            }
+            m_code.Emit({ 0x89, 0x11 });
+            m_code.Exit(static_cast<ui4>(m_code.math.size() + 2));
+            m_code.math.push_back({ op, src, dst, m_code.Here() });
+            m_code.Emit({ 0x8b, 0x11 });
+            for (ui4 i = 0; i < 256; ++i)
+            {
+                if (m_xmm[i])
+                {
+                    m_code.Memory(0x10, m_xmm[i], i);
+                }
+            }
+        }
+        static ui1 Arithmetic(Op op)
+        {
+            constexpr ui1 _ops[] = { 0x58, 0x5c, 0x59, 0x5e };
+            return _ops[static_cast<ui1>(op) - static_cast<ui1>(Op::Add)];
+        }
+
+        // A straight chain of arithmetic with constants can stay entirely in XMM0.
+        bool TryChain(const Function& fn)
+        {
+            if (fn.m_body.size() > 64)
+            {
+                return false;
+            }
+            std::array<bool, 256> _known{};
+            std::array<ui4, 256> _bits{};
+            ui1 _current = 0;
+            for (const auto& _i : fn.m_body)
+            {
+                if (_i.op == Op::Literal && _i.dst != _current)
+                {
+                    _known[_i.dst] = true;
+                    _bits[_i.dst] = _i.data;
+                }
+                else if (_i.op >= Op::Add && _i.op <= Op::Div && _i.a == _current && _known[_i.b])
+                {
+                    _current = _i.dst;
+                    _known[_current] = false;
+                }
+                else if (_i.op != Op::Return || &_i != &fn.m_body.back() || _i.a != _current)
+                {
+                    return false;
+                }
+            }
+            m_code.Emit({ 0x81, 0xea });
+            m_code.Word(static_cast<ui4>(fn.m_body.size()));
+            m_checks.push_back(m_code.Jump(0x82));
+            for (const auto& _i : fn.m_body)
+            {
+                if (_i.op == Op::Literal)
+                {
+                    _bits[_i.dst] = _i.data;
+                }
+                else if (_i.op != Op::Return)
+                {
+                    m_code.Immediate(_bits[_i.b], 5);
+                    m_code.Reg(Arithmetic(_i.op), 0, 5);
+                }
+            }
+            return true;
+        }
+
+        void Compare(ui4 lhs, ui4 rhs)
+        {
+            ui1 _left = m_xmm[lhs];
+            if (!_left)
+            {
+                Load(lhs);
+            }
+            if (m_xmm[rhs])
+            {
+                m_code.Emit({ 0x0f, 0x2e, static_cast<ui1>(0xc0 | (_left << 3) | m_xmm[rhs]) });
+            }
+            else
+            {
+                m_code.Emit({ 0x0f, 0x2e, static_cast<ui1>(0x81 | (_left << 3)) });
+                m_code.Word(4 + rhs * 4);
+            }
+        }
+
+        // Move the common cost of a single-entry if/else to its join. Only the longer
+        // arm pays the difference, so both paths still count exactly the VM instructions.
+        static std::vector<si4> FoldCosts(const std::vector<Instruction>& body, const std::vector<bool>& starts)
+        {
+            std::vector<si4> _adjust(body.size());
+            std::vector<ui4> _incoming(body.size());
+            for (const auto& _op : body)
+            {
+                if (_op.op == Op::Jump || _op.op == Op::Branch || _op.op == Op::BranchLessFalse)
+                {
+                    ++_incoming[_op.data];
+                }
+            }
+            for (size i = 0; i < body.size(); ++i)
+            {
+                const auto& _test = body[i];
+                if (_test.op != Op::BranchLessFalse && _test.op != Op::Branch)
+                {
+                    continue;
+                }
+                const size _left = i + 1;
+                const size _right = _test.data;
+                if (_right <= _left || body[_right - 1].op != Op::Jump)
+                {
+                    continue;
+                }
+                const size _join = body[_right - 1].data;
+                if (_join <= _right || _incoming[_left] || _incoming[_right] != 1 || _incoming[_join] != 1)
+                {
+                    continue;
+                }
+                bool _simple = true;
+                for (size j = _left; j < _join; ++j)
+                {
+                    if ((j != _left && j != _right && starts[j]) || (j != _right - 1 && body[j].op >= Op::Branch))
+                    {
+                        _simple = false;
+                        break;
+                    }
+                }
+                if (!_simple)
+                {
+                    continue;
+                }
+                const auto _common = static_cast<si4>(std::min(_right - _left, _join - _right));
+                --_adjust[i];
+                _adjust[_right - 1] -= _common;
+                _adjust[_join - 1] -= _common;
+                _adjust[_join] += _common + 1;
+                i = _join - 1;
+            }
+            return _adjust;
+        }
+
+        void Generate(const Function& fn, ui4 base, ui4 result, ui4 depth)
+        {
+            const auto& _body = fn.m_body;
+            m_expanded += _body.size();
+            if (depth > 64 || m_expanded > 8192)
+            {
+                throw std::runtime_error("JIT expansion limit");
+            }
+            ui4 _width = 1;
+            std::vector<bool> _starts(_body.size() + 1);
+            _starts.back() = true;
+            for (size i = 0; i < _body.size(); ++i)
+            {
+                const auto& _op = _body[i];
+                for (auto _r : { _op.a, _op.b, _op.dst })
+                {
+                    _width = std::max(_width, static_cast<ui4>(_r) + 1);
+                }
+                if (_op.op == Op::Jump || _op.op == Op::Branch || _op.op == Op::BranchLessFalse)
+                {
+                    _starts[_op.data] = true;
+                    _starts[i + 1] = true;
+                }
+                if (_op.op == Op::Return || _op.op == Op::Call)
+                {
+                    _starts[i + 1] = true;
+                }
+            }
+            if (base + _width > SlotCount)
+            {
+                throw std::runtime_error("JIT frame limit");
+            }
+            if (!base)
+            {
+                m_code.Memory(0x10, 0, 0);
+            }
+            Store(base);
+            m_code.Emit({ 0x0f, 0x57, 0xc0 }); // xorps xmm0,xmm0
+            for (ui4 i = 1; i < _width; ++i)
+            {
+                Store(base + i);
+            }
+            const auto _repeatTest = [&](size index)
+            {
+                const auto& _jump = _body[index];
+                return _jump.op == Op::Jump && _jump.data < index && _body[_jump.data].op == Op::BranchLessFalse &&
+                       _body[_jump.data].data == index + 1;
+            };
+            const auto _adjust = FoldCosts(_body, _starts);
+            std::vector<size> _labels(_body.size() + 1);
+            std::vector<Fixup> _fixups;
+            size _end = 0;
+            for (size pc = 0; pc < _body.size(); ++pc)
+            {
+                if (m_code.Here() > 1024 * 1024)
+                {
+                    throw std::runtime_error("JIT code size limit");
+                }
+                _labels[pc] = m_code.Here();
+                if (pc == _end)
+                {
+                    do
+                    {
+                        ++_end;
+                    } while (!_starts[_end]);
+                    si4 _cost = _repeatTest(_end - 1) ? 1 : 0;
+                    for (size j = pc; j < _end; ++j)
+                    {
+                        _cost += 1 + _adjust[j];
+                    }
+                    if (_cost > 0 && _cost <= 127)
+                    {
+                        m_code.Emit({ 0x83, 0xea, static_cast<ui1>(_cost) });
+                    }
+                    else if (_cost > 127)
+                    {
+                        m_code.Emit({ 0x81, 0xea });
+                        m_code.Word(_cost);
+                    }
+                    // Each cycle crosses a backward edge. Check before it, at calls and at exits.
+                    const auto& _last = _body[_end - 1];
+                    if (_last.op == Op::Return || _last.op == Op::Call ||
+                        ((_last.op == Op::Jump || _last.op == Op::Branch || _last.op == Op::BranchLessFalse) &&
+                         _last.data < _end))
+                    {
+                        m_checks.push_back(m_code.Jump(0x88));
+                    }
+                }
+                const auto& _i = _body[pc];
+                const auto _a = base + _i.a;
+                const auto _b = base + _i.b;
+                const auto _dst = base + _i.dst;
+                switch (_i.op)
+                {
+                case Op::Literal:
+                    m_code.Immediate(_i.data);
+                    break;
+                case Op::Copy:
+                    Load(_a);
+                    break;
+                case Op::Add:
+                case Op::Sub:
+                case Op::Mul:
+                case Op::Div:
+                {
+                    if (_dst == _a && m_xmm[_dst])
+                    {
+                        if (m_xmm[_b])
+                        {
+                            m_code.Reg(Arithmetic(_i.op), m_xmm[_dst], m_xmm[_b]);
+                        }
+                        else
+                        {
+                            m_code.Memory(Arithmetic(_i.op), m_xmm[_dst], _b);
+                        }
+                        continue;
+                    }
+                    Load(_a);
+                    Binary(Arithmetic(_i.op), _b);
+                    break;
+                }
+                case Op::Neg:
+                    Load(_a, 5);
+                    m_code.Immediate(0x80000000u);
+                    m_code.Emit({ 0x0f, 0x57, 0xc5 });
+                    break;
+                case Op::Less:
+                case Op::Equal:
+                    Load(_a);
+                    Binary(0xc2, _b);
+                    m_code.Emit({ static_cast<ui1>(_i.op == Op::Less) });
+                    m_code.Reg(0x10, 5, 0);
+                    m_code.Immediate(0x3f800000);
+                    m_code.Emit({ 0x0f, 0x54, 0xc5 });
+                    break;
+                case Op::Sin:
+                case Op::Cos:
+                    Math(_i.op, _a, _dst);
+                    continue;
+                case Op::Call:
+                    Load(_a);
+                    if (depth < 64 && TryChain(*fn.m_calls[_i.data]))
+                    {
+                        Store(_dst);
+                        continue;
+                    }
+                    Generate(*fn.m_calls[_i.data], base + _width, _dst, depth + 1);
+                    continue;
+                case Op::BranchLessFalse:
+                    Compare(_b, _a);
+                    _fixups.push_back({ m_code.Jump(0x86), _i.data });
+                    continue;
+                case Op::Branch:
+                    Load(_a);
+                    m_code.Emit({ 0x0f, 0x57, 0xed, 0x0f, 0x2e, 0xc5, 0x7a, 0x06 }); // unordered counts as true
+                    _fixups.push_back({ m_code.Jump(0x84), _i.data });
+                    continue;
+                case Op::Jump:
+                    if (_repeatTest(pc))
+                    {
+                        // Repeat the header test at the tail and fall through on loop exit.
+                        const auto& _test = _body[_i.data];
+                        Compare(base + _test.b, base + _test.a);
+                        _fixups.push_back({ m_code.Jump(0x87), _i.data + 1 });
+                        continue;
+                    }
+                    _fixups.push_back({ m_code.Jump(), _i.data });
+                    continue;
+                case Op::Return:
+                    Load(_a);
+                    if (base)
+                    {
+                        Store(result);
+                    }
+                    else
+                    {
+                        m_code.Memory(0x11, 0, 0);
+                    }
+                    _fixups.push_back({ m_code.Jump(), _body.size() });
+                    continue;
+                }
+                Store(_dst);
+            }
+            _labels.back() = m_code.Here();
+            for (const auto& _fix : _fixups)
+            {
+                m_code.Patch(_fix.displacement, _labels[_fix.target]);
+            }
+        }
+    };
+
+    struct JitFunction::Image
+    {
+        std::vector<Resume> math;
+        ui1* code{};
+        explicit Image(const Function& source)
+        {
+            auto _native = JitCompiler{}.Compile(source);
+            math = std::move(_native.math);
+            const auto _size = _native.bytes.size();
+            code = static_cast<ui1*>(VirtualAlloc(nullptr, _size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+            if (!code)
+            {
+                throw std::runtime_error("Cannot allocate JIT image");
+            }
+            std::memcpy(code, _native.bytes.data(), _size);
+            DWORD _old{};
+            if (!VirtualProtect(code, _size, PAGE_EXECUTE_READ, &_old) ||
+                !FlushInstructionCache(GetCurrentProcess(), code, _size))
+            {
+                VirtualFree(code, 0, MEM_RELEASE);
+                throw std::runtime_error("Cannot publish JIT image");
+            }
+        }
+        ~Image()
+        {
+            VirtualFree(code, 0, MEM_RELEASE);
+        }
+        Image(const Image&) = delete;
+        Image& operator=(const Image&) = delete;
+    };
+    JitFunction::JitFunction(const Function& source)
+        : m_image(std::make_shared<Image>(source))
+    {
+    }
+    sf4 JitFunction::operator()(sf4 argument) const
+    {
+        using Entry = ui4 (*)(Frame*);
+        Frame _frame;
+        _frame.slots[0] = argument;
+        size _offset = 0;
+        while (true)
+        {
+            const auto _status = reinterpret_cast<Entry>(m_image->code + _offset)(&_frame);
+            if (!_status)
+            {
+                return _frame.slots[0];
+            }
+            if (_status == 1)
+            {
+                throw std::runtime_error("FlintScript instruction limit exceeded");
+            }
+            const auto& _resume = m_image->math.at(_status - 2);
+            const auto _x = _frame.slots[_resume.src];
+            _frame.slots[_resume.dst] = _resume.op == Op::Sin ? std::sin(_x) : std::cos(_x);
+            _offset = _resume.offset;
+        }
+    }
+}

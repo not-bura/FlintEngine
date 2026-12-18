@@ -1,0 +1,7 @@
+export fn BackgroundBlue(seconds) {
+    return 0.14 + 0.08 * sin(seconds);
+}
+
+export fn Damage(power) {
+    return power * 2 + 1;
+}
