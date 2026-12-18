@@ -6,6 +6,9 @@ if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
 endif()
 
 option(FLINT_BUILD_SAMPLES "Build the standalone Vulkan sample application" OFF)
+option(FLINT_BUILD_PLAYER "Build a standalone player" OFF)
+set(FLINT_PLAYER_PROFILE "2D" CACHE STRING "Player rendering modules")
+set_property(CACHE FLINT_PLAYER_PROFILE PROPERTY STRINGS 2D Samples)
 option(FLINT_BUILD_EDITOR "Build the desktop editor" ON)
 include(CTest)
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
@@ -42,10 +45,12 @@ add_library(FlintDomain STATIC
 flint_headers(FlintDomain Domain)
 target_include_directories(FlintDomain PUBLIC src)
 
+add_library(FlintRuntime STATIC src/Runtime/SceneData.cpp src/Runtime/WorldTransforms.cpp)
+target_link_libraries(FlintRuntime PUBLIC FlintDomain)
 add_library(FlintApplication STATIC src/Application/Editor/SceneSession.cpp src/Application/Editor/ProjectSession.cpp)
 target_sources(FlintApplication PRIVATE src/Application/Editor/Actions.cpp src/Application/Editor/Shortcuts.cpp)
 flint_headers(FlintApplication Application)
-target_link_libraries(FlintApplication PUBLIC FlintDomain)
+target_link_libraries(FlintApplication PUBLIC FlintRuntime)
 
 add_library(FlintInfrastructure STATIC
     src/Infrastructure/Allocator/OSAllocator.cpp
@@ -72,6 +77,8 @@ target_link_libraries(FlintUI PUBLIC FlintDomain)
 set(editor_layout FLINT_LAYOUT=L"${CMAKE_SOURCE_DIR}/assets/editor/Workspace.ui")
 add_library(FlintToolCore STATIC
     src/Presentation/CLI/Batch.cpp
+    src/Presentation/CLI/SceneReport.cpp
+    src/Presentation/Editor/ComponentCatalog.cpp
     src/Presentation/Editor/Commands.cpp
     src/Presentation/Editor/LayoutParser.cpp
     src/Presentation/Editor/WorkspaceFile.cpp
@@ -91,8 +98,12 @@ flint_headers(FlintWorkspace Presentation/Editor)
 target_include_directories(FlintWorkspace PUBLIC src/Presentation/Editor)
 target_link_libraries(FlintWorkspace PUBLIC FlintToolCore PRIVATE FlintInfrastructure)
 
-if(FLINT_BUILD_SAMPLES OR FLINT_BUILD_EDITOR)
+if(FLINT_BUILD_SAMPLES OR FLINT_BUILD_EDITOR OR FLINT_BUILD_PLAYER)
     include(cmake/Vulkan.cmake)
+    add_library(FlintScene2D STATIC src/Runtime/Scene2D.cpp src/Runtime/DrawScene2D.cpp)
+    target_link_libraries(FlintScene2D PUBLIC FlintRuntime)
+endif()
+if(FLINT_BUILD_SAMPLES OR FLINT_BUILD_EDITOR OR (FLINT_BUILD_PLAYER AND FLINT_PLAYER_PROFILE STREQUAL "Samples"))
     include(cmake/Samples.cmake)
 endif()
 
@@ -109,21 +120,46 @@ if(FLINT_BUILD_EDITOR)
         src/Presentation/Editor/VulkanViewport.cpp
     )
     target_link_libraries(FlintEditorWindow PUBLIC FlintWorkspace FlintEditorRenderer
-                          PRIVATE FlintSampleRuntime FlintRendering user32 dwrite dwmapi comdlg32 advapi32)
+                          PRIVATE FlintRendering user32 dwrite dwmapi comdlg32 advapi32)
     set_target_properties(FlintEditorWindow FlintEditorRenderer PROPERTIES FOLDER "Libraries/Presentation")
     file(GLOB panel_layouts CONFIGURE_DEPENDS assets/editor/Panels/*.ui)
     add_executable(Editor WIN32 src/Presentation/Editor/Entry.cpp assets/editor/Workspace.ui ${panel_layouts})
     set_target_properties(Editor PROPERTIES OUTPUT_NAME editor)
-    target_link_libraries(Editor PRIVATE FlintEditorWindow)
+    target_link_libraries(Editor PRIVATE FlintEditorWindow FlintSampleRuntime)
 endif()
 
 add_library(FlintWindow STATIC EXCLUDE_FROM_ALL src/Presentation/Window.cpp src/Presentation/GUI.h)
 target_link_libraries(FlintWindow PUBLIC FlintDomain PRIVATE user32)
 set_target_properties(FlintUI FlintToolCore FlintWorkspace FlintWindow PROPERTIES FOLDER "Libraries/Presentation")
 
+if(FLINT_BUILD_PLAYER)
+    set(FLINT_PLAYER_SCENE "${CMAKE_SOURCE_DIR}/projects/Shapes2D/Shapes2D.flint" CACHE FILEPATH "Player startup scene")
+    add_executable(Player WIN32 src/Presentation/Player/Entry.cpp)
+    target_link_libraries(Player PRIVATE FlintWindow FlintInfrastructure user32)
+    if(FLINT_PLAYER_PROFILE STREQUAL "2D")
+        target_sources(Player PRIVATE src/Presentation/Player/Player2D.cpp)
+        target_link_libraries(Player PRIVATE FlintScene2D FlintRendering2D)
+    elseif(FLINT_PLAYER_PROFILE STREQUAL "Samples")
+        target_sources(Player PRIVATE src/Presentation/Player/PlayerSamples.cpp)
+        target_link_libraries(Player PRIVATE FlintSampleRuntime)
+    else()
+        message(FATAL_ERROR "FLINT_PLAYER_PROFILE must be 2D or Samples")
+    endif()
+    target_compile_definitions(Player PRIVATE UNICODE NOMINMAX)
+    set_target_properties(Player PROPERTIES OUTPUT_NAME player
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/player/$<CONFIG>")
+    add_custom_target(PlayerScene
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/player/$<CONFIG>"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${FLINT_PLAYER_SCENE}" "${CMAKE_BINARY_DIR}/player/$<CONFIG>/main.flint"
+        VERBATIM)
+    add_dependencies(Player PlayerScene)
+    install(TARGETS Player RUNTIME DESTINATION . COMPONENT Player)
+    install(FILES "${FLINT_PLAYER_SCENE}" DESTINATION . RENAME main.flint COMPONENT Player)
+endif()
+
 add_executable(CLI src/Presentation/CLI/Entry.cpp)
 set_target_properties(CLI PROPERTIES OUTPUT_NAME cli)
-target_link_libraries(CLI PRIVATE FlintToolCore)
+target_link_libraries(CLI PRIVATE FlintToolCore shell32)
 option(FLINT_COMPACT_TOOLS "Prefer smaller Release binaries for editing and automation" ON)
 option(FLINT_FAST_EDITING "Optimize scene and UI operations for speed" OFF)
 if(MSVC AND FLINT_COMPACT_TOOLS)
@@ -131,7 +167,7 @@ if(MSVC AND FLINT_COMPACT_TOOLS)
         set_source_files_properties(src/Application/Editor/SceneSession.cpp src/Presentation/Editor/Layout.cpp
             PROPERTIES COMPILE_OPTIONS "$<$<CONFIG:Release>:/O2>")
     endif()
-    foreach(tool FlintApplication FlintToolCore FlintWorkspace FlintUI FlintEditorWindow FlintEditorRenderer CLI Editor)
+    foreach(tool FlintRuntime FlintApplication FlintToolCore FlintWorkspace FlintUI FlintEditorWindow FlintEditorRenderer CLI Editor)
         if(TARGET ${tool})
             set_property(TARGET ${tool} PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE TRUE)
             if(FLINT_FAST_EDITING AND tool STREQUAL "FlintUI")
@@ -156,6 +192,7 @@ set_target_properties(${apps} PROPERTIES
 )
 foreach(app IN LISTS apps)
     install(TARGETS ${app} RUNTIME DESTINATION . COMPONENT ${app})
+    install(DIRECTORY assets/component DESTINATION assets COMPONENT ${app} FILES_MATCHING PATTERN "*.component")
     install(DIRECTORY assets/command DESTINATION assets COMPONENT ${app} FILES_MATCHING PATTERN "*.command")
     install(DIRECTORY assets/editor DESTINATION assets COMPONENT ${app} FILES_MATCHING PATTERN "*.ui")
 endforeach()

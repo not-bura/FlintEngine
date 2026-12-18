@@ -1,42 +1,26 @@
 #pragma once
-#include "Application/Editor/SampleMode.h"
-#include <memory>
-#include <windows.h>
+#include "Runtime/Viewport.h"
+#include "Samples/SampleMode.h"
 
 namespace FlintEngine::Samples
 {
-    struct Simulation
-    {
-        double elapsed = 0;
-        double distance = 0;
-        bool aligned = false;
-        // NOTE: Each Vulkan device applies the same material and sample changes, including late joiners.
-        std::vector<ui4> commands;
+    using Runtime::Simulation;
 
-        void Advance(float seconds)
-        {
-            elapsed += seconds;
-            if (!aligned)
-            {
-                distance += seconds;
-            }
-        }
-    };
-
-    class SampleRuntime
+    class SampleRuntime final : public Runtime::Viewport
     {
     private:
         struct Impl;
         std::unique_ptr<Impl> m_impl;
 
     public:
-        SampleRuntime(HWND window, const Editor::SceneSession& scene, bool embedded,
+        SampleRuntime(HWND window, const Runtime::SceneObjects& source, bool embedded,
                       const Simulation* simulation = nullptr);
-        ~SampleRuntime();
-        bool Message(const MSG& message);
-        void Navigate(float seconds);
-        bool Frame(float seconds, bool interactive);
-        bool Update(const Editor::SceneSession& scene);
-        size Pick(si4 x, si4 y) const;
+        ~SampleRuntime() override;
+        bool ContinuousPreview() const override;
+        bool Message(const MSG& message) override;
+        void Navigate(float seconds) override;
+        bool Frame(float seconds, bool interactive) override;
+        bool Update(const Runtime::SceneObjects& source) override;
+        size Pick(si4 x, si4 y) const override;
     };
 }

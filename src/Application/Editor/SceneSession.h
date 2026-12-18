@@ -1,5 +1,5 @@
 #pragma once
-#include "Domain/Scene/SceneObject.h"
+#include "Runtime/SceneObjects.h"
 #include "Domain/UTF8/UTF8Text.h"
 #include <span>
 #include <vector>
@@ -16,7 +16,9 @@ namespace FlintEngine::Editor
             Create,
             Duplicate,
             Delete,
-            Rename
+            Rename,
+            Components,
+            Property
         };
 
         struct Edit
@@ -31,15 +33,16 @@ namespace FlintEngine::Editor
         };
 
     private:
-        std::vector<SceneObject> m_objects;
+        Runtime::SceneObjects m_objects;
         std::vector<Edit> m_history;
         size m_cursor = 0;
+        size m_nextId = 0;
         size m_selected = 0;
         bool m_active = true;
         // NOTE: Selection and history changes invalidate the serialized scene.
         mutable UTF8Text m_snapshot;
         UTF8Text Serialize() const;
-        SceneSession(const std::vector<SceneObject>& objects, size selected, bool active);
+        SceneSession(Runtime::SceneObjects objects, size selected, bool active);
         size BranchEnd() const;
         void Commit(Edit edit);
         void Apply(const Edit& edit, bool forward);
@@ -57,16 +60,23 @@ namespace FlintEngine::Editor
         UTF8Text Snapshot() const;
         static SceneSession Restore(const UTF8Text& data);
         const std::vector<SceneObject>& Objects() const;
+        const Runtime::SceneObjects& Source() const
+        {
+            return m_objects;
+        }
         const SceneObject& Selected() const;
         bool HasSelection() const
         {
-            return m_active && !m_objects.empty();
+            return m_active && !Objects().empty();
         }
         size Selection() const
         {
             return m_selected;
         }
         void Select(size index);
+        bool Select(const EntityId& id);
+        bool SetComponent(const UTF8Text& type, bool present, std::span<const ComponentValue> defaults = {});
+        bool SetValue(const ComponentValue& field);
         void Create(bool child = false);
         void Duplicate();
         void Remove();

@@ -7,6 +7,7 @@ namespace FlintEngine::IO
     {
         Editor,
         Command,
+        Component,
         Icon
     };
 

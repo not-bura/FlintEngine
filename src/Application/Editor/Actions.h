@@ -1,5 +1,8 @@
 #pragma once
+#include "CustomProperty.h"
 #include "Domain/Type.h"
+#include "Domain/UTF8/UTF8Text.h"
+#include <span>
 #include <iterator>
 #include <string_view>
 
@@ -31,6 +34,14 @@ namespace FlintEngine::Editor
         DuplicateObject,
         DeleteObject,
         SceneCheck,
+        SceneInspect,
+        SelectEntity,
+        AddComponent,
+        RemoveComponent,
+        SetPosition,
+        SetRotation,
+        SetScale,
+        SetProperty,
         Count
     };
 
@@ -47,6 +58,7 @@ namespace FlintEngine::Editor
         ActionKind kind;
         std::string_view operation;
         std::string_view builtin{};
+        ui4 arguments = 0;
     };
 
     // NOTE: Empty operation names are reserved for contextual actions.
@@ -74,7 +86,15 @@ namespace FlintEngine::Editor
         { Action::CreateChild, ActionKind::Edit, "CreateChild" },
         { Action::DuplicateObject, ActionKind::Edit, "DuplicateObject" },
         { Action::DeleteObject, ActionKind::Edit, "DeleteObject" },
-        { Action::SceneCheck, ActionKind::Query, "SceneCheck", "scene-check" }
+        { Action::SceneCheck, ActionKind::Query, "SceneCheck", "scene-check" },
+        { Action::SceneInspect, ActionKind::Query, "SceneInspect" },
+        { Action::SelectEntity, ActionKind::Edit, "SelectEntity", {}, 1 },
+        { Action::AddComponent, ActionKind::Edit, "AddComponent", {}, 1 },
+        { Action::RemoveComponent, ActionKind::Edit, "RemoveComponent", {}, 1 },
+        { Action::SetPosition, ActionKind::Edit, "SetPosition", {}, 3 },
+        { Action::SetRotation, ActionKind::Edit, "SetRotation", {}, 3 },
+        { Action::SetScale, ActionKind::Edit, "SetScale", {}, 3 },
+        { Action::SetProperty, ActionKind::Edit, "SetProperty", {}, 3 }
     };
 
     static_assert(std::size(Actions) == static_cast<size>(Action::Count));
@@ -101,5 +121,6 @@ namespace FlintEngine::Editor
     }
 
     class SceneSession;
-    bool ApplyEdit(SceneSession& session, Action action);
+    bool ApplyEdit(SceneSession& session, Action action, std::span<const UTF8Text> args = {},
+                   std::span<const CustomProperty> fields = {});
 }

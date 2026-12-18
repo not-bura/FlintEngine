@@ -9,7 +9,7 @@ add_library(FlintSampleRuntime STATIC
 )
 flint_headers(FlintSampleRuntime Samples)
 add_dependencies(FlintSampleRuntime FlintShaders)
-target_link_libraries(FlintSampleRuntime PUBLIC FlintRendering FlintApplication PRIVATE user32)
+target_link_libraries(FlintSampleRuntime PUBLIC FlintScene2D FlintRendering PRIVATE user32)
 set_target_properties(FlintSampleRuntime PROPERTIES FOLDER "Libraries/Presentation")
 
 if(FLINT_BUILD_SAMPLES)

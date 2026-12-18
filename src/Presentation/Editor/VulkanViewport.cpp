@@ -198,15 +198,14 @@ namespace FlintEngine::Editor
                 SetWindowPos(m_window, HWND_TOP, bounds.x, bounds.y, bounds.width, bounds.height,
                              SWP_NOACTIVATE | SWP_SHOWWINDOW);
             }
-            if (_restart || (_changed && m_runtime && !m_runtime->Update(_source)))
+            if (_restart || (_changed && m_runtime && !m_runtime->Update(_source.Source())))
             {
                 m_runtime.reset();
             }
             if (!m_runtime)
             {
-                m_mode = SampleMode(_source);
-                m_runtime = std::make_unique<Samples::SampleRuntime>(m_window, _source, true,
-                                                                     _playing ? &playback.world : nullptr);
+                m_runtime = Runtime::CreateViewport(m_window, _source.Source(), true,
+                                                    _playing ? &playback.world : nullptr);
                 m_dirty = true;
             }
             const bool _step = _playing && playback.paused && m_steps != playback.steps;
@@ -227,7 +226,7 @@ namespace FlintEngine::Editor
             {
                 Draw(_step ? 1.f / 60 : 0.f);
             }
-            if ((!m_playing && (m_mode == 5 || m_mode == 7)) || GetCapture() == m_window || m_dirty)
+            if ((!m_playing && m_runtime->ContinuousPreview()) || GetCapture() == m_window || m_dirty)
             {
                 SetTimer(m_window, 1, 16, nullptr);
             }
@@ -281,7 +280,7 @@ namespace FlintEngine::Editor
                 {
                     _view->m_runtime->Navigate(_seconds);
                 }
-                if (_navigate || _view->m_dirty || (!_view->m_playing && (_view->m_mode == 5 || _view->m_mode == 7)))
+                if (_navigate || _view->m_dirty || (!_view->m_playing && _view->m_runtime->ContinuousPreview()))
                 {
                     _view->Draw(0);
                 }
@@ -294,7 +293,7 @@ namespace FlintEngine::Editor
             }
             if (message == WM_KILLFOCUS && _view->m_game && _view->m_playing)
             {
-                _view->m_playback->world.aligned = false;
+                Runtime::HandleInput(_view->m_playback->world, { window, message, key, data });
             }
             if (_view->m_runtime &&
                 (message == WM_KEYDOWN || message == WM_KEYUP || (message >= WM_MOUSEFIRST && message <= WM_MOUSELAST)))
@@ -320,20 +319,8 @@ namespace FlintEngine::Editor
                     {
                         if (_view->m_game && (message == WM_KEYDOWN || message == WM_KEYUP))
                         {
-                            auto& _world = _view->m_playback->world;
-                            if (key == VK_SPACE)
+                            if (Runtime::HandleInput(_view->m_playback->world, { window, message, key, data }))
                             {
-                                _world.aligned = message == WM_KEYDOWN;
-                                return 0;
-                            }
-                            if ((key >= '0' && key <= '9') || key == VK_OEM_PERIOD ||
-                                (key < 128 &&
-                                 std::string_view("MUIOFXZYKJLT").find(char(key)) != std::string_view::npos))
-                            {
-                                if (message == WM_KEYDOWN && !(data & (1LL << 30)))
-                                {
-                                    _world.commands.push_back(static_cast<ui4>(key));
-                                }
                                 return 0;
                             }
                         }

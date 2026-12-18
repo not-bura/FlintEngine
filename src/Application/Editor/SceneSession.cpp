@@ -1,3 +1,4 @@
+#include "Runtime/SceneData.h"
 #include "SceneSession.h"
 #include <stdexcept>
 #include <cmath>
@@ -8,26 +9,13 @@
 
 namespace FlintEngine::Editor
 {
-    namespace
-    {
-        bool ValidName(const UTF8Text& name)
-        {
-            return name.View().size() <= 128 && name.View().find_first_not_of(' ') != std::string_view::npos &&
-                   std::ranges::none_of(name.View(), [](unsigned char c) { return c < 32; });
-        }
-    }
-
     SceneSession::SceneSession()
-        : m_objects{
-            { UTF8Text("camera"), UTF8Text("Main Camera"), UTF8Text("Camera"), { { 0, 1, -10 } } },
-            { UTF8Text("light"), UTF8Text("Directional Light"), UTF8Text("Light"), { { 0, 3, 0 }, { 50, -30, 0 } } },
-            { UTF8Text("cube"), UTF8Text("Cube"), UTF8Text("Mesh Renderer"), {} }
-        }
+        : m_objects(Runtime::SceneData::Defaults())
     {
     }
 
-    SceneSession::SceneSession(const std::vector<SceneObject>& objects, size selected, bool active)
-        : m_objects(objects)
+    SceneSession::SceneSession(Runtime::SceneObjects objects, size selected, bool active)
+        : m_objects(std::move(objects))
         , m_selected(selected)
         , m_active(active)
     {
@@ -63,17 +51,28 @@ namespace FlintEngine::Editor
     {
         std::ostringstream _out;
         _out.imbue(std::locale::classic());
-        const SceneSession _defaults;
-        const bool _legacy = std::ranges::equal(
-            m_objects, _defaults.m_objects, [](const auto& a, const auto& b)
+        bool _extended = false;
+        bool _properties = false;
+        for (const auto& object : Objects())
+        {
+            if (!object.Values().empty())
+            {
+                _properties = true;
+                _extended = true;
+                break;
+            }
+            _extended |= !object.Additional().empty();
+        }
+        const bool _legacy = !_extended && Objects().size() == 3 && std::ranges::equal(
+            Objects(), Runtime::SceneData::Defaults(), [](const auto& a, const auto& b)
             { return a.id == b.id && a.name == b.name && a.component == b.component && a.depth == b.depth; });
-        _out << "FlintProject " << (_legacy ? 1 : 2) << ' ' << m_active << ' ' << m_selected;
+        _out << "FlintProject " << (_legacy ? 1 : _properties ? 4 : _extended ? 3 : 2) << ' ' << m_active << ' ' << m_selected;
         if (!_legacy)
         {
-            _out << ' ' << m_objects.size();
+            _out << ' ' << Objects().size();
         }
         _out << '\n' << std::setprecision(9);
-        for (const auto& object : m_objects)
+        for (const auto& object : Objects())
         {
             const auto& _t = object.transform;
             _out << object.id.View();
@@ -81,6 +80,22 @@ namespace FlintEngine::Editor
             {
                 _out << ' ' << std::quoted(object.name.View()) << ' ' << std::quoted(object.component.View()) << ' '
                      << object.depth;
+            }
+            if (_extended)
+            {
+                _out << ' ' << object.Additional().size();
+                for (const auto& type : object.Additional())
+                {
+                    _out << ' ' << std::quoted(type.View());
+                }
+            }
+            if (_properties)
+            {
+                _out << ' ' << object.Values().size();
+                for (const auto& field : object.Values())
+                {
+                    _out << ' ' << std::quoted(field.type.View()) << ' ' << std::quoted(field.key.View()) << ' ' << field.value;
+                }
             }
             for (const auto& v : { _t.position, _t.rotation, _t.scale })
             {
@@ -93,86 +108,23 @@ namespace FlintEngine::Editor
 
     SceneSession SceneSession::Restore(const UTF8Text& data)
     {
-        SceneSession _scene;
-        std::istringstream _in{ std::string(data.View()) };
-        _in.imbue(std::locale::classic());
-        std::string _tag;
-        si4 _version{};
-        if (!(_in >> _tag >> _version >> _scene.m_active >> _scene.m_selected) || _tag != "FlintProject" ||
-            (_version != 1 && _version != 2))
-        {
-            throw std::runtime_error("Invalid or unsupported Flint project");
-        }
-        if (_version == 2)
-        {
-            size _count;
-            if (!(_in >> _count) || _count > 4096 || !_scene.m_active)
-            {
-                throw std::runtime_error("Invalid object count");
-            }
-            _scene.m_objects.resize(_count);
-        }
-        if (_scene.m_selected >= std::max<size>(1, _scene.m_objects.size()))
-        {
-            throw std::runtime_error("Invalid selection");
-        }
-        std::set<UTF8Text> _ids;
-        ui4 _maxDepth = 0;
-        for (auto& object : _scene.m_objects)
-        {
-            if (_version == 2)
-            {
-                std::string _name, _component;
-                if (!(_in >> _tag >> std::quoted(_name) >> std::quoted(_component) >> object.depth) ||
-                    object.depth > _maxDepth || _tag.size() > 64 || _component.size() > 128)
-                {
-                    throw std::runtime_error("Invalid scene object");
-                }
-                _maxDepth = std::min(64u, object.depth + 1);
-                object.id = UTF8Text(_tag);
-                object.name = UTF8Text(_name);
-                object.component = UTF8Text(_component);
-                if (!_ids.insert(object.id).second || !ValidName(object.name) || !ValidName(object.component))
-                {
-                    throw std::runtime_error("Invalid scene metadata");
-                }
-            }
-            else if (!(_in >> _tag) || _tag != object.id)
-            {
-                throw std::runtime_error("Invalid scene object");
-            }
-            auto& _t = object.transform;
-            for (auto* v : { &_t.position, &_t.rotation, &_t.scale })
-            {
-                for (auto* value : { &v->X, &v->Y, &v->Z })
-                {
-                    if (!(_in >> *value) || !std::isfinite(*value) || std::abs(*value) > 10000000.f)
-                    {
-                        throw std::runtime_error("Invalid transform");
-                    }
-                }
-            }
-        }
-        if (_in >> _tag)
-        {
-            throw std::runtime_error("Unexpected project data");
-        }
-        return _scene;
+        auto _scene = Runtime::SceneData::Read(data);
+        return SceneSession(Runtime::SceneObjects(std::move(_scene.objects)), _scene.selected, _scene.active);
     }
 
     const std::vector<SceneObject>& SceneSession::Objects() const
     {
-        return m_objects;
+        return m_objects.Read();
     }
 
     const SceneObject& SceneSession::Selected() const
     {
-        return m_objects.at(m_selected);
+        return Objects().at(m_selected);
     }
 
     void SceneSession::Select(size index)
     {
-        if (index >= m_objects.size())
+        if (index >= Objects().size())
         {
             throw std::out_of_range("Unknown object");
         }
@@ -181,6 +133,116 @@ namespace FlintEngine::Editor
             m_snapshot = {};
             m_selected = index;
         }
+    }
+
+    bool SceneSession::Select(const EntityId& id)
+    {
+        const auto _found = std::ranges::find(Objects(), id, &SceneObject::id);
+        if (_found == Objects().end())
+        {
+            return false;
+        }
+        Select(static_cast<size>(_found - Objects().begin()));
+        return true;
+    }
+
+    bool SceneSession::SetValue(const ComponentValue& field)
+    {
+        if (!HasSelection() || !Selected().Has(field.type.View()) || field.type == "Transform" ||
+            !Runtime::SceneData::ValidName(field.key) || !std::isfinite(field.value))
+        {
+            return false;
+        }
+        auto _next = Selected();
+        auto _data = _next.extra ? *_next.extra : ComponentData{};
+        const auto _it = std::ranges::find_if(_data.values, [&](const auto& item)
+        {
+            return item.type == field.type && item.key == field.key;
+        });
+        if (_it != _data.values.end())
+        {
+            _it->value = field.value;
+        }
+        else if (_data.values.size() < 256)
+        {
+            _data.values.push_back(field);
+        }
+        else
+        {
+            return false;
+        }
+        _next.SetData(std::move(_data));
+        Commit({ m_selected, {}, {}, Operation::Property, Selected().name, field.key, { Selected(), _next } });
+        return true;
+    }
+
+    bool SceneSession::SetComponent(const UTF8Text& type, bool present, std::span<const ComponentValue> defaults)
+    {
+        if (!HasSelection() || !Runtime::SceneData::ValidName(type) || type == "Transform" ||
+            Selected().Has(type.View()) == present)
+        {
+            return false;
+        }
+        auto _next = Selected();
+        auto _data = _next.extra ? *_next.extra : ComponentData{};
+        auto& _types = _data.types;
+        if (present)
+        {
+            if (_next.component == "Transform")
+            {
+                _next.component = type;
+            }
+            else if (_types.size() < 31)
+            {
+                _types.push_back(type);
+            }
+            else
+            {
+                return false;
+            }
+        }
+        else if (_next.component == type)
+        {
+            if (_types.empty())
+            {
+                _next.component = UTF8Text("Transform");
+            }
+            else
+            {
+                _next.component = _types.front();
+                _types.erase(_types.begin());
+            }
+        }
+        else
+        {
+            std::erase(_types, type);
+        }
+        if (present)
+        {
+            if (_data.values.size() + defaults.size() > 256)
+            {
+                return false;
+            }
+            for (const auto& field : defaults)
+            {
+                if (field.type != type || !Runtime::SceneData::ValidName(field.key) || !std::isfinite(field.value) ||
+                    std::ranges::any_of(_data.values, [&](const auto& item)
+                    {
+                        return item.type == type && item.key == field.key;
+                    }))
+                {
+                    return false;
+                }
+                _data.values.push_back(field);
+            }
+        }
+        else
+        {
+            std::erase_if(_data.values, [&](const auto& item) { return item.type == type; });
+        }
+        _next.SetData(std::move(_data));
+        Commit({ m_selected, {}, {}, Operation::Components, Selected().name, type, { Selected(), _next } });
+        return true;
     }
 
     void SceneSession::Change(const Transform& transform, Operation operation)
@@ -195,7 +257,7 @@ namespace FlintEngine::Editor
     size SceneSession::BranchEnd() const
     {
         auto _end = m_selected + 1;
-        while (_end < m_objects.size() && m_objects[_end].depth > Selected().depth)
+        while (_end < Objects().size() && Objects()[_end].depth > Selected().depth)
         {
             ++_end;
         }
@@ -209,7 +271,7 @@ namespace FlintEngine::Editor
             return;
         }
         SceneObject _item{ {}, UTF8Text("GameObject"), UTF8Text("Transform"), {}, child ? Selected().depth + 1 : 0 };
-        Commit({ child ? BranchEnd() : m_objects.size(),
+        Commit({ child ? BranchEnd() : Objects().size(),
                  {},
                  {},
                  Operation::Create,
@@ -226,7 +288,7 @@ namespace FlintEngine::Editor
             return;
         }
         const auto _end = BranchEnd();
-        std::vector<SceneObject> _branch(m_objects.begin() + m_selected, m_objects.begin() + _end);
+        std::vector<SceneObject> _branch(Objects().begin() + m_selected, Objects().begin() + _end);
         auto& _name = _branch.front().name;
         if (_name.View().size() <= 121)
         {
@@ -239,14 +301,14 @@ namespace FlintEngine::Editor
     {
         if (HasSelection())
         {
-            std::vector<SceneObject> _branch(m_objects.begin() + m_selected, m_objects.begin() + BranchEnd());
+            std::vector<SceneObject> _branch(Objects().begin() + m_selected, Objects().begin() + BranchEnd());
             Commit({ m_selected, {}, {}, Operation::Delete, Selected().name, {}, std::move(_branch), m_selected });
         }
     }
 
     void SceneSession::Rename(const UTF8Text& name)
     {
-        if (HasSelection() && ValidName(name) && name != Selected().name)
+        if (HasSelection() && Runtime::SceneData::ValidName(name) && name != Selected().name)
         {
             Commit({ m_selected, {}, {}, Operation::Rename, Selected().name, name });
         }
@@ -256,21 +318,21 @@ namespace FlintEngine::Editor
     {
         if (edit.operation == Operation::Create || edit.operation == Operation::Duplicate)
         {
-            if (m_objects.size() + edit.branch.size() > 4096)
+            if (Objects().size() + edit.branch.size() > 4096)
             {
                 return;
             }
-            std::set<UTF8Text> _ids;
-            for (const auto& object : m_objects)
+            std::set<EntityId> _ids;
+            for (const auto& object : Objects())
             {
                 _ids.insert(object.id);
             }
-            size _suffix = m_objects.size();
+            m_nextId = std::max(m_nextId, Objects().size());
             for (auto& object : edit.branch)
             {
                 do
                 {
-                    object.id = UTF8Text("object" + std::to_string(++_suffix));
+                    object.id = UTF8Text("object" + std::to_string(++m_nextId));
                 } while (_ids.contains(object.id));
             }
         }
@@ -281,6 +343,7 @@ namespace FlintEngine::Editor
 
     void SceneSession::Apply(const Edit& edit, bool forward)
     {
+        auto& _objects = m_objects.Write();
         m_snapshot = {};
         m_selected = edit.object;
         switch (edit.operation)
@@ -290,21 +353,26 @@ namespace FlintEngine::Editor
         case Operation::Delete:
             if (forward != (edit.operation == Operation::Delete))
             {
-                m_objects.insert(m_objects.begin() + edit.object, edit.branch.begin(), edit.branch.end());
+                _objects.insert(_objects.begin() + edit.object, edit.branch.begin(), edit.branch.end());
             }
             else
             {
-                m_objects.erase(m_objects.begin() + edit.object, m_objects.begin() + edit.object + edit.branch.size());
+                _objects.erase(_objects.begin() + edit.object, _objects.begin() + edit.object + edit.branch.size());
                 m_selected = !forward            ? edit.previous
-                             : m_objects.empty() ? 0
-                                                 : std::min(edit.object, m_objects.size() - 1);
+                             : _objects.empty() ? 0
+                                                 : std::min(edit.object, _objects.size() - 1);
             }
             break;
+        case Operation::Property:
+        case Operation::Components:
+            _objects[m_selected].component = edit.branch[forward].component;
+            _objects[m_selected].extra = edit.branch[forward].extra;
+            break;
         case Operation::Rename:
-            m_objects[m_selected].name = forward ? edit.newName : edit.name;
+            _objects[m_selected].name = forward ? edit.newName : edit.name;
             break;
         default:
-            m_objects[m_selected].transform = forward ? edit.after : edit.before;
+            _objects[m_selected].transform = forward ? edit.after : edit.before;
         }
     }
 

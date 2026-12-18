@@ -1,0 +1,4 @@
+# key type default min max label
+points int 100 0 1000 "Hit points"
+regen float 0 0 100 "Regen per second"
+invincible bool 0 0 1 "Invincible"

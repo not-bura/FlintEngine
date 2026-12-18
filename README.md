@@ -17,18 +17,53 @@ $bin = "./out/build/windows-x64/bin/Debug"
 | 操作 | コマンド |
 | --- | --- |
 | Editor だけ | `./Setup.ps1 -Build -App Editor` |
+| 2D Player | `./Setup.ps1 -Build -App Player -Configuration Release` |
+| サンプル対応 Player | `./Setup.ps1 -Build -App Player -PlayerProfile Samples -Configuration Release` |
 | CLI だけ | `./Setup.ps1 -Build -App CLI` |
 | 両アプリの Release | `./Setup.ps1 -Build -Configuration Release` |
 | 全ターゲットのビルドとテスト | `./Setup.ps1 -Test` |
 | Vulkan サンプルもビルド | `./Setup.ps1 -Build -Samples` |
 
-`-Test` は両アプリとテストをビルドして CTest を実行します。`-App` は通常の Windows ビルド対象を絞るオプションです。`-Samples` を省いて再構成するとサンプルが外れます。
+`-Test` はEditor、CLI、Player とテストをビルドして CTest を実行します。`-App` は通常の Windows ビルド対象を絞るオプションです。`-Samples` を省いて再構成するとサンプルが外れます。
+
+### CLI の対話モード
+
+`cli.exe` をダブルクリックして専用のコンソールが開くと、入力待ちになります。
+既存のターミナルからは `cli.exe --interactive` で起動します。下の例では `flint>` の右側を入力します。
+
+```text
+flint> help
+flint> command list
+flint> ui check
+flint> scene check "D:\My Game\main.flint"
+flint> exit
+```
+
+パスは作業ディレクトリ基準です。終了には quit も使えます。Windows のシェルコマンドは実行しません。
+既存シェル内や入出力のリダイレクト時に引数なしで起動すると、ヘルプを表示して終了します。
+
+### Player の配布
+
+既定の `2D` は Rectangle、Triangle、Circle、Android Top／Bottom と Camera を描画します。
+それ以外の要素は読み飛ばし、描画できる図形がない場合はエラーになります。2D 専用の描画モジュールは 3D 用シェーダーを含みません。
+`Samples` はサンプル識別用コンポーネントがあるプロジェクトに対応します。両構成とも Windows x64 と Vulkan が必要です。
+
+```powershell
+./Setup.ps1 -Build -App Player -Configuration Release
+./out/build/windows-x64/player/Release/player.exe
+cmake --install out/build/windows-x64 --config Release --component Player --prefix out/dist/player
+```
+
+配布するのは `player.exe` と同じ場所の `main.flint` です。初期シーンは Shapes2D です。
+別のシーンは `player.exe path/to/game.flint` で指定するか、CMake の `FLINT_PLAYER_SCENE` に設定します。
+ビルド先の main.flint は Player のビルド時に更新されるため、編集には元のファイルを使います。
+`--smoke` を先頭に指定すると非表示でフレームを描画し、成功時に終了値 0 を返します。
 
 ### コマンド定義
 
 `cli.exe command list` は登録 ID と操作の種別（query / edit / window）を表示します。
 `cli.exe command run ui-tree` と `cli.exe ui tree` は同じ処理です。
-引数付きの `editor.exe` と `cli.exe` は同じバッチ処理を実行します。引数なしでは前者は GUI、後者はヘルプを開きます。
+バッチコマンドは `editor.exe` と `cli.exe` で共通です。引数なしの Editor は GUI を開きます。
 Windows の GUI 実行ファイルで出力や終了を待つ場合はパイプやプロセスのリダイレクトを使います。
 query は `command run ID [file]`、edit は `scene edit 入力 出力 ID...` を使います。
 window は開いている画面を必要とする操作です。起動中の Editor への接続は行いません。
@@ -36,7 +71,51 @@ window は開いている画面を必要とする操作です。起動中の Edi
 例として `cli.exe scene edit projects/Cube/Cube.flint copy.flint create create-child duplicate undo` は、
 読み込んだシーンの選択状態から順に編集し、全操作の成功後に新規ファイルを作ります。
 既存ファイルの上書きは拒否します。undo と redo の履歴はその実行中に限ります。
-利用可能な編集 ID は create、create-child、duplicate、delete、reset、undo、redo です。
+編集には create、create-child、duplicate、delete、reset、undo、redo のほか、
+`select ID`、`position X Y Z`、`rotation X Y Z`、`scale X Y Z`、
+`add-component 名前`、`remove-component 名前` が使えます。座標は親に対するローカル値です。
+
+```powershell
+cli.exe scene edit projects/Shapes2D/Shapes2D.flint child.flint select square create-child position 1 0 0 add-component Circle add-component "Player Tag"
+cli.exe scene inspect child.flint
+```
+
+inspect は選択 ID と各エンティティの ID、親 ID、コンポーネント一覧、ローカル変換、
+列優先の worldMatrix（位置は添字 12〜14）を JSON で返します。上の例では親の X 座標が -4.2、
+倍率が 4.4 なので子のワールド X 座標は約 0.2 です。
+単一の軸だけ変更する場合は `set-property Transform 項目名 値` を使います。
+`scene inspect` の `properties.Transform` にキー（key）、型（type）、Inspector の操作刻み（step）が並びます。
+step は入力値を制限しません。たとえば次の操作は Y と Z を維持します。
+
+```powershell
+cli.exe scene edit child.flint moved.flint select square set-property Transform positionX 2.25
+```
+
+Transform は全エンティティに必須です。定義のない名前もタグとして保存できます。
+
+### 独自コンポーネント
+
+`assets/component/Health.component` のように UTF-8 のファイルを置きます。拡張子を除いたファイル名がコンポーネント名になります。実行ファイル隣の assets/component を優先し、変更は次回起動時に反映します。
+
+```text
+# key type default min max label
+points int 100 0 1000 "Hit points"
+regen float 0 0 100 "Regen per second"
+invincible bool 0 0 1 "Invincible"
+```
+
+キー、型、初期値、最小値、最大値、表示名の順です。int は整数、float は単精度、bool は 0 または 1 を入力します。範囲は両端を含み、±10000000 以内です。1 エンティティにつき合計 256 項目まで保存できます。
+
+```powershell
+cli.exe scene edit projects/Cube/Cube.flint hero.flint select cube add-component Health set-property Health points 75
+cli.exe scene inspect hero.flint
+```
+
+JSON の `properties.Health` に定義、`entities[].values` にコンポーネント名・キー・数値を返します。Editor のコンソールでは `select cube`、`add-component Health`、`set-property Health points 75` を1行ずつ実行できます。Inspector は Next で項目を切り替え、値をクリックして入力し Enter で確定します。
+
+追加時に初期値を保存します。未保存の項目には定義の初期値を表示し、既存値は定義を変更・削除しても保持します。コンポーネントを削除すると対応する値も削除されます。定義は編集用で、回復などのゲーム処理は別途実装が必要です。
+
+FlintProject 1〜3 も読み込めます。独自の値を保存する場合だけ形式 4 を使用します。旧版で形式 4 は開けません。
 
 MSVC の Release は編集系ターゲットでサイズ最適化を有効にします。速度優先の比較には CMake で `-DFLINT_COMPACT_TOOLS=OFF` を指定します。
 
@@ -56,7 +135,8 @@ Editor では Workspace.ui の @ command に ID を指定します。既存の�
 2. 128 オブジェクトのシーンをメモリ上のテキストから検証・復元
 3. 変更のないシーンの Snapshot 取得と内容比較
 4. 選択を交互に変更した後のシーンの文字列化
-5. 再生用の独立したシーン複製（履歴なし）
+5. 再生セッションの作成（履歴なし、データ共有）
+6. 再生セッションの作成と初回の位置変更（配列のコピーを含む）
 
 同じマシンで他のビルドが終了してから各構成を交互に実行し、複数回の中央値を比較します。
 ディスク読み込み、GPU 描画、アプリの起動時間は含みません。

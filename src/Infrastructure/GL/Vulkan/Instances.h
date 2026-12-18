@@ -133,6 +133,7 @@ namespace FlintEngine::Vulkan
         ui4 submitted = 0;
 #endif
 
+#ifndef FLINT_FLAT_ONLY
         void Warmup(vk::PhysicalDevice gpu, vk::Device device, vk::DescriptorSetLayout lights, vk::PipelineCache cache)
         {
             constexpr auto _stages = compute | vk::ShaderStageFlagBits::eVertex;
@@ -159,6 +160,7 @@ namespace FlintEngine::Vulkan
             pipeline = device.createComputePipelineUnique(cache, { {}, _stage, *computeLayout }).value;
         }
 
+#endif
 #ifdef _DEBUG
         void ReadStats(DisplayInfo& display)
         {

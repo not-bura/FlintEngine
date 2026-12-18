@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Domain/Scene/SceneObject.h"
+#include "SceneView.h"
 #include "Infrastructure/GL/Camera3D.h"
 #include <span>
 #include "Infrastructure/GL/RenderContext.h"
@@ -9,8 +9,6 @@
 namespace FlintEngine::Samples
 {
     Matrix4x4 Model(float yaw, float tilt, const Vector3& position);
-
-    Matrix4x4 ProjectModel(const Transform& transform, float yaw, float tilt, const Vector3& dimensions);
 
     class MeshSamples
     {
@@ -28,8 +26,8 @@ namespace FlintEngine::Samples
         {
         }
 
-        void Preview(Renderer3D& draw, const Camera3D& camera, float angle, std::span<const SceneObject> objects);
-        void City(Renderer3D& draw, const Camera3D& camera, std::span<const SceneObject> objects);
+        void Preview(Renderer3D& draw, const Camera3D& camera, float angle, const SceneView* scene);
+        void City(Renderer3D& draw, const Camera3D& camera, const SceneView* scene);
         void ToggleGlass() noexcept
         {
             m_glass = !m_glass;

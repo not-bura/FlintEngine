@@ -1,3 +1,4 @@
+#include "Application/Editor/ComponentSchema.h"
 #include "HistoryPanel.h"
 #include <algorithm>
 #include <format>
@@ -19,6 +20,16 @@ namespace FlintEngine::Editor
             const auto& _edit = session.History()[index - 1];
             const auto _name = _edit.name.View();
             using Op = SceneSession::Operation;
+            if (_edit.operation == Op::Property)
+            {
+                return UTF8Text(std::format("{}    Set {}    ·    {}", index, _edit.newName.View(), _name));
+            }
+            if (_edit.operation == Op::Components)
+            {
+                const auto _type = _edit.newName.View();
+                const auto _verb = _edit.branch.back().Has(_type) ? "Add" : "Remove";
+                return UTF8Text(std::format("{}    {} {}    ·    {}", index, _verb, _type, _name));
+            }
             if (_edit.operation == Op::Rename)
             {
                 return UTF8Text(std::format("{}    Rename    {} → {}", index, _name, _edit.newName.View()));
@@ -34,25 +45,16 @@ namespace FlintEngine::Editor
             {
                 return UTF8Text(std::format("{}    Reset Transform    ·    {}", index, _name));
             }
-            struct Group
-            {
-                const char* name;
-                Vector3 Transform::* member;
-            };
-            constexpr Group _groups[]{ { "Position", &Transform::position },
-                                       { "Rotation", &Transform::rotation },
-                                       { "Scale", &Transform::scale } };
-            constexpr sf4 Vector3::* _axes[]{ &Vector3::X, &Vector3::Y, &Vector3::Z };
-            for (const auto& group : _groups)
+            for (const auto& group : TransformProperties)
             {
                 for (size i = 0; i < 3; ++i)
                 {
-                    const auto _before = (_edit.before.*group.member).*_axes[i];
-                    const auto _after = (_edit.after.*group.member).*_axes[i];
+                    const auto _before = (_edit.before.*group.member).*Axes[i];
+                    const auto _after = (_edit.after.*group.member).*Axes[i];
                     if (_before != _after)
                     {
-                        return UTF8Text(std::format("{}    {} {}    ·    {}      {:.1f} → {:.1f}", index, group.name,
-                                                    "XYZ"[i], _name, _before, _after));
+                        return UTF8Text(std::format("{}    {} {}    ·    {}      {:.1f} → {:.1f}", index, group.label,
+                                                    AxisNames[i], _name, _before, _after));
                     }
                 }
             }

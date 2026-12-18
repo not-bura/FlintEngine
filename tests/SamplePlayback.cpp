@@ -1,3 +1,4 @@
+#include "Samples/SampleMode.h"
 #include "VulkanViewport.h"
 #include "EditorHost.h"
 #include "Win32Renderer.h"
@@ -7,7 +8,7 @@
 using namespace FlintEngine;
 using namespace FlintEngine::Editor;
 
-int main()
+static int CheckPlayback()
 {
     const auto _parent = CreateWindowW(L"Static", L"Test", WS_POPUP | WS_CLIPCHILDREN, 0, 0, 1280, 720, nullptr,
                                        nullptr, GetModuleHandleW(nullptr), nullptr);
@@ -27,7 +28,7 @@ int main()
     VulkanViewport _sceneView(_parent, false, [&](size index) { _picked = index; }, _error);
     VulkanViewport _game(_parent, true, [](size) {}, _error);
     const UI::Rect _bounds{ 640, 0, 640, 360 };
-    for (const auto component : SampleComponents)
+    for (const auto component : Samples::SampleComponents)
     {
         const std::string _name(component.substr(7));
         std::cout << _name << std::endl;
@@ -195,4 +196,14 @@ int main()
     }
     SendMessageW(_editor, WM_CLOSE, 0, 0);
     return 0;
+}
+
+int main()
+{
+    const auto _result = CheckPlayback();
+    if (_result)
+    {
+        std::cerr << "Playback check failed at stage " << _result << std::endl;
+    }
+    return _result;
 }

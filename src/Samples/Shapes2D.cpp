@@ -14,47 +14,6 @@ namespace FlintEngine::Samples
         draw.Circle({ 640, 265 }, 115, { 0.16f, 0.9f, 0.72f, 0.8f });
     }
 
-    void DrawProject(Renderer2D& draw, std::span<const SceneObject> objects, si4 width, si4 height)
-    {
-        constexpr float _rad = std::numbers::pi_v<float> / 180;
-        const float _fit = (std::min)(width / 960.f, height / 540.f);
-        auto _view = Matrix3x3::Translation(width * 0.5f, height * 0.5f) * Matrix3x3::Scale(_fit, _fit);
-        for (const auto& object : objects)
-        {
-            if (object.component == "Camera")
-            {
-                const auto& _t = object.transform;
-                _view = _view * Matrix3x3::Rotation(_t.rotation.Z * _rad) *
-                        Matrix3x3::Translation(-50 * _t.position.X, 50 * _t.position.Y);
-                break;
-            }
-        }
-        for (const auto& object : objects)
-        {
-            const auto& _t = object.transform;
-            const auto _kind = object.component.View();
-            draw.SetTransform(_view * Matrix3x3::Translation(50 * _t.position.X, -50 * _t.position.Y) *
-                              Matrix3x3::Rotation(-_t.rotation.Z * _rad) *
-                              Matrix3x3::Scale(25 * _t.scale.X, 25 * _t.scale.Y));
-            if (_kind == "Triangle")
-            {
-                draw.Triangle({ 0, -1 }, { -1, 1 }, { 1, 1 }, { 1, 0.45f, 0.25f, 1 });
-            }
-            else if (_kind == "Circle")
-            {
-                draw.Circle({ 0, 0 }, 1, { 0.16f, 0.9f, 0.72f, 0.8f });
-            }
-            else if (_kind == "Rectangle" || _kind == "Android Top" || _kind == "Android Bottom")
-            {
-                const Color01 _color = _kind == "Android Top"      ? Color01{ 28.f / 255, 53.f / 255, 104.f / 255, 1 }
-                                       : _kind == "Android Bottom" ? Color01{ 52.f / 255, 174.f / 255, 201.f / 255, 1 }
-                                                                   : Color01{ 0.23f, 0.45f, 1, 1 };
-                draw.Rect({ -1, -1 }, 2, 2, _color);
-            }
-        }
-        draw.ResetTransform();
-    }
-
     void DrawCursor(HWND window, Renderer2D& draw)
     {
         POINT _cursor{};

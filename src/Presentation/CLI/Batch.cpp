@@ -1,6 +1,10 @@
+#include "Presentation/Editor/ComponentCatalog.h"
 #include "Presentation/Editor/Docking.h"
 #include "Presentation/Editor/Menu.h"
 #include "Batch.h"
+#include "SceneReport.h"
+#include "Runtime/WorldTransforms.h"
+#include <windows.h>
 #include "Infrastructure/IO/ProjectFiles.h"
 #include "Presentation/Editor/Commands.h"
 #include "Infrastructure/IO/TextFile.h"
@@ -25,6 +29,19 @@ namespace
         return _id;
     }
 
+    UTF8Text Argument(const wchar_t* value)
+    {
+        const int _length = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, value, -1, nullptr, 0, nullptr, nullptr);
+        if (!_length)
+        {
+            throw std::invalid_argument("Invalid command argument");
+        }
+        std::string _bytes(_length, '\0');
+        WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, value, -1, _bytes.data(), _length, nullptr, nullptr);
+        _bytes.pop_back();
+        return UTF8Text(std::move(_bytes));
+    }
+
     void Usage(std::ostream& output)
     {
         output << "Flint Engine CLI\n"
@@ -33,6 +50,9 @@ namespace
                << "  CLI scene check file.flint  Validate a scene and print JSON\n"
                << "  CLI command list | run ID [file]   List commands or run a CLI operation\n"
                << "  CLI scene edit input.flint output.flint ID...   Edit a new copy\n"
+               << "  CLI scene inspect file.flint    List entities, components and world matrices\n"
+               << "  Edits: select ID | add-component TYPE | remove-component TYPE\n"
+               << "         position X Y Z | rotation X Y Z | scale X Y Z\n"
                << "  CLI --help               Show usage\n";
     }
 
@@ -104,12 +124,25 @@ int FlintEngine::Editor::RunBatch(int count, wchar_t** args)
                     std::cerr << "Expected scene edit: " << _id << '\n';
                     return 2;
                 }
-                if (!ApplyEdit(_session, _entry->second))
+                const auto _arity = Actions[static_cast<size>(_entry->second)].arguments;
+                if (_arity > static_cast<ui4>(count - i - 1))
+                {
+                    std::cerr << "Missing arguments for " << _id << '\n';
+                    return 2;
+                }
+                std::vector<UTF8Text> _args;
+                _args.reserve(_arity);
+                for (ui4 j = 0; j < _arity; ++j)
+                {
+                    _args.push_back(Argument(args[++i]));
+                }
+                if (!ApplyEdit(_session, _entry->second, _args, Components()))
                 {
                     std::cerr << "Unavailable edit: " << _id << '\n';
                     return 1;
                 }
             }
+            Runtime::WorldTransforms{}.Update(_session.Objects());
             _path = Path::FromNative(std::filesystem::absolute(args[4]));
             IO::ProjectFiles{}.Write(_path, _session.Snapshot(), false);
             std::cout << "{\"version\":1,\"objects\":" << _session.Objects().size() << "}\n";
@@ -131,15 +164,21 @@ int FlintEngine::Editor::RunBatch(int count, wchar_t** args)
         }
         const auto _found = _commands.find(_id);
         if (_found == _commands.end() || !IsQuery(_found->second) || count > _file + 1 ||
-            (_found->second == Action::SceneCheck && count == _file))
+            ((_found->second == Action::SceneCheck || _found->second == Action::SceneInspect) && count == _file))
         {
             Usage(std::cerr);
             return 2;
         }
         _path = count > _file ? FlintEngine::Path::FromNative(args[_file]) : DefaultLayout();
+        if (_found->second == Action::SceneInspect)
+        {
+            InspectScene(SceneSession::Restore(IO::ReadText(_path)), std::cout);
+            return 0;
+        }
         if (_found->second == Action::SceneCheck)
         {
             const auto _session = SceneSession::Restore(FlintEngine::IO::ReadText(_path));
+            Runtime::WorldTransforms{}.Update(_session.Objects());
             std::cout << "{\"version\":1,\"objects\":" << _session.Objects().size() << "}\n";
             return 0;
         }
@@ -157,6 +196,11 @@ int FlintEngine::Editor::RunBatch(int count, wchar_t** args)
             std::cout << "OK: " << _definition->elements.size() << " elements\n";
         }
         return 0;
+    }
+    catch (const std::invalid_argument& error)
+    {
+        std::cerr << error.what() << '\n';
+        return 2;
     }
     catch (const std::exception& error)
     {

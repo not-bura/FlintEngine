@@ -14,6 +14,8 @@ namespace FlintEngine::IO
                 return UTF8Text("editor");
             case ToolAsset::Command:
                 return UTF8Text("command");
+            case ToolAsset::Component:
+                return UTF8Text("component");
             case ToolAsset::Icon:
                 return UTF8Text("icon");
             }

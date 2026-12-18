@@ -7,10 +7,10 @@ using namespace FlintEngine;
 using namespace FlintEngine::Samples;
 
 StudioSample::StudioSample(RenderContext& context, const Camera3D& camera, RenderPipeline::Pass3D lights,
-                           const std::vector<SceneObject>* objects)
+                           const SceneView* scene)
     : m_context(context)
     , m_camera(camera)
-    , m_objects(objects)
+    , m_scene(scene)
 {
     static constexpr ui4 _blurCode[] =
 #include "soften.comp.inc"
@@ -85,17 +85,17 @@ StudioSample::StudioSample(RenderContext& context, const Camera3D& camera, Rende
                 const auto _model = Model(_angle, _tilt, _p);
                 auto _surface = m_finish;
                 _surface.tint = _colors[i];
-                if (!m_objects || m_selection)
+                if (!m_scene || m_selection)
                 {
                     draw.Mesh(m_shapes[i], _view.MultiplyAffine(_model), _surface, { 1u << i });
                     continue;
                 }
                 constexpr std::string_view _kinds[]{ "Torus", "Tetrahedron", "Cylinder" };
-                for (const auto& object : *m_objects)
+                for (size j = 0; j < m_scene->Objects().size(); ++j)
                 {
-                    if (object.component.View() == _kinds[i])
+                    if (m_scene->Objects()[j].Has(_kinds[i]))
                     {
-                        const auto _placed = ProjectModel(object.transform, m_yaw, 0, { 2, 2, 2 });
+                        const auto _placed = m_scene->ModelAt(j, m_yaw, 0, { 2, 2, 2 });
                         draw.Mesh(m_shapes[i], _view.MultiplyAffine(_placed), _surface, { 1u << i });
                     }
                 }

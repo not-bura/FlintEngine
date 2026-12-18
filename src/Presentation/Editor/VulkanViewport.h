@@ -1,6 +1,6 @@
 #pragma once
 #include "Layout.h"
-#include "Samples/SampleRuntime.h"
+#include "Runtime/Viewport.h"
 #include <map>
 
 namespace FlintEngine::Editor
@@ -8,7 +8,7 @@ namespace FlintEngine::Editor
     struct GamePlayback
     {
         SceneSession scene = SceneSession::Empty();
-        Samples::Simulation world;
+        Runtime::Simulation world;
         bool paused = false;
         ui8 generation = 0;
         ui8 steps = 0;
@@ -25,7 +25,7 @@ namespace FlintEngine::Editor
     {
     private:
         HWND m_window = nullptr;
-        std::unique_ptr<Samples::SampleRuntime> m_runtime;
+        std::unique_ptr<Runtime::Viewport> m_runtime;
         UI::Rect m_bounds{};
         RECT m_outline{};
         UTF8Text m_snapshot;
@@ -40,7 +40,6 @@ namespace FlintEngine::Editor
         bool m_dirty = true;
         bool m_visible = false;
         bool m_failed = false;
-        int m_mode = 0;
         std::function<void(size)> m_select;
         std::function<void(const UTF8Text&)> m_error;
 

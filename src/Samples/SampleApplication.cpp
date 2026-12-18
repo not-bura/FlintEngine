@@ -1,3 +1,4 @@
+#include "Runtime/SceneData.h"
 #include "Presentation/Application.h"
 #include "Presentation/GUI.h"
 #include "SampleRuntime.h"
@@ -12,19 +13,20 @@ int FlintEngine::RunApplication(Window& window)
 {
     try
     {
-        auto _scene = Editor::SceneSession::Empty();
+        Runtime::SceneData _scene;
         int _argc = 0;
         const auto _argv = CommandLineToArgvW(GetCommandLineW(), &_argc);
         const std::unique_ptr<void, decltype(&LocalFree)> _args(_argv, LocalFree);
         if (_argc == 2)
         {
-            _scene = Editor::SceneSession::Restore(IO::ReadText(Path::FromNative(_argv[1])));
+            _scene = Runtime::SceneData::Read(IO::ReadText(Path::FromNative(_argv[1])));
         }
-        if (_argc > 1 && !Editor::SampleMode(_scene))
+        if (_argc > 1 && (!_scene.active || !SampleMode(_scene.objects)))
         {
             throw std::runtime_error("Expected a Flint sample project");
         }
-        SampleRuntime _runtime(window.NativeHandle(), _scene, false);
+        const Runtime::SceneObjects _source(std::move(_scene.objects));
+        SampleRuntime _runtime(window.NativeHandle(), _source, false);
         auto _last = GetTickCount64();
         return window.Run([&](const MSG& message) { return _runtime.Message(message); },
                           [&]

@@ -2,3 +2,11 @@ create CreateObject
 create-child CreateChild
 duplicate DuplicateObject
 delete DeleteObject
+scene-inspect SceneInspect
+select SelectEntity
+add-component AddComponent
+remove-component RemoveComponent
+position SetPosition
+rotation SetRotation
+scale SetScale
+set-property SetProperty

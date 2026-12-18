@@ -32,6 +32,23 @@ int main()
     {
         return 17;
     }
+    _view.Activate(_find("commandInput"));
+    _view.Input(UTF8Text("add-component Health"));
+    _view.SubmitCommand();
+    _view.EndEdit(false);
+    _view.Activate(_find("customValue"));
+    _view.Input(UTF8Text("73"));
+    _view.EndEdit(true);
+    _view.Activate(_find("nextProperty"));
+    _view.Activate(_find("customValue"));
+    _view.Input(UTF8Text("1.25"));
+    _view.EndEdit(true);
+    const auto _saved = SceneSession::Restore(_live.Snapshot());
+    if (_saved.Selected().Values().size() != 3 || _saved.Selected().Values()[0].value != 73 ||
+        _saved.Selected().Values()[1].value != 1.25f)
+    {
+        return 19;
+    }
     _view.UseSession(_scene);
     if (_scene.CanUndo() || !_live.CanUndo())
     {

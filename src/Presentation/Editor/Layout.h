@@ -56,6 +56,11 @@ namespace FlintEngine::Editor
         size m_recall = 0;
         bool m_replace = false;
         UI::ElementHandle m_selection, m_component;
+        UI::ElementHandle m_customRow, m_customValue, m_nextProperty;
+        const CustomProperty* m_property = nullptr;
+        size m_propertyIndex = 0;
+        void RefreshProperties();
+        void RunEdit(std::string_view line);
 
     public:
         std::function<void(PlaybackCommand)> onPlayback;
@@ -65,6 +70,7 @@ namespace FlintEngine::Editor
         void UseSession(SceneSession& scene);
         void SetProject(const Path& path, bool dirty);
         void Refresh();
+        std::shared_ptr<const Commands> catalog;
         std::shared_ptr<Panels> panels;
         UI::Tree tree;
         bool Editing() const
@@ -88,7 +94,7 @@ namespace FlintEngine::Editor
         HistoryPanel history;
         std::vector<ScrollBar> scrollBars;
         explicit Workspace(std::shared_ptr<const UI::Definition> source, SceneSession& session,
-                           std::shared_ptr<Panels> shared = {});
+                           std::shared_ptr<Panels> shared = {}, std::shared_ptr<const Commands> commands = {});
         void Activate(UI::ElementHandle handle, bool decrease = false);
         void Emit(UI::DrawCommandBuffer& buffer, ShortcutPanel* shortcuts = nullptr);
         void Undo();

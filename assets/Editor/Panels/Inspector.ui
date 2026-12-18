@@ -34,6 +34,11 @@ row
 label#component "Components"
     @ height 28px
     @ background #303742
+row#customRow
+    @ height 30px
+    button#customValue
+    button#nextProperty "Next"
+        @ width 52px
 label "Click name to rename"
     @ height 24px
     @ color #a7b2c2

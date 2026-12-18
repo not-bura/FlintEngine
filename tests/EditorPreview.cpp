@@ -1,5 +1,5 @@
 #include "Layout.h"
-#include "Application/Editor/SampleMode.h"
+#include "Samples/SampleMode.h"
 #include "Infrastructure/IO/TextFile.h"
 #include "WorkspaceFile.h"
 
@@ -9,13 +9,13 @@ using namespace FlintEngine::Editor;
 int main()
 {
     const auto _source = LoadLayout(DefaultLayout());
-    for (size i = 0; i < SampleComponents.size(); ++i)
+    for (size i = 0; i < Samples::SampleComponents.size(); ++i)
     {
-        const std::string _name(SampleComponents[i].substr(7));
+        const std::string _name(Samples::SampleComponents[i].substr(7));
         const auto _file = Path::FromUTF8(UTF8Text(PROJECT_ROOT + _name + "/" + _name + ".flint"));
         const auto _loaded = SceneSession::Restore(IO::ReadText(_file));
         auto _copy = SceneSession::Restore(_loaded.Snapshot());
-        if (SampleMode(_copy) != static_cast<int>(i) + 2 || _copy.Snapshot() != _loaded.Snapshot())
+        if (Samples::SampleMode(_copy.Objects()) != static_cast<int>(i) + 2 || _copy.Snapshot() != _loaded.Snapshot())
         {
             return 10 + static_cast<int>(i);
         }

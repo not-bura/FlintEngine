@@ -69,14 +69,36 @@ namespace FlintEngine::Samples
         return _model;
     }
 
-    Matrix4x4 ProjectModel(const Transform& transform, float yaw, float tilt, const Vector3& dimensions)
+    Transform SceneView::Pose(size index) const
+    {
+        auto _pose = Objects()[index].transform;
+        if (Objects()[index].depth)
+        {
+            const auto& _m = transforms.World(index).values;
+            _pose.position = { _m[12], _m[13], _m[14] };
+            const auto _length = [&](size column)
+            {
+                return std::hypot(_m[column], _m[column + 1], _m[column + 2]);
+            };
+            _pose.scale = { _length(0), _length(4), _length(8) };
+            constexpr float _degrees = 180.f / std::numbers::pi_v<float>;
+            _pose.rotation.X = std::atan2(-_m[9], _m[10]) * _degrees;
+            _pose.rotation.Y = std::atan2(_m[8], std::hypot(_m[9], _m[10])) * _degrees;
+        }
+        return _pose;
+    }
+
+    Matrix4x4 SceneView::ModelAt(size index, float yaw, float tilt, const Vector3& dimensions) const
     {
         constexpr float _rad = std::numbers::pi_v<float> / 180;
+        const auto& transform = Objects()[index].transform;
         const auto& _rotation = transform.rotation;
         const auto& _scale = transform.scale;
         const auto _size = Matrix4x4::Scale(_scale.X / dimensions.X, _scale.Y / dimensions.Y, _scale.Z / dimensions.Z);
         const auto _model = Model(yaw + _rotation.Y * _rad, tilt + _rotation.X * _rad, transform.position);
-        return _model.MultiplyAffine(Matrix4x4::RotationZ(_rotation.Z * _rad)).MultiplyAffine(_size);
+        const auto _local = _model.MultiplyAffine(Matrix4x4::RotationZ(_rotation.Z * _rad)).MultiplyAffine(_size);
+        const auto _parent = transforms.Parent(index);
+        return _parent == Runtime::WorldTransforms::Root ? _local : transforms.World(_parent).MultiplyAffine(_local);
     }
 
     static void DrawGlass(Renderer3D& draw, const Matrix4x4& view)
@@ -103,7 +125,7 @@ namespace FlintEngine::Samples
     }
 
     void MeshSamples::Preview(Renderer3D& draw, const Camera3D& camera, float angle,
-                              std::span<const SceneObject> objects)
+                              const SceneView* scene)
     {
         if (m_cube == MeshHandle::Invalid)
         {
@@ -117,15 +139,15 @@ namespace FlintEngine::Samples
             DrawGlass(draw, _view);
         }
         const float _tilt = 0.4f * std::sin(angle * 0.5f);
-        if (objects.empty())
+        if (!scene || scene->Objects().empty())
         {
             draw.Mesh(m_cube, _view.MultiplyAffine(Model(angle, _tilt, { 0, 0, 5 })), m_material);
         }
-        for (const auto& object : objects)
+        for (size i = 0; scene && i < scene->Objects().size(); ++i)
         {
-            if (object.component == "Cube" || object.component == "Mesh Renderer")
+            if (scene->Objects()[i].Has("Cube") || scene->Objects()[i].Has("Mesh Renderer"))
             {
-                const auto _model = ProjectModel(object.transform, angle, _tilt, { 2, 2, 2 });
+                const auto _model = scene->ModelAt(i, angle, _tilt, { 2, 2, 2 });
                 draw.Mesh(m_cube, _view.MultiplyAffine(_model), m_material);
             }
         }
@@ -136,15 +158,15 @@ namespace FlintEngine::Samples
                                         { { 5, -1.8f, 12 }, _gray },
                                         { { -5, -1.8f, 12 }, _gray } };
         static constexpr ui4 _indices[]{ 0, 1, 2, 0, 2, 3 };
-        if (objects.empty())
+        if (!scene || scene->Objects().empty())
         {
             draw.Mesh(_floor, _indices, _view);
         }
-        for (const auto& object : objects)
+        for (size i = 0; scene && i < scene->Objects().size(); ++i)
         {
-            if (object.component == "Floor")
+            if (scene->Objects()[i].Has("Floor"))
             {
-                const auto _model = ProjectModel(object.transform, 0, 0, { 10, 0.2f, 10 });
+                const auto _model = scene->ModelAt(i, 0, 0, { 10, 0.2f, 10 });
                 auto _offset = Matrix4x4::Scale(1, 1, 1);
                 _offset.SetTranslation(0, 1.8f, -7);
                 draw.Mesh(_floor, _indices, _view.MultiplyAffine(_model).MultiplyAffine(_offset));
@@ -152,7 +174,7 @@ namespace FlintEngine::Samples
         }
     }
 
-    void MeshSamples::City(Renderer3D& draw, const Camera3D& camera, std::span<const SceneObject> objects)
+    void MeshSamples::City(Renderer3D& draw, const Camera3D& camera, const SceneView* scene)
     {
         if (m_cube == MeshHandle::Invalid)
         {
@@ -165,15 +187,15 @@ namespace FlintEngine::Samples
 
         draw.camera.farPlane = 90.f;
         draw.camera.verticalFov = camera.verticalFov;
-        if (objects.empty())
+        if (!scene || scene->Objects().empty())
         {
             draw.Instances(m_cube, m_city, camera.View(), m_material);
         }
-        for (const auto& object : objects)
+        for (size i = 0; scene && i < scene->Objects().size(); ++i)
         {
-            if (object.component == "City")
+            if (scene->Objects()[i].Has("City"))
             {
-                const auto _model = ProjectModel(object.transform, 0, 0, { 19.2f, 10.8f, 1 });
+                const auto _model = scene->ModelAt(i, 0, 0, { 19.2f, 10.8f, 1 });
                 draw.Instances(m_cube, m_city, camera.View().MultiplyAffine(_model), m_material);
             }
         }

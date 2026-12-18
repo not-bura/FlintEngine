@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Domain/Scene/SceneObject.h"
+#include "SceneView.h"
 #include <vector>
 #include "Infrastructure/GL/Camera3D.h"
 #include "Infrastructure/GL/RenderPipeline.h"
@@ -12,7 +12,7 @@ namespace FlintEngine::Samples
     private:
         RenderContext& m_context;
         const Camera3D& m_camera;
-        const std::vector<SceneObject>* m_objects;
+        const SceneView* m_scene;
         MeshHandle m_shapes[3]{};
         Material m_finish;
         ui4 m_selection = 0;
@@ -37,7 +37,7 @@ namespace FlintEngine::Samples
         RenderPipeline pipeline{};
 
         StudioSample(RenderContext& context, const Camera3D& camera, RenderPipeline::Pass3D lights,
-                     const std::vector<SceneObject>* objects);
+                     const SceneView* scene);
         StudioSample(const StudioSample&) = delete;
         StudioSample& operator=(const StudioSample&) = delete;
 

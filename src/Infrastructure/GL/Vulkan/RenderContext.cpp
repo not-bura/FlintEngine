@@ -32,6 +32,7 @@ namespace FlintEngine
 
     namespace
     {
+#ifndef FLINT_FLAT_ONLY
         constexpr ui4 shadowCode[] =
 #include "shadow.vert.inc"
             ;
@@ -60,6 +61,7 @@ namespace FlintEngine
 #include "lighting.frag.inc"
             ;
 
+#endif
         struct PipelineStore
         {
             static constexpr ui4 maxBytes = 64u << 20;
@@ -333,6 +335,7 @@ namespace FlintEngine
             vk::Extent2D extent;
             ui4 samples = 0;
 
+#ifndef FLINT_FLAT_ONLY
             void Warmup(vk::Device device, vk::PipelineCache cache)
             {
                 constexpr auto _compute = vk::ShaderStageFlagBits::eCompute;
@@ -353,6 +356,7 @@ namespace FlintEngine
                 compute = device.createComputePipelineUnique(cache, { {}, _stage, *layout }).value;
             }
 
+#endif
             void Prepare(vk::PhysicalDevice gpu, vk::Device device, vk::Extent2D imageExtent, const TraceScene* scene)
             {
                 if (!scene)
@@ -977,6 +981,7 @@ namespace FlintEngine
             display.supportedSampleMask = static_cast<ui4>(_supported) & 0xfu;
         }
 
+#ifndef FLINT_FLAT_ONLY
         SurfacePipelines CreateSurfacePipelines(PipelineKind kind, vk::SampleCountFlagBits sampleCount)
         {
             using Code = std::span<const ui4>;
@@ -992,8 +997,10 @@ namespace FlintEngine
             return _result;
         }
 
+#endif
         void Warmup()
         {
+#ifndef FLINT_FLAT_ONLY
             static constexpr ui4 _resolve[] =
 #include "resolve.frag.inc"
                 ;
@@ -1003,8 +1010,10 @@ namespace FlintEngine
 #endif
             tracer.resolve =
                 CreatePipeline(sceneFormat, *tracer.layout, compositeVertex, _resolve, PipelineKind::Composite);
+#endif
             horizontal.pipeline = CreatePipeline(sceneFormat, *horizontal.layout, compositeVertex,
                                                      bloomFragment, PipelineKind::Composite);
+#ifndef FLINT_FLAT_ONLY
             const bool _depth = depthFormat != vk::Format::eUndefined;
             if (_depth)
             {
@@ -1024,6 +1033,7 @@ namespace FlintEngine
                                    PipelineKind::Composite, vk::SampleCountFlagBits::e1, depthFormat);
             }
 
+#endif
             for (ui4 count = 1; count <= 8; count *= 2)
             {
                 if (!(display.supportedSampleMask & count))
@@ -1035,6 +1045,7 @@ namespace FlintEngine
                 const auto _samples = static_cast<vk::SampleCountFlagBits>(count);
                 _variant.flat =
                     CreatePipeline(sceneFormat, *layout, vertexCode, fragmentCode, PipelineKind::Flat, _samples);
+#ifndef FLINT_FLAT_ONLY
                 if (_depth)
                 {
                     _variant.flatWithDepth = CreatePipeline(sceneFormat, *layout, vertexCode, fragmentCode,
@@ -1045,6 +1056,7 @@ namespace FlintEngine
                                                           PipelineKind::ForwardDepth, _samples, depthFormat);
                     _variant.transparent = CreateSurfacePipelines(PipelineKind::Transparent, _samples);
                 }
+#endif
             }
         }
 
@@ -1988,6 +2000,12 @@ namespace FlintEngine
                                std::span<const Renderer2D> overlays, const Renderer3D* opaque, const TraceScene* trace,
                                std::span<const PostPass> post, RenderGraph::DynamicGraph* graph, const MaskBatch* masks)
     {
+#ifdef FLINT_FLAT_ONLY
+        if (opaque || trace || masks || !post.empty() || graph)
+        {
+            throw std::invalid_argument("The flat renderer only accepts 2D batches");
+        }
+#endif
         auto& _s = *m_state;
         auto& _swap = _s.swapchain;
         RECT _rect{};
@@ -2175,6 +2193,7 @@ namespace FlintEngine
         }
         const auto& _pipelines = _s.variants[std::countr_zero(_s.display.samples)];
         Texture* _atlas = nullptr;
+#ifndef FLINT_FLAT_ONLY
         if (masks && !masks->indices.empty())
         {
             _atlas = _s.textures.at(masks->atlas).get();
@@ -2191,6 +2210,7 @@ namespace FlintEngine
                                                        _maskFragment, PipelineKind::Mask);
             }
         }
+#endif
         _frame.geometry.resize(_dynamicCount + (_atlas ? 1 : 0));
         _frame.transfers.reserve(_meshCount * 2 + _frame.instances.size());
 

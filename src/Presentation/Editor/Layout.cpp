@@ -1,3 +1,7 @@
+#include "ComponentCatalog.h"
+#include <iomanip>
+#include <sstream>
+#include "Application/Editor/ComponentSchema.h"
 #include <algorithm>
 #include <format>
 #include "Layout.h"
@@ -10,13 +14,14 @@ namespace FlintEngine::Editor
 {
     using namespace UI;
     Workspace::Workspace(std::shared_ptr<const Definition> source, SceneSession& session,
-                         std::shared_ptr<Panels> shared)
+                         std::shared_ptr<Panels> shared, std::shared_ptr<const Commands> commands)
         : m_session(&session)
         , m_source(source)
+        , catalog(commands ? std::move(commands) : std::make_shared<const Commands>(LoadCommands()))
         , panels(shared ? std::move(shared) : std::make_shared<Panels>())
         , tree(source)
         , docking(*source, tree)
-        , menu(*source, tree)
+        , menu(*source, tree, *catalog)
     {
         const auto& _nodes = source->elements;
         for (ui4 i = 0; i < _nodes.size(); ++i)
@@ -39,6 +44,18 @@ namespace FlintEngine::Editor
             if (_id == "component")
             {
                 m_component = _handle;
+            }
+            if (_id == "customRow")
+            {
+                m_customRow = _handle;
+            }
+            if (_id == "customValue")
+            {
+                m_customValue = _handle;
+            }
+            if (_id == "nextProperty")
+            {
+                m_nextProperty = _handle;
             }
             if (_id == "historyList")
             {
@@ -74,22 +91,11 @@ namespace FlintEngine::Editor
                 m_reset = _handle;
             }
 
-            const auto _bind = [&](std::string_view prefix, Vector3 Transform::* group, sf4 step)
+            const auto _field = FindTransformField(_id);
+            if (_field.group)
             {
-                if (_id.size() != prefix.size() + 1 || !_id.starts_with(prefix))
-                {
-                    return;
-                }
-                const auto _axis = std::string_view("XYZ").find(_id.back());
-                if (_axis != std::string_view::npos)
-                {
-                    constexpr std::array _axes{ &Vector3::X, &Vector3::Y, &Vector3::Z };
-                    m_fields.push_back({ _handle, group, _axes[_axis], _id.back(), step });
-                }
-            };
-            _bind("position", &Transform::position, 0.5f);
-            _bind("rotation", &Transform::rotation, 5.f);
-            _bind("scale", &Transform::scale, 0.1f);
+                m_fields.push_back({ _handle, _field.group->member, _field.axis, _id.back(), _field.group->step });
+            }
         }
         Refresh();
     }
@@ -238,6 +244,43 @@ namespace FlintEngine::Editor
         m_dirty = dirty;
     }
 
+    void Workspace::RefreshProperties()
+    {
+        m_property = nullptr;
+        auto* _row = tree.Resolve(m_customRow);
+        if (!_row || !Session().HasSelection())
+        {
+            return;
+        }
+        const auto& _object = Session().Selected();
+        size _count = 0;
+        for (const auto& field : Components())
+        {
+            if (_object.Has(field.initial.type.View()))
+            {
+                if (!_count || _count == m_propertyIndex)
+                {
+                    m_property = &field;
+                }
+                ++_count;
+            }
+        }
+        _row->style.height = Pixels{ _count ? 30 : 0 };
+        if (m_propertyIndex >= _count)
+        {
+            m_propertyIndex = 0;
+        }
+        if (auto* _next = tree.Resolve(m_nextProperty))
+        {
+            _next->style.enabled = _count > 1;
+        }
+        if (auto* _button = tree.Resolve(m_customValue); _button && m_property)
+        {
+            _button->text = std::make_shared<const UTF8Text>(std::format("{} / {}  {}", m_property->initial.type.View(),
+                m_property->label.View(), m_property->Read(_object)));
+        }
+    }
+
     void Workspace::Refresh()
     {
         RefreshPlayback();
@@ -285,6 +328,7 @@ namespace FlintEngine::Editor
                 _state.placement = Session().HasSelection() ? std::optional<Rect>{} : Rect{};
             }
         }
+        RefreshProperties();
         if (!Session().HasSelection())
         {
             if (auto* _label = tree.Resolve(m_selection))
@@ -300,7 +344,13 @@ namespace FlintEngine::Editor
         }
         if (auto* _label = tree.Resolve(m_component))
         {
-            _label->text = std::make_shared<const UTF8Text>(_selected.component);
+            std::string _types(_selected.component.View());
+            for (const auto& type : _selected.Additional())
+            {
+                _types += ", ";
+                _types += type.View();
+            }
+            _label->text = std::make_shared<const UTF8Text>(std::move(_types));
         }
         for (const auto& field : m_fields)
         {
@@ -328,6 +378,10 @@ namespace FlintEngine::Editor
         else if (!Session().HasSelection())
         {
             return false;
+        }
+        else if (handle == m_customValue && m_property)
+        {
+            m_input = UTF8Text(std::format("{}", m_property->Read(Session().Selected())));
         }
         else if (handle == m_selection)
         {
@@ -395,6 +449,40 @@ namespace FlintEngine::Editor
         Refresh();
     }
 
+    void Workspace::RunEdit(std::string_view line)
+    {
+        std::istringstream _input{ std::string(line) };
+        std::string _id, _arg;
+        _input >> _id;
+        const auto _entry = catalog->find(_id);
+        if (_entry == catalog->end() || !IsEdit(_entry->second))
+        {
+            panels->Log(UTF8Text("Unknown command. Type help."), true);
+            return;
+        }
+        std::vector<UTF8Text> _args;
+        while (_input >> std::ws && !_input.eof())
+        {
+            if (!(_input >> std::quoted(_arg)))
+            {
+                panels->Log(UTF8Text("Invalid argument"), true);
+                return;
+            }
+            _args.emplace_back(_arg);
+        }
+        try
+        {
+            if (!ApplyEdit(Session(), _entry->second, _args, Components()))
+            {
+                panels->Log(UTF8Text("Unavailable edit or wrong argument count"), true);
+            }
+        }
+        catch (const std::invalid_argument& error)
+        {
+            panels->Log(UTF8Text(error.what()), true);
+        }
+    }
+
     void Workspace::SubmitCommand()
     {
         if (!Editing() || m_editing != m_command)
@@ -426,7 +514,7 @@ namespace FlintEngine::Editor
             panels->Log(UTF8Text("> ") + m_input);
             if (_line == "help")
             {
-                panels->Log(UTF8Text("help | echo <text> | scene | clear"));
+                panels->Log(UTF8Text("help | echo <text> | scene | clear | scene edit IDs"));
             }
             else if (_line.starts_with("echo "))
             {
@@ -438,7 +526,7 @@ namespace FlintEngine::Editor
             }
             else
             {
-                panels->Log(UTF8Text("Unknown command. Type help."), true);
+                RunEdit(_line);
             }
         }
         BeginEdit(m_command);
@@ -451,6 +539,22 @@ namespace FlintEngine::Editor
             if (m_editing == m_selection)
             {
                 Session().Rename(m_input);
+            }
+            else if (m_editing == m_customValue && m_property)
+            {
+                const auto& _field = m_property->initial;
+                const UTF8Text _args[]{ _field.type, _field.key, m_input };
+                try
+                {
+                    if (!ApplyEdit(Session(), Action::SetProperty, _args, Components()))
+                    {
+                        panels->Log(UTF8Text("Unavailable property"), true);
+                    }
+                }
+                catch (const std::invalid_argument&)
+                {
+                    panels->Log(UTF8Text("Invalid property value: ") + m_input, true);
+                }
             }
             else if (const auto _it = std::ranges::find(m_fields, m_editing, &Field::button); _it != m_fields.end())
             {
@@ -534,6 +638,17 @@ namespace FlintEngine::Editor
             }
             return;
         }
+        if (handle == m_nextProperty && m_property)
+        {
+            ++m_propertyIndex;
+            Refresh();
+            return;
+        }
+        if (handle == m_customValue && m_property)
+        {
+            BeginEdit(handle);
+            return;
+        }
         if (!decrease && handle == m_selection)
         {
             BeginEdit(handle);
@@ -614,7 +729,7 @@ namespace FlintEngine::Editor
             auto& _copy = m_copies[panel.value];
             if (!_copy)
             {
-                _copy = std::make_unique<Workspace>(m_source, Session(), std::make_shared<Panels>(panels));
+                _copy = std::make_unique<Workspace>(m_source, Session(), std::make_shared<Panels>(panels), catalog);
             }
             _copy->m_dirty = m_dirty;
             _copy->Refresh();

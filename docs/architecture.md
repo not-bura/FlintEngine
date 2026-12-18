@@ -5,13 +5,11 @@
 依存する側から利用先に向けて矢印を記載しています。
 
 ```text
-cli.exe    ────────────────────────────────────────────┐
-editor.exe → FlintEditorWindow → FlintWorkspace ───────┤
-                  │                                    ↓
-                  ├→ FlintEditorRenderer          FlintToolCore
-                  └→ FlintSampleRuntime                ├→ FlintApplication → FlintDomain
-                       └→ FlintRendering               ├→ FlintUI → FlintDomain
-                                                       └→ FlintInfrastructure → FlintDomain
+cli.exe     → FlintToolCore → FlintApplication → FlintRuntime → FlintDomain
+editor.exe  → FlintEditorWindow → FlintWorkspace → FlintToolCore
+            → FlintSampleRuntime → FlintScene2D → FlintRendering
+player.exe  → FlintScene2D + FlintRendering2D             (2D)
+            → FlintSampleRuntime → FlintScene2D           (Samples)
 ```
 
 - シーンの編集は Application/Editor/Actions.cpp から SceneSession に渡します。データの変更、履歴、選択は SceneSession が所有します。
@@ -35,8 +33,26 @@ cmake --install out/build/windows-x64 --config Release --component Editor --pref
 
 両方を同じ場所に置く場合は --component を省略するとコマンドと UI ファイルを共有できます。配布物は新しいフォルダで計測します。実行ファイル、共通アセット、Editor 専用アセットの容量を分けて記録します。圧縮や外部化による exe の変化だけでは、総容量や起動時間への影響を判断できません。
 
-## 次の分離候補
+## 描画と実行時データ
 
-- Editor のビューポートは現在 FlintSampleRuntime を直接参照します。描画対象に必要なデータ、更新、描画の契約を定め、サンプル実装を交換可能にするのが次の候補です。サンプル全件の再生、停止、リサイズ、再生中の編集分離を確認します。
-- アイコン描画では、UI 定義から論理名で参照し、表示対象の画像だけを読み込みます。複数ウィンドウ間で CPU 側のデータを共有し、GPU リソースの寿命は描画デバイスの所有者に合わせます。現在は配布とディレクトリ解決までの対応です。
-- 編集データは階層・履歴を維持します。実行時は再生用コピーから始め、同種コンポーネントの一括更新に時間がかかる場合に限定して連続配列化を検討します。
+- FlintRuntime の SceneData がファイル形式の検証と復元を担当します。SceneSession が編集用のデータ、履歴、選択を所有します。Player は SceneData を直接使います。
+- Editor の表示先は Runtime/Viewport.h の契約を使います。現在は Editor ターゲットで FlintSampleRuntime をリンクして実装を供給します。表示先が参照するオブジェクト配列と Simulation は呼び出し側が所有します。
+- FlintScene2D は元の配列インデックス、形状、モデル行列を描画順のまま連続配列にまとめます。クリック判定は同じ行列を逆変換し、手前の図形から順に調べます。インデックスはシーンの更新まで有効です。サンプルのビューポートは初回描画時に生成し、シーン更新で破棄します。カメラと画面サイズを反映した変換は描画時に適用します。WorldTransforms は親が先に並ぶシーン配列を走査し、ローカル変換や親のインデックスが変わった要素とその子孫の行列を再計算します。
+- EntityId は保存した文字列 ID を保持します。配列位置とは独立し、削除済み ID の再読み込み後の再利用は防ぎません。SceneObject は必須の Transform と従来の主コンポーネントを持ち、追加の名前と独自のプロパティ値は ComponentData にまとめて読み取り専用で共有します。任意の型のデータを格納する汎用 ECS は未実装です。
+- Application/Editor/ComponentSchema.h は Transform の各項目のキー、表示名、メンバー参照、操作刻みを定義します。Inspector と履歴、scene inspect と set-property が参照します。Player はこの編集用定義を必要としません。Runtime/Shape2D.h がコンポーネント名を図形に変換し、Scene2D は解決済みの図形を描画とクリック判定に使います。
+- ComponentCatalog は .component 定義を初回に読み込み、プロセス内で共有します。CLI と Inspector の入力は ApplyEdit に集約します。形式 4 は追加コンポーネント一覧の後に項目数と「所有コンポーネント名、キー、数値」の組を保存します。Runtime は編集用定義を読み込まず、シーン内の値を保持します。定義変更時に既存の数値を自動変換しません。
+- SceneObjects は編集と再生で配列を共有し、共有中に Write すると配列全体をコピーします。履歴と選択はセッションごとに管理します。配列への参照は編集をまたいで保持せず、SceneView から取り直します。
+- コマンド一覧はウィンドウを分離・複製しても同じ読み取り専用データを共有します。UI 再読み込み時に新しい一覧に切り替えます。アイコンは配布のみ対応しています。
+- Player のプロファイルを CMake で選択します。2D 版はサンプル実装をリンクしません。2D 版では FlintRendering2D を選び、平面描画、合成、ブルーム用の 5 本のシェーダーだけを生成します。Editor と Samples は FlintRendering を使用します。ビルドとインストールは README の Player 節を参照してください。
+
+## 描画モジュールの検証
+
+FlintScene2D はシーンの変換と選択判定を Scene2D.cpp に、描画コマンドの生成を DrawScene2D.cpp に分けています。Scene2DPicking は Vulkan の初期化なしで実行できます。静的な 2D Player では画面サイズが変わったときだけ CPU 上の頂点とインデックスを再作成します。動的な編集を扱う Editor ではこの固定シーン向けのキャッシュを使用しません。
+
+FlintRendering2D と FlintRendering は同じ RenderContext の異なるビルドです。一つの実行ファイルにつき一方を選択します。2D 版はメッシュ、レイトレーシング、マスク、追加ポスト処理の入力を拒否します。シェーダーの依存関係は cmake/Vulkan.cmake で管理します。両方を使ったビルド先には過去の生成物が残り得るため、シェーダー本数は新しいビルド先で確認します。
+
+```powershell
+cmake --preset windows-x64 -B out/build/flat-check -DFLINT_BUILD_EDITOR=OFF -DFLINT_BUILD_PLAYER=ON -DFLINT_PLAYER_PROFILE=2D
+cmake --build out/build/flat-check --config Release --target Player Scene2DPicking
+ctest --test-dir out/build/flat-check -C Release -R "Player|Scene2DPicking" --output-on-failure
+```

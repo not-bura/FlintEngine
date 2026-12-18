@@ -76,7 +76,7 @@ namespace FlintEngine::Editor
             std::vector<Index> titles;
 
             Floating(Index panel, Impl& host)
-                : view(host.definition, host.playback.Current(host.session), host.panels)
+                : view(host.definition, host.playback.Current(host.session), host.panels, host.workspace->catalog)
             {
                 host.MeasureTabs(view, *host.definition);
                 view.docking.Isolate(panel);

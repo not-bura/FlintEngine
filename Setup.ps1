@@ -5,8 +5,10 @@ param(
     [string] $Target = 'Windows',
     [ValidateSet('Debug', 'Release')]
     [string] $Configuration = 'Debug',
-    [ValidateSet('Both', 'Editor', 'CLI')]
+    [ValidateSet('Both', 'Editor', 'CLI', 'Player')]
     [string] $App = 'Both',
+    [ValidateSet('2D', 'Samples')]
+    [string] $PlayerProfile = '2D',
     [switch] $Samples,
     [switch] $Test,
     [switch] $Build
@@ -97,8 +99,9 @@ function Initialize-FlintWindows {
     if (!$vs) { throw $message }
 
     Write-Host "Windows: $vs"
-    $enableEditor = if ($App -eq 'CLI' -and !$Test) { 'OFF' } else { 'ON' }
-    if ($Samples -or $enableEditor -eq 'ON') { Initialize-FlintVulkan }
+    $enableEditor = if ($App -in 'CLI', 'Player' -and !$Test) { 'OFF' } else { 'ON' }
+    $enablePlayer = if ($App -eq 'Player' -or $Test) { 'ON' } else { 'OFF' }
+    if ($Samples -or $enablePlayer -eq 'ON' -or $enableEditor -eq 'ON') { Initialize-FlintVulkan }
     $cmake = "$vs\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"
     if (!(Test-Path -LiteralPath $cmake)) {
         $cmake = (Get-Command cmake.exe -CommandType Application -ErrorAction Stop).Source
@@ -107,14 +110,15 @@ function Initialize-FlintWindows {
     try {
         $preset = "windows-$($Configuration.ToLowerInvariant())"
         $enableSamples = if ($Samples) { 'ON' } else { 'OFF' }
-        & $cmake --preset windows-x64 "-DFLINT_BUILD_SAMPLES=$enableSamples" "-DFLINT_BUILD_EDITOR=$enableEditor" -DBUILD_TESTING=ON
+        & $cmake --preset windows-x64 "-DFLINT_BUILD_SAMPLES=$enableSamples" "-DFLINT_BUILD_EDITOR=$enableEditor" "-DFLINT_BUILD_PLAYER=$enablePlayer" "-DFLINT_PLAYER_PROFILE=$PlayerProfile" -DBUILD_TESTING=ON
         if ($LASTEXITCODE) { throw "CMake configure failed ($LASTEXITCODE)" }
         if ($Build -or $Test) {
             $options = @('--build', '--preset', $preset)
             if (!$Test) {
                 $options += '--target'
-                if ($App -ne 'CLI') { $options += 'Editor' }
-                if ($App -ne 'Editor') { $options += 'CLI' }
+                if ($App -in 'Editor', 'Both') { $options += 'Editor' }
+                if ($App -in 'CLI', 'Both') { $options += 'CLI' }
+                if ($App -eq 'Player') { $options += 'Player' }
                 if ($Samples) { $options += 'Samples' }
             }
             & $cmake @options

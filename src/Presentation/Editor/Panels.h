@@ -32,7 +32,7 @@ namespace FlintEngine::Editor
         size m_assets = 0, m_log = 0, m_objects = 0;
         size m_cursor = 0;
         std::optional<size> m_selected;
-        std::set<UTF8Text> m_collapsed;
+        std::set<EntityId> m_collapsed;
         std::vector<size> Visible(const SceneSession& session) const;
         void Browse(const Path& folder);
         size Messages() const;

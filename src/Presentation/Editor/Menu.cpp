@@ -24,7 +24,8 @@ namespace FlintEngine::Editor
                 const auto& _name = source.Get(*_id);
                 id = source.strings.at(_id->value);
                 const auto _found = commands.find(_name);
-                if (_found != commands.end() && !IsQuery(_found->second))
+                if (_found != commands.end() && !IsQuery(_found->second) &&
+                    !Actions[static_cast<size>(_found->second)].arguments)
                 {
                     return { _found->second };
                 }

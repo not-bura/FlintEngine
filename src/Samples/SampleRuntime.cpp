@@ -1,3 +1,4 @@
+#include "Runtime/Scene2D.h"
 #include "SampleRuntime.h"
 #include "CornellSample.h"
 #include "MeshSamples.h"
@@ -48,7 +49,8 @@ struct SampleRuntime::Impl
     bool m_embedded;
     bool m_interactive = false;
     int m_mode;
-    const std::vector<SceneObject>& m_objects;
+    SceneView m_project;
+    std::optional<Runtime::Scene2D> m_scene2D;
     std::optional<std::array<float, 5>> m_cameraPose;
     RenderContext m_context;
     MeshSamples m_meshes{ m_context };
@@ -76,13 +78,28 @@ struct SampleRuntime::Impl
             DrawCursor(m_handle, draw);
         }
     };
+    bool HasShapes() const
+    {
+        return m_mode == 2 || m_mode == 4 || m_mode == 10;
+    }
+
+    const Runtime::Scene2D& Shapes()
+    {
+        if (!m_scene2D)
+        {
+            m_scene2D.emplace();
+            m_scene2D->Sync(m_project.Objects(), m_project.transforms);
+        }
+        return *m_scene2D;
+    }
+
     RenderPipeline::Pass2D m_shapes = [this](Renderer2D& draw)
     {
-        if (m_mode == 2 || m_mode == 4 || m_mode == 10)
+        if (HasShapes())
         {
             RECT _area{};
             GetClientRect(m_handle, &_area);
-            DrawProject(draw, m_objects, _area.right, _area.bottom);
+            Shapes().Draw(draw, _area.right, _area.bottom);
         }
         else
         {
@@ -104,32 +121,33 @@ struct SampleRuntime::Impl
     };
 
     StudioSample m_sample{ m_context, m_studioCamera.view, m_setLights,
-                           m_mode == 8 || m_mode == 9 ? &m_objects : nullptr };
+                           m_mode == 8 || m_mode == 9 ? &m_project : nullptr };
     RenderPipeline& m_studio = m_sample.pipeline;
 
-    std::span<const SceneObject> Objects(int first, int last = 0) const
+    const SceneView* Objects(int first, int last = 0) const
     {
         if (m_mode == first || (last && m_mode == last))
         {
-            return m_objects;
+            return &m_project;
         }
         return {};
     }
 
-    static int Mode(const Editor::SceneSession& scene, bool embedded)
+    static int Mode(const std::vector<SceneObject>& objects, bool embedded)
     {
-        const int _value = Editor::SampleMode(scene);
+        const int _value = SampleMode(objects);
         return embedded && !_value ? 3 : _value;
     }
 
-    Impl(HWND window, const Editor::SceneSession& scene, bool embedded, const Simulation* simulation)
+    Impl(HWND window, const Runtime::SceneObjects& source, bool embedded, const Simulation* simulation)
         : m_handle(window)
         , m_embedded(embedded)
-        , m_mode(Mode(scene, embedded))
-        , m_objects(scene.Objects())
+        , m_mode(Mode(source.Read(), embedded))
+        , m_project{ source }
         , m_context(window)
         , m_world(simulation ? *simulation : m_local)
     {
+        m_project.transforms.Update(source.Read());
         const auto _drawCube = [this](Renderer3D& draw)
         {
             m_setLights(draw);
@@ -168,10 +186,15 @@ struct SampleRuntime::Impl
                         : m_mode == 5 ? m_terrainCamera
                                       : m_cubeCamera;
         bool _cameraFound = false;
-        for (const auto& object : m_objects)
+        for (size i = 0; i < m_project.Objects().size(); ++i)
         {
-            const auto& _t = object.transform;
-            if (!_cameraFound && object.component == "Camera")
+            const auto& _object = m_project.Objects()[i];
+            if (!_object.Has("Camera") && !_object.Has("Glass Sphere"))
+            {
+                continue;
+            }
+            const auto _t = m_project.Pose(i);
+            if (!_cameraFound && _object.Has("Camera"))
             {
                 _cameraFound = true;
                 const std::array _pose{ _t.position.X, _t.position.Y, _t.position.Z, _t.rotation.X, _t.rotation.Y };
@@ -186,7 +209,7 @@ struct SampleRuntime::Impl
                 _camera.manual = m_mode == 5 && (_t.position.X != 0 || _t.position.Y != 4 || _t.position.Z != 0 ||
                                                  _t.rotation.X != 27.502f || _t.rotation.Y != 0);
             }
-            else if (object.component == "Glass Sphere")
+            else if (_object.Has("Glass Sphere"))
             {
                 m_trace.sphereX = _t.position.X;
                 m_trace.sphereZ = _t.position.Z;
@@ -476,9 +499,9 @@ struct SampleRuntime::Impl
     }
 };
 
-SampleRuntime::SampleRuntime(HWND window, const Editor::SceneSession& scene, bool embedded,
+SampleRuntime::SampleRuntime(HWND window, const Runtime::SceneObjects& source, bool embedded,
                              const Simulation* simulation)
-    : m_impl(std::make_unique<Impl>(window, scene, embedded, simulation))
+    : m_impl(std::make_unique<Impl>(window, source, embedded, simulation))
 {
 }
 
@@ -502,11 +525,17 @@ bool SampleRuntime::Frame(float seconds, bool interactive)
     return m_impl->Frame(seconds, interactive);
 }
 
-bool SampleRuntime::Update(const Editor::SceneSession& scene)
+bool SampleRuntime::Update(const Runtime::SceneObjects& source)
 {
-    if (Impl::Mode(scene, m_impl->m_embedded) != m_impl->m_mode || &scene.Objects() != &m_impl->m_objects)
+    const auto& _objects = source.Read();
+    if (Impl::Mode(_objects, m_impl->m_embedded) != m_impl->m_mode || &source != &m_impl->m_project.source)
     {
         return false;
+    }
+    m_impl->m_project.transforms.Update(_objects);
+    if (m_impl->m_scene2D)
+    {
+        m_impl->m_scene2D->Sync(_objects, m_impl->m_project.transforms);
     }
     m_impl->ApplyCamera();
     return true;
@@ -515,7 +544,7 @@ bool SampleRuntime::Update(const Editor::SceneSession& scene)
 size SampleRuntime::Pick(si4 x, si4 y) const
 {
     const auto& _state = *m_impl;
-    const auto& _objects = _state.m_objects;
+    const auto& _objects = _state.m_project.Objects();
     RECT _area{};
     GetClientRect(_state.m_handle, &_area);
     const float _fit = (std::min)(_area.right / 960.f, _area.bottom / 540.f);
@@ -525,20 +554,10 @@ size SampleRuntime::Pick(si4 x, si4 y) const
     }
     const float _px = x - _area.right * 0.5f;
     const float _py = _area.bottom * 0.5f - y;
-    constexpr float _rad = std::numbers::pi_v<float> / 180;
-    auto _worldX = _px / (50 * _fit);
-    auto _worldY = _py / (50 * _fit);
-    for (const auto& object : _objects)
+    const auto _hit = _state.HasShapes() ? m_impl->Shapes().Pick(x, y, _area.right, _area.bottom) : std::nullopt;
+    if (_state.m_mode == 2 || _state.m_mode == 10)
     {
-        if (object.component == "Camera")
-        {
-            const auto& _t = object.transform;
-            const float _angle = _t.rotation.Z * _rad;
-            const float _dx = _worldX;
-            _worldX = _t.position.X + std::cos(_angle) * _dx - std::sin(_angle) * _worldY;
-            _worldY = _t.position.Y + std::sin(_angle) * _dx + std::cos(_angle) * _worldY;
-            break;
-        }
+        return _hit.value_or(_objects.size());
     }
     const auto& _camera = _state.m_mode == 7   ? _state.m_traceCamera.view
                           : _state.m_mode >= 8 ? _state.m_studioCamera.view
@@ -547,16 +566,19 @@ size SampleRuntime::Pick(si4 x, si4 y) const
     size _fallback = _objects.size();
     for (size i = _objects.size(); i > 0; --i)
     {
+        if (_hit && *_hit == i - 1)
+        {
+            return *_hit;
+        }
         const auto& _object = _objects[i - 1];
-        const auto& _t = _object.transform;
-        const auto _kind = _object.component.View();
-        if (_kind == "Terrain" || _kind == "City" || _kind == "Cornell Room")
+        if (_object.Has("Terrain") || _object.Has("City") || _object.Has("Cornell Room"))
         {
             _fallback = i - 1;
         }
-        if (_kind == "Cube" || _kind == "Mesh Renderer" || _kind == "Torus" || _kind == "Cylinder" ||
-            _kind == "Tetrahedron" || _kind == "Glass Sphere" || _kind == "Floor")
+        if (_object.Has("Cube") || _object.Has("Mesh Renderer") || _object.Has("Torus") ||
+            _object.Has("Cylinder") || _object.Has("Tetrahedron") || _object.Has("Glass Sphere") || _object.Has("Floor"))
         {
+            const auto _t = _state.m_project.Pose(i - 1);
             const auto _point = _camera.View().TransformPoint(_t.position);
             if (_point.Z > 0)
             {
@@ -569,22 +591,40 @@ size SampleRuntime::Pick(si4 x, si4 y) const
             }
             continue;
         }
-        if (!_t.scale.X || !_t.scale.Y)
-        {
-            continue;
-        }
-        const float _a = _t.rotation.Z * _rad;
-        const float _x = _worldX - _t.position.X;
-        const float _y = _worldY - _t.position.Y;
-        const float _u = 2 * (_x * std::cos(_a) + _y * std::sin(_a)) / _t.scale.X;
-        const float _v = 2 * (_y * std::cos(_a) - _x * std::sin(_a)) / _t.scale.Y;
-        if ((_kind == "Circle" && _u * _u + _v * _v <= 1) ||
-            (_kind == "Triangle" && _v >= -1 && 2 * std::abs(_u) + _v <= 1) ||
-            ((_kind == "Rectangle" || _kind == "Android Top" || _kind == "Android Bottom") && std::abs(_u) <= 1 &&
-             std::abs(_v) <= 1))
-        {
-            return i - 1;
-        }
     }
     return _fallback;
+}
+
+bool SampleRuntime::ContinuousPreview() const
+{
+    return m_impl->m_mode == 5 || m_impl->m_mode == 7;
+}
+
+namespace FlintEngine::Runtime
+{
+    std::unique_ptr<Viewport> CreateViewport(HWND window, const SceneObjects& source,
+                                             bool embedded, const Simulation* simulation)
+    {
+        return std::make_unique<Samples::SampleRuntime>(window, source, embedded, simulation);
+    }
+
+    bool HandleInput(Simulation& world, const MSG& message)
+    {
+        const auto _key = message.wParam;
+        if (message.message == WM_KILLFOCUS || _key == VK_SPACE)
+        {
+            world.aligned = message.message == WM_KEYDOWN;
+            return true;
+        }
+        if ((_key >= '0' && _key <= '9') || _key == VK_OEM_PERIOD ||
+            (_key < 128 && std::string_view("MUIOFXZYKJLT").find(char(_key)) != std::string_view::npos))
+        {
+            if (message.message == WM_KEYDOWN && !(message.lParam & (1LL << 30)))
+            {
+                world.commands.push_back(static_cast<ui4>(_key));
+            }
+            return true;
+        }
+        return false;
+    }
 }

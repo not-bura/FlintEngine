@@ -62,5 +62,14 @@ int main()
             throw std::runtime_error("Playback copy failed");
         }
     });
+    Measure(3000, [&](ui4)
+    {
+        auto _play = _scene.ForPlayback();
+        _play.Change({ { 1, 2, 3 } });
+        if (_play.Selected().transform.position.X != 1)
+        {
+            throw std::runtime_error("Playback edit failed");
+        }
+    });
     std::cout << '\n';
 }
