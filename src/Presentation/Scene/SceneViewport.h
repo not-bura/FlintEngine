@@ -1,21 +1,20 @@
 #pragma once
 #include "Runtime/Viewport.h"
-#include "Samples/SampleMode.h"
 
-namespace FlintEngine::Samples
+namespace FlintEngine::Presentation
 {
     using Runtime::Simulation;
 
-    class SampleRuntime final : public Runtime::Viewport
+    class SceneViewport final : public Runtime::Viewport
     {
     private:
         struct Impl;
         std::unique_ptr<Impl> m_impl;
 
     public:
-        SampleRuntime(HWND window, const Runtime::SceneObjects& source, bool embedded,
+        SceneViewport(HWND window, const Runtime::SceneObjects& source, bool embedded,
                       const Simulation* simulation = nullptr);
-        ~SampleRuntime() override;
+        ~SceneViewport() override;
         bool ContinuousPreview() const override;
         bool Message(const MSG& message) override;
         void Navigate(float seconds) override;

@@ -138,14 +138,37 @@ int main()
     {
         return 12;
     }
-    const auto _legacy = Path::FromUTF8(UTF8Text("Legacy.cfg"));
-    _storage.Write(_legacy, UTF8Text("FlintShortcuts1\nbind save-project Ctrl+S\n"), true);
+    const auto _bindings = Path::FromUTF8(UTF8Text("Bindings.cfg"));
+    const auto _stateFile = Path::FromUTF8(UTF8Text("Bindings.cfg.state"));
+    for (const auto* _invalid : { "FlintShortcuts3", "FlintShortcuts 4.1.0", "FlintShortcuts 4.0.1" })
+    {
+        _storage.Write(_bindings, UTF8Text(_invalid), true);
+        try
+        {
+            Shortcuts(_storage).Initialize(_bindings, _editor);
+            return 33;
+        }
+        catch (const std::runtime_error&)
+        {
+        }
+    }
+    _storage.Write(_bindings, UTF8Text("FlintShortcuts 4.0.0\nbind save-project Ctrl+S\n"), true);
+    _storage.Write(_stateFile, UTF8Text("FlintShortcutUser 2.0.1"), true);
+    try
+    {
+        Shortcuts(_storage).Initialize(_bindings, _editor);
+        return 34;
+    }
+    catch (const std::runtime_error&)
+    {
+    }
+    _storage.Write(_stateFile, UTF8Text("FlintShortcutUser 2.0.0\n"), true);
     Shortcuts _multi(_storage);
-    _multi.Initialize(_legacy, _editor);
+    _multi.Initialize(_bindings, _editor);
     const UTF8Text _triple("Ctrl+Alt+Shift+K"), _original("Ctrl+S");
     _multi.EditKey(Personal, _save, 1, _triple);
-    const auto _delta = _storage.Read(_legacy);
-    if (_delta.View().find("Ctrl+S") != std::string_view::npos ||
+    const auto _delta = _storage.Read(_bindings);
+    if (!_delta.View().starts_with("FlintShortcuts 4.0.0\n") || _delta.View().find("Ctrl+S") != std::string_view::npos ||
         _delta.View().find("add save-project Ctrl+Alt+Shift+K") == std::string_view::npos)
     {
         return 28;
@@ -157,7 +180,7 @@ int main()
     }
     _multi.ToggleKey(Personal, _save, _original);
     Shortcuts _restored(_storage);
-    _restored.Initialize(_legacy, _editor);
+    _restored.Initialize(_bindings, _editor);
     if (_restored.ActiveKeys(_save) != Shortcuts::Keys{ _triple } ||
         _view.menu.Lookup(_restored, _original).action != Action::None)
     {
@@ -232,7 +255,7 @@ int main()
     }
     const auto _shared = Path::FromUTF8(_first.ToUTF8() + UTF8Text(".shortcuts"));
     const auto _before = _storage.Read(_shared);
-    const auto _personalBefore = _storage.Read(_legacy);
+    const auto _personalBefore = _storage.Read(_bindings);
     _restored.SetProject(_first);
     _panel.Refresh(_floating.menu, *_source);
     auto _undoY = _top;
@@ -266,7 +289,7 @@ int main()
     }
     _panel.Press(_floating.tree, 850, _undoY, false);
     _restored.Toggle(Editor, _open);
-    if (_storage.Read(_shared) != _before || _storage.Read(_legacy) != _personalBefore ||
+    if (_storage.Read(_shared) != _before || _storage.Read(_bindings) != _personalBefore ||
         _restored.ActiveKeys(_undo) != Shortcuts::Keys{ UTF8Text("Ctrl+Z") })
     {
         return 25;

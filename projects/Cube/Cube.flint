@@ -1,5 +1,5 @@
-FlintProject 2 1 1 4
-camera "Main Camera" "Camera" 0 0 0 0 0 0 0 1 1 1
-floor "Ground" "Floor" 0 0 -1.8 7 0 0 0 10 0.2 10
-cube "Rotating Cube" "Cube" 0 0 0 5 0 0 0 2 2 2
-sample "Cube" "Sample Cube" 0 0 0 0 0 0 0 1 1 1
+FlintProject 4.0.0 1 1 4
+camera "Main Camera" "Camera" 0 0 0 0 0 0 0 0 0 1 1 1
+floor "Ground" "Floor" 0 0 0 0 -1.8 7 0 0 0 10 0.2 10
+cube "Rotating Cube" "Cube" 0 0 0 0 0 5 0 0 0 2 2 2
+script "Cube" "Script Cube" 0 0 0 0 0 0 0 0 0 1 1 1

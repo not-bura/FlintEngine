@@ -1,6 +1,7 @@
 #define NOMINMAX
 #define VK_USE_PLATFORM_WIN32_KHR
 #include <vulkan/vulkan.hpp>
+#include "Domain/Version.h"
 #include "../Renderer2D.h"
 #include "../RenderGraph.h"
 #include "../DynamicGraph.h"
@@ -307,23 +308,9 @@ namespace FlintEngine
 
         struct PathTracer
         {
-            struct Parameters
-            {
-                float eye[4];
-                float right[4];
-                float up[4];
-                float forward[4];
-                float sphere[4];
-                float lamp[4];
-                ui4 sample;
-                ui4 bounces;
-                SphereMaterial material;
-                float ior;
-
-                bool operator==(const Parameters&) const = default;
-            };
-            static_assert(sizeof(Parameters) == 112 && offsetof(Parameters, sample) == 96);
-
+            using Parameters = std::array<ui4, 28>;
+            std::shared_ptr<const std::vector<ui4>> kernel;
+            ui4 sampleWord = 0;
             vk::UniqueDescriptorSetLayout setLayout;
             vk::UniqueDescriptorPool pool;
             vk::DescriptorSet set;
@@ -336,7 +323,7 @@ namespace FlintEngine
             ui4 samples = 0;
 
 #ifndef FLINT_FLAT_ONLY
-            void Warmup(vk::Device device, vk::PipelineCache cache)
+            void Warmup(vk::Device device, vk::PipelineCache cache, const std::shared_ptr<const std::vector<ui4>>& code)
             {
                 constexpr auto _compute = vk::ShaderStageFlagBits::eCompute;
                 constexpr auto _storage = vk::DescriptorType::eStorageImage;
@@ -348,10 +335,8 @@ namespace FlintEngine
 
                 vk::PushConstantRange _push(_compute, 0, sizeof(Parameters));
                 layout = device.createPipelineLayoutUnique({ {}, 1, &*setLayout, 1, &_push });
-                static constexpr ui4 _code[] =
-#include "cornell.comp.inc"
-                    ;
-                auto _module = device.createShaderModuleUnique({ {}, sizeof(_code), _code });
+                kernel = code;
+                auto _module = device.createShaderModuleUnique({ {}, code->size() * sizeof(ui4), code->data() });
                 vk::PipelineShaderStageCreateInfo _stage({}, _compute, *_module, "main");
                 compute = device.createComputePipelineUnique(cache, { {}, _stage, *layout }).value;
             }
@@ -377,20 +362,12 @@ namespace FlintEngine
                     device.updateDescriptorSets(_write, {});
                 }
 
-                const auto& _camera = scene->camera;
-                const auto _view = _camera.View();
-                const auto& _v = _view.values;
-                const Parameters _next{ { _camera.x, _camera.y, _camera.z,
-                                          std::tan(_camera.verticalFov * 0.5f) },
-                                        { _v[0], _v[4], _v[8], scene->apertureRadius },
-                                        { _v[1], _v[5], _v[9], scene->focusDistance },
-                                        { _v[2], _v[6], _v[10], scene->power },
-                                        { scene->sphereX, scene->radius - 1.f, scene->sphereZ, scene->radius },
-                                        { 0.f, 0.98f, scene->lightSize * 0.5f, scene->lightSize * 0.34f },
-                                        0,
-                                        scene->bounces,
-                                        scene->material,
-                                        scene->ior };
+                const auto& _next = scene->parameters;
+                if (sampleWord != scene->sampleWord)
+                {
+                    sampleWord = scene->sampleWord;
+                    samples = 0;
+                }
                 // NOTE: Exposure and grading are applied after accumulation.
                 if (_next != previous || samples > scene->sampleLimit)
                 {
@@ -416,7 +393,7 @@ namespace FlintEngine
                                     _write);
 
                 auto _params = previous;
-                _params.sample = samples;
+                _params[sampleWord] = samples;
                 cmd.bindPipeline(vk::PipelineBindPoint::eCompute, *compute);
                 cmd.bindDescriptorSets(vk::PipelineBindPoint::eCompute, *layout, 0, set, {});
                 cmd.pushConstants(*layout, vk::ShaderStageFlagBits::eCompute, 0, sizeof(_params), &_params);
@@ -720,7 +697,9 @@ namespace FlintEngine
         explicit VulkanDevice(HWND hwnd)
             : window(hwnd)
         {
-            vk::ApplicationInfo _app("FlintEngine", 1, nullptr, 0, VK_API_VERSION_1_3);
+            static_assert(EngineVersion.Major() < 128 && EngineVersion.Minor() < 1024 && EngineVersion.Patch() < 4096);
+            constexpr ui4 _version = VK_MAKE_API_VERSION(0, EngineVersion.Major(), EngineVersion.Minor(), EngineVersion.Patch());
+            vk::ApplicationInfo _app("FlintEngine", _version, "FlintEngine", _version, VK_API_VERSION_1_3);
             const char* _extensions[] = { VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_WIN32_SURFACE_EXTENSION_NAME };
             instance = vk::createInstanceUnique({ {}, &_app, 0, nullptr, 2, _extensions });
             surface = instance->createWin32SurfaceKHRUnique({ {}, GetModuleHandle(nullptr), window });
@@ -998,19 +977,27 @@ namespace FlintEngine
         }
 
 #endif
-        void Warmup()
-        {
 #ifndef FLINT_FLAT_ONLY
+        void PrepareTrace(const TraceScene& scene)
+        {
+            if (tracer.resolve && tracer.kernel == scene.kernel)
+            {
+                return;
+            }
+            tracer = {};
             static constexpr ui4 _resolve[] =
 #include "resolve.frag.inc"
                 ;
-            tracer.Warmup(*device, *cache);
+            tracer.Warmup(*device, *cache, scene.kernel);
 #ifdef _DEBUG
             ++display.pipelineCount;
 #endif
             tracer.resolve =
                 CreatePipeline(sceneFormat, *tracer.layout, compositeVertex, _resolve, PipelineKind::Composite);
+        }
 #endif
+        void Warmup()
+        {
             horizontal.pipeline = CreatePipeline(sceneFormat, *horizontal.layout, compositeVertex,
                                                      bloomFragment, PipelineKind::Composite);
 #ifndef FLINT_FLAT_ONLY
@@ -2088,6 +2075,12 @@ namespace FlintEngine
         const bool _storage = !_steps.empty() && _s.postShaders.at(_steps.back().pass.shader).compute;
         _s.PrepareScene(_deferred || trace, _debug, _postCount, _storage);
         _s.PrepareGraph(_steps);
+#ifndef FLINT_FLAT_ONLY
+        if (trace)
+        {
+            _s.PrepareTrace(*trace);
+        }
+#endif
         _s.tracer.Prepare(_s.gpu, *_s.device, _s.sceneExtent, trace);
         _s.display.traceSamples = _s.tracer.samples;
         auto& _frame = _s.commands;

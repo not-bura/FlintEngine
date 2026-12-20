@@ -1,10 +1,10 @@
-#include "TerrainDemo.h"
-#include "MeshSamples.h"
+#include "TerrainPass.h"
+#include "MeshPass.h"
 #include "Infrastructure/GL/RenderContext.h"
 #include <cmath>
 #include <algorithm>
 
-namespace FlintEngine::Samples
+namespace FlintEngine::Presentation
 {
     namespace
     {
@@ -17,14 +17,26 @@ namespace FlintEngine::Samples
             return { (float(id % tiles) - 15.5f) * width, 0.f, (float(id / tiles) - 15.5f) * width };
         }
 
-        float Height(float x, float z)
+        struct Heights
         {
-            const float _ridge = std::sin(x * 0.61f + std::sin(z * 0.45f)) * std::cos(z * 0.67f);
-            const float _detail = std::sin(2.7f * x + z) * std::cos(3.2f * z - x);
-            return 1.05f * _ridge + 0.19f * _detail + 0.04f * std::sin(x * 8.f) * std::cos(z * 7.f);
-        }
-
-        GeometryPage LoadGeometry(ui4 id, ui4 level)
+            Runtime::SceneProgram::Callback height, tint;
+            Color01 Color(sf4 h, sf4 dx, sf4 dz) const
+            {
+                sf4 _rgb[]{ 1, 1, 1 };
+                if (tint)
+                {
+                    const sf4 _inputs[]{ dx, dz };
+                    tint(h, { _inputs, _rgb });
+                }
+                return { _rgb[0], _rgb[1], _rgb[2], 1.f };
+            }
+            sf4 Evaluate(sf4 x, sf4 z) const
+            {
+                const sf4 _inputs[]{ z };
+                return height ? height(x, { _inputs }) : 0.f;
+            }
+        };
+        GeometryPage LoadGeometry(ui4 id, ui4 level, const Heights& heights)
         {
             const auto _center = Center(id);
             const ui4 _cells = 8u << level;
@@ -43,26 +55,23 @@ namespace FlintEngine::Samples
                     const float _z = (_v - 0.5f) * width;
                     const float _wx = _center.X + _x;
                     const float _wz = _center.Z + _z;
-                    float _h = Height(_wx, _wz);
+                    float _h = heights.Evaluate(_wx, _wz);
 
                     // NOTE: Share the coarsest edge profile across neighboring LODs to avoid cracks.
                     if (i == 0 || i == _cells)
                     {
                         const float _a = std::floor(_wz * 2.f) * 0.5f;
-                        _h = std::lerp(Height(_wx, _a), Height(_wx, _a + 0.5f), (_wz - _a) * 2.f);
+                        _h = std::lerp(heights.Evaluate(_wx, _a), heights.Evaluate(_wx, _a + 0.5f), (_wz - _a) * 2.f);
                     }
                     else if (j == 0 || j == _cells)
                     {
                         const float _a = std::floor(_wx * 2.f) * 0.5f;
-                        _h = std::lerp(Height(_a, _wz), Height(_a + 0.5f, _wz), (_wx - _a) * 2.f);
+                        _h = std::lerp(heights.Evaluate(_a, _wz), heights.Evaluate(_a + 0.5f, _wz), (_wx - _a) * 2.f);
                     }
 
-                    const float _dx = Height(_wx + 0.05f, _wz) - Height(_wx - 0.05f, _wz);
-                    const float _dz = Height(_wx, _wz + 0.05f) - Height(_wx, _wz - 0.05f);
-                    const float _light = std::clamp(0.76f + 2.7f * _dx + 1.9f * _dz, 0.32f, 1.f);
-                    const float _t = std::clamp((_h + 0.85f) * 0.62f, 0.f, 1.f);
-                    const Color01 _color{ (0.12f + 0.86f * _t) * _light, (0.46f + 0.38f * _t) * _light,
-                                          (0.48f + 0.18f * _t) * _light, 1.f };
+                    const float _dx = heights.Evaluate(_wx + 0.05f, _wz) - heights.Evaluate(_wx - 0.05f, _wz);
+                    const float _dz = heights.Evaluate(_wx, _wz + 0.05f) - heights.Evaluate(_wx, _wz - 0.05f);
+                    const auto _color = heights.Color(_h, _dx, _dz);
                     _page.vertices.push_back({ { _x, _h, _z }, _color, _u, _v });
 
                     if (i && j)
@@ -77,7 +86,7 @@ namespace FlintEngine::Samples
             return _page;
         }
 
-        std::vector<Color32> LoadTexture(ui4 id, ui4 level)
+        std::vector<Color32> LoadTexture(ui4 id, ui4 level, const Runtime::SceneProgram::Callback& shade)
         {
             const ui4 _side = 32u << level;
             const auto _center = Center(id);
@@ -90,19 +99,9 @@ namespace FlintEngine::Samples
                 {
                     const float _x = _center.X + ((x + 0.5f) / _side - 0.5f) * width;
                     const float _z = _center.Z + ((y + 0.5f) / _side - 0.5f) * width;
-                    float _value = 217.f + 18.f * std::sin(11.f * _x + 4.f * std::sin(3.f * _z));
-
-                    // NOTE: Omit frequencies that the requested mip cannot represent.
-                    if (level >= 2)
-                    {
-                        _value += 12.f * std::cos(54.f * _z + 12.f * _x);
-                    }
-                    if (level >= 3)
-                    {
-                        _value += 7.f * std::sin(154.f * _x - 132.f * _z);
-                    }
-
-                    const auto _shade = static_cast<ui1>(_value);
+                    const sf4 _inputs[]{ _z, static_cast<sf4>(level) };
+                    const auto _value = shade ? shade(_x, { _inputs }) : 255.f;
+                    const auto _shade = static_cast<ui1>(std::clamp(_value, 0.f, 255.f));
                     _pixels.emplace_back(_shade, _shade, _shade, 255);
                 }
             }
@@ -111,9 +110,10 @@ namespace FlintEngine::Samples
         }
     }
 
-    static StreamSource CreateTerrain(RenderContext& context)
+    static StreamSource CreateTerrain(RenderContext& context, const Runtime::SceneProgram& program)
     {
-        const Color01 _color{ 0.27f, 0.45f, 0.42f, 1.f };
+        const Heights _heights{ program.BindContext("Height"), program.BindContext("TerrainTint") };
+        const auto _color = _heights.Color(0, 0, 0);
         const Vertex3D _vertices[] = { { { -2, 0, -2 }, _color, 0, 0 },
                                        { { 2, 0, -2 }, _color, 1, 0 },
                                        { { 2, 0, 2 }, _color, 1, 1 },
@@ -122,8 +122,9 @@ namespace FlintEngine::Samples
         const auto _proxy = context.CreateMesh(_vertices, _indices);
 
         StreamSource _source;
-        _source.loadGeometry = LoadGeometry;
-        _source.loadTexture = LoadTexture;
+        _source.loadGeometry = [_heights](ui4 id, ui4 level) { return LoadGeometry(id, level, _heights); };
+        _source.loadTexture = [_shade = program.BindContext("Shade")](ui4 id, ui4 level)
+        { return LoadTexture(id, level, _shade); };
         _source.clusters.reserve(tiles * tiles);
         constexpr float _errors[] = { 0.24f, 0.085f, 0.023f, 0.006f, 0.f };
         for (ui4 i = 0; i < tiles * tiles; ++i)
@@ -142,38 +143,32 @@ namespace FlintEngine::Samples
         return _source;
     }
 
-    void DrawTerrain(RenderContext& context, std::unique_ptr<StreamingScene>& scene, Renderer3D& draw, Camera3D& camera,
-                     bool manual, float distance, const SceneView* project)
+    TerrainPass::TerrainPass(RenderContext& context, const Runtime::SceneProgram& program)
+        : m_context(context)
+        , m_x(program.Bind("CameraX"))
+        , m_y(program.Bind("CameraY"))
+        , m_z(program.Bind("CameraZ"))
+        , m_pitch(program.Bind("CameraPitch"))
+        , m_far(program.Value("FarPlane", 25))
+        , scene(context, CreateTerrain(context, program))
     {
-        if (!scene)
-        {
-            scene = std::make_unique<StreamingScene>(context, CreateTerrain(context));
-        }
-
-        draw.camera.farPlane = 25.f;
+    }
+    void TerrainPass::Draw(Renderer3D& draw, Camera3D& camera, bool manual, sf4 distance, const SceneView& project)
+    {
+        draw.camera.farPlane = m_far;
         if (!manual)
         {
-            camera.x = 12.f * std::sin(0.23f * distance);
-            camera.y = 4.f;
-            camera.z = 24.f * std::sin(0.13f * distance);
-            camera.pitch = 0.48f;
+            camera.x = m_x(distance);
+            camera.y = m_y(distance);
+            camera.z = m_z(distance);
+            camera.pitch = m_pitch(distance);
         }
-
         draw.camera.verticalFov = camera.verticalFov;
         auto _view = camera.View();
-        if (project && !project->Objects().empty())
+        for (auto _index : project.terrain)
         {
-            const auto _terrain = std::ranges::find_if(project->Objects(), [](const SceneObject& object)
-            {
-                return object.Has("Terrain");
-            });
-            if (_terrain == project->Objects().end())
-            {
-                return;
-            }
-            const auto _index = static_cast<size>(_terrain - project->Objects().begin());
-            _view = _view.MultiplyAffine(project->ModelAt(_index, 0, 0, { 19.2f, 10.8f, 1 }));
+            const auto _model = project.ModelAt(_index, 0, 0, { 19.2f, 10.8f, 1 });
+            scene.Draw(draw, _view.MultiplyAffine(_model), m_context.GetSettings().streaming);
         }
-        scene->Draw(draw, _view, context.GetSettings().streaming);
     }
 }

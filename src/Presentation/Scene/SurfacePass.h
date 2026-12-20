@@ -1,18 +1,21 @@
 #pragma once
 
 #include "SceneView.h"
+#include "Runtime/SceneProgram.h"
 #include <vector>
 #include "Infrastructure/GL/Camera3D.h"
 #include "Infrastructure/GL/RenderPipeline.h"
 
-namespace FlintEngine::Samples
+namespace FlintEngine::Presentation
 {
-    class StudioSample
+    class SurfacePass
     {
     private:
         RenderContext& m_context;
         const Camera3D& m_camera;
-        const SceneView* m_scene;
+        const SceneView& m_scene;
+        std::vector<Color01> m_colors;
+        sf4 m_softbox, m_sun[2], m_extent, m_focusDepth;
         MeshHandle m_shapes[3]{};
         Material m_finish;
         ui4 m_selection = 0;
@@ -20,9 +23,6 @@ namespace FlintEngine::Samples
         bool m_softboxes = true;
         bool m_softFocus = false;
         bool m_computeMix = false;
-        bool m_outline = false;
-        bool m_occlusion = false;
-        bool m_fade = false;
         PostShader m_maskShader;
         PostShader m_blur;
         PostShader m_focus;
@@ -34,17 +34,13 @@ namespace FlintEngine::Samples
         void RecordFocus();
 
     public:
-        RenderPipeline pipeline{};
+        RenderPipeline& pipeline;
 
-        StudioSample(RenderContext& context, const Camera3D& camera, RenderPipeline::Pass3D lights,
-                     const SceneView* scene);
-        StudioSample(const StudioSample&) = delete;
-        StudioSample& operator=(const StudioSample&) = delete;
+        SurfacePass(RenderContext& context, const Camera3D& camera, RenderPipeline::Pass3D lights,
+                    const SceneView& scene, const Runtime::SceneProgram& program, RenderPipeline& target);
+        SurfacePass(const SurfacePass&) = delete;
+        SurfacePass& operator=(const SurfacePass&) = delete;
 
-        bool HandleKey(ui4 key);
-        void SetShading(ShadingModel model)
-        {
-            m_finish.shading = model;
-        }
+        void Configure(std::span<const sf4> values);
     };
 }

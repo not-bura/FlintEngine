@@ -1,5 +1,6 @@
 #include "Layout.h"
-#include "Samples/SampleMode.h"
+#include "SceneFixtures.h"
+#include <algorithm>
 #include "Infrastructure/IO/TextFile.h"
 #include "WorkspaceFile.h"
 
@@ -15,7 +16,9 @@ int main()
         const auto _file = Path::FromUTF8(UTF8Text(PROJECT_ROOT + _name + "/" + _name + ".flint"));
         const auto _loaded = SceneSession::Restore(IO::ReadText(_file));
         auto _copy = SceneSession::Restore(_loaded.Snapshot());
-        if (Samples::SampleMode(_copy.Objects()) != static_cast<int>(i) + 2 || _copy.Snapshot() != _loaded.Snapshot())
+        if (!std::ranges::any_of(_copy.Objects(),
+                                 [&](const auto& object) { return object.Has(Samples::SampleComponents[i]); }) ||
+            _copy.Snapshot() != _loaded.Snapshot())
         {
             return 10 + static_cast<int>(i);
         }

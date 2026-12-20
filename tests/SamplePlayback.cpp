@@ -1,4 +1,4 @@
-#include "Samples/SampleMode.h"
+#include "SceneFixtures.h"
 #include "VulkanViewport.h"
 #include "EditorHost.h"
 #include "Win32Renderer.h"
@@ -132,6 +132,12 @@ static int CheckPlayback()
         }
     }
     DestroyWindow(_parent);
+    return 0;
+}
+
+// Run in a fresh process so synchronous scene rendering cannot stall the test window's message queue.
+static int CheckDocking()
+{
     // NOTE: Exercise the real toolbar and docking callbacks with the window outside the desktop.
     EditorHost _host;
     const auto _editor = _host.CreateWindowHandle(GetModuleHandleW(nullptr));
@@ -180,8 +186,8 @@ static int CheckPlayback()
     const auto _region = CreateRectRgn(0, 0, 0, 0);
     const auto _width = _before.right - _before.left;
     const auto _middle = (_before.bottom - _before.top) / 2;
-    const bool _preview = GetWindowRgn(_gamePanel, _region) != ERROR &&
-                          !PtInRegion(_region, _width - 1, _middle) && PtInRegion(_region, _width - 8, _middle);
+    const bool _preview = GetWindowRgn(_gamePanel, _region) != ERROR && !PtInRegion(_region, _width - 1, _middle) &&
+                          PtInRegion(_region, _width - 8, _middle);
     DeleteObject(_region);
     SendMessageW(_editor, WM_LBUTTONUP, 0, _target);
     UpdateWindow(_editor);
@@ -189,8 +195,7 @@ static int CheckPlayback()
     GetWindowRect(_scenePanel, &_left);
     GetWindowRect(_gamePanel, &_right);
     if (!_preview || !IsWindowVisible(_scenePanel) || !IsWindowVisible(_gamePanel) ||
-        _left.right + Docking::DividerWidth != _right.left ||
-        _right.right - _left.left != _before.right - _before.left)
+        _left.right + Docking::DividerWidth != _right.left || _right.right - _left.left != _before.right - _before.left)
     {
         return 15;
     }
@@ -198,9 +203,9 @@ static int CheckPlayback()
     return 0;
 }
 
-int main()
+int main(int argc, char** argv)
 {
-    const auto _result = CheckPlayback();
+    const auto _result = argc == 2 && std::string_view(argv[1]) == "--docking" ? CheckDocking() : CheckPlayback();
     if (_result)
     {
         std::cerr << "Playback check failed at stage " << _result << std::endl;

@@ -2,6 +2,7 @@
 #include "Presentation/Editor/ComponentCatalog.h"
 #include "Application/Editor/ComponentSchema.h"
 #include "SceneReport.h"
+#include "Domain/Version.h"
 #include "Runtime/WorldTransforms.h"
 #include <iomanip>
 #include <ostream>
@@ -22,7 +23,7 @@ namespace FlintEngine::Editor
         Runtime::WorldTransforms _world;
         const auto& _objects = scene.Objects();
         _world.Update(_objects);
-        output << std::setprecision(9) << R"({"version":1,"selected":)";
+        output << std::setprecision(9) << R"({"version":")" << SceneReportVersion.ToString() << R"(","selected":)";
         if (scene.HasSelection())
         {
             output << std::quoted(scene.Selected().id.View());

@@ -18,18 +18,20 @@ namespace FlintEngine::Script
 {
     namespace
     {
-        // Windows x64 leaf ABI: RCX points at the frame, EDX counts remaining instructions.
+        // Windows x64 leaf ABI: RCX = frame, EDX = budget, R8 = inputs, R9 = outputs.
         // Only volatile registers are used. Native code never calls out or modifies RSP.
         constexpr ui4 SlotCount = 2048;
         struct Frame
         {
             ui4 budget = InstructionLimit;
             sf4 slots[SlotCount];
+            const ui1* keys;
         };
         struct Resume
         {
             Op op;
-            ui4 src;
+            std::string name;
+            ui4 src, second;
             ui4 dst;
             size offset;
         };
@@ -110,7 +112,6 @@ namespace FlintEngine::Script
         Encoder Compile(const Function& source)
         {
             Assign(source);
-            m_code.Emit({ 0x8b, 0x11 }); // mov edx,[rcx]
             Generate(source, 0, 0, 1);
             m_code.Exit(0);
             const auto _error = m_code.Here();
@@ -119,12 +120,20 @@ namespace FlintEngine::Script
             {
                 m_code.Patch(_location, _error);
             }
+            if (!m_invalid.empty())
+            {
+                for (auto _location : m_invalid)
+                {
+                    m_code.Patch(_location, m_code.Here());
+                }
+                m_code.Exit(0xffffffffu);
+            }
             return std::move(m_code);
         }
 
     private:
         Encoder m_code;
-        std::vector<size> m_checks;
+        std::vector<size> m_checks, m_invalid;
         std::array<ui1, SlotCount> m_xmm{};
         size m_expanded{};
         void Assign(const Function& source)
@@ -191,7 +200,7 @@ namespace FlintEngine::Script
                 m_code.Memory(op, 0, rhs);
             }
         }
-        void Math(Op op, ui4 src, ui4 dst)
+        void Math(Op op, ui4 src, ui4 second, ui4 dst, std::string name = {})
         {
             // Yield to the host for libm, then resume with the same frame and instruction budget.
             for (ui4 i = 0; i < 256; ++i)
@@ -203,8 +212,7 @@ namespace FlintEngine::Script
             }
             m_code.Emit({ 0x89, 0x11 });
             m_code.Exit(static_cast<ui4>(m_code.math.size() + 2));
-            m_code.math.push_back({ op, src, dst, m_code.Here() });
-            m_code.Emit({ 0x8b, 0x11 });
+            m_code.math.push_back({ op, std::move(name), src, second, dst, m_code.Here() });
             for (ui4 i = 0; i < 256; ++i)
             {
                 if (m_xmm[i])
@@ -430,6 +438,28 @@ namespace FlintEngine::Script
                 const auto _dst = base + _i.dst;
                 switch (_i.op)
                 {
+                case Op::LoadInput:
+                    m_code.Emit({ 0xf3, 0x41, 0x0f, 0x10, 0x80 }); // movss xmm0, [r8 + offset]
+                    m_code.Word(_i.data * 4);
+                    break;
+                case Op::StoreOutput:
+                    Load(_a);
+                    // Reject NaN and infinity before publishing the value.
+                    m_code.Emit({ 0x66, 0x0f, 0x7e, 0xc0, 0x25 });
+                    m_code.Word(0x7f800000);
+                    m_code.Emit({ 0x3d });
+                    m_code.Word(0x7f800000);
+                    m_invalid.push_back(m_code.Jump(0x84));
+                    m_code.Emit({ 0xf3, 0x41, 0x0f, 0x11, 0x81 }); // movss [r9 + offset], xmm0
+                    m_code.Word(_i.data * 4);
+                    continue;
+                case Op::LoadKey:
+                    m_code.Emit({ 0x48, 0x8b, 0x81 });
+                    m_code.Word(offsetof(Frame, keys));
+                    m_code.Emit({ 0x80, 0xb8 });
+                    m_code.Word(_i.data);
+                    m_code.Emit({ 0, 0x0f, 0x95, 0xc0, 0x0f, 0xb6, 0xc0, 0xf3, 0x0f, 0x2a, 0xc0 });
+                    break;
                 case Op::Literal:
                     m_code.Immediate(_i.data);
                     break;
@@ -471,9 +501,19 @@ namespace FlintEngine::Script
                     m_code.Immediate(0x3f800000);
                     m_code.Emit({ 0x0f, 0x54, 0xc5 });
                     break;
+                case Op::Property:
+                case Op::SetProperty:
+                case Op::Has:
+                case Op::Entity:
+                    Math(_i.op, _a, _b, _dst, fn.m_names[_i.data]);
+                    continue;
                 case Op::Sin:
                 case Op::Cos:
-                    Math(_i.op, _a, _dst);
+                case Op::Read:
+                case Op::Write:
+                case Op::Held:
+                case Op::Mod:
+                    Math(_i.op, _a, _b, _dst);
                     continue;
                 case Op::Call:
                     Load(_a);
@@ -530,9 +570,11 @@ namespace FlintEngine::Script
     struct JitFunction::Image
     {
         std::vector<Resume> math;
+        ContextSize required;
         ui1* code{};
         explicit Image(const Function& source)
         {
+            required = source.Required();
             auto _native = JitCompiler{}.Compile(source);
             math = std::move(_native.math);
             const auto _size = _native.bytes.size();
@@ -561,18 +603,25 @@ namespace FlintEngine::Script
         : m_image(std::make_shared<Image>(source))
     {
     }
-    sf4 JitFunction::operator()(sf4 argument) const
+    sf4 JitFunction::operator()(sf4 argument, Context context) const
     {
-        using Entry = ui4 (*)(Frame*);
+        using Entry = ui4 (*)(Frame*, ui4, const sf4*, sf4*);
+        m_image->required.Check(context);
         Frame _frame;
+        _frame.keys = context.keys.data();
         _frame.slots[0] = argument;
         size _offset = 0;
         while (true)
         {
-            const auto _status = reinterpret_cast<Entry>(m_image->code + _offset)(&_frame);
+            const auto _entry = reinterpret_cast<Entry>(m_image->code + _offset);
+            const auto _status = _entry(&_frame, _frame.budget, context.inputs.data(), context.outputs.data());
             if (!_status)
             {
                 return _frame.slots[0];
+            }
+            if (_status == 0xffffffffu)
+            {
+                throw std::runtime_error("Invalid script output");
             }
             if (_status == 1)
             {
@@ -580,7 +629,12 @@ namespace FlintEngine::Script
             }
             const auto& _resume = m_image->math.at(_status - 2);
             const auto _x = _frame.slots[_resume.src];
-            _frame.slots[_resume.dst] = _resume.op == Op::Sin ? std::sin(_x) : std::cos(_x);
+            const auto _y = _frame.slots[_resume.second];
+            _frame.slots[_resume.dst] = !_resume.name.empty()   ? context.Named(_resume.op, _resume.name, _x)
+                                        : _resume.op == Op::Sin ? std::sin(_x)
+                                        : _resume.op == Op::Cos ? std::cos(_x)
+                                        : _resume.op == Op::Mod ? std::fmod(_x, _y)
+                                                                : context.Apply(_resume.op, _x, _y);
             _offset = _resume.offset;
         }
     }

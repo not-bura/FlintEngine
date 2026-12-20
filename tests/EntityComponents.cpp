@@ -10,6 +10,22 @@ int main()
 {
     SceneSession _scene;
     const auto _original = _scene.Snapshot();
+    if (!_original.View().starts_with("FlintProject 4.0.0 ") ||
+        SceneSession::Restore(SceneSession::Empty().Snapshot()).Active())
+    {
+        return 15;
+    }
+    for (auto _old : { "FlintProject 2 1 0 0\n", "FlintProject 3 1 0 0\n" })
+    {
+        try
+        {
+            SceneSession::Restore(UTF8Text(_old));
+            return 16;
+        }
+        catch (const std::runtime_error&)
+        {
+        }
+    }
     _scene.Create();
     const auto _parent = _scene.Selected().id;
     _scene.Change({ { 4, 5, 0 }, { 0, 0, 90 }, { 2, 3, 1 } });
@@ -36,7 +52,7 @@ int main()
         return 14;
     }
     auto _restored = SceneSession::Restore(_saved);
-    if (!_saved.View().starts_with("FlintProject 3 ") || _restored.Snapshot() != _saved ||
+    if (!_saved.View().starts_with("FlintProject 4.0.0 ") || _restored.Snapshot() != _saved ||
         !_restored.Selected().Has("Player Tag") || !_restored.Selected().Has("Circle"))
     {
         return 2;
@@ -90,7 +106,7 @@ int main()
     {
         return 11;
     }
-    auto _unknown = SceneSession::Restore(UTF8Text("FlintProject 4 1 0 1\na a Mod 0 0 1 Mod hp 33 0 0 0 0 0 0 1 1 1\n"));
+    auto _unknown = SceneSession::Restore(UTF8Text("FlintProject 4.0.0 1 0 1\na a Mod 0 0 1 Mod hp 33 0 0 0 0 0 0 1 1 1\n"));
     const auto _stored = _unknown.Snapshot();
     _unknown.SetComponent(UTF8Text("Mod"), false);
     if (!_unknown.Selected().Values().empty())
@@ -104,7 +120,7 @@ int main()
     }
     try
     {
-        SceneSession::Restore(UTF8Text("FlintProject 4 1 0 1\na a Mod 0 0 2 Mod hp 1 Mod hp 2 0 0 0 0 0 0 1 1 1\n"));
+        SceneSession::Restore(UTF8Text("FlintProject 4.0.0 1 0 1\na a Mod 0 0 2 Mod hp 1 Mod hp 2 0 0 0 0 0 0 1 1 1\n"));
         return 15;
     }
     catch (const std::runtime_error&)
@@ -112,7 +128,7 @@ int main()
     }
     try
     {
-        SceneSession::Restore(UTF8Text("FlintProject 3 1 0 1\na a Circle 0 1 Circle 0 0 0 0 0 0 1 1 1\n"));
+        SceneSession::Restore(UTF8Text("FlintProject 4.0.0 1 0 1\na a Circle 0 1 Circle 0 0 0 0 0 0 0 1 1 1\n"));
         return 12;
     }
     catch (const std::runtime_error&)

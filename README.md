@@ -18,7 +18,7 @@ $bin = "./out/build/windows-x64/bin/Debug"
 | --- | --- |
 | Editor だけ | `./Setup.ps1 -Build -App Editor` |
 | 2D Player | `./Setup.ps1 -Build -App Player -Configuration Release` |
-| サンプル対応 Player | `./Setup.ps1 -Build -App Player -PlayerProfile Samples -Configuration Release` |
+| サンプル対応 Player | `./Setup.ps1 -Build -App Player -PlayerProfile Scene -Configuration Release` |
 | CLI だけ | `./Setup.ps1 -Build -App CLI` |
 | 両アプリの Release | `./Setup.ps1 -Build -Configuration Release` |
 | 全ターゲットのビルドとテスト | `./Setup.ps1 -Test` |
@@ -44,9 +44,9 @@ flint> exit
 
 ### Player の配布
 
-既定の `2D` は Rectangle、Triangle、Circle、Android Top／Bottom と Camera を描画します。
+既定の `2D` は Rectangle、Triangle、Circle と Camera を描画します。
 それ以外の要素は読み飛ばし、描画できる図形がない場合はエラーになります。2D 専用の描画モジュールは 3D 用シェーダーを含みません。
-`Samples` はサンプル識別用コンポーネントがあるプロジェクトに対応します。両構成とも Windows x64 と Vulkan が必要です。
+`Scene` は [FlintScript によるシーンの一括ビルド](docs/ScenePrograms.md) に対応します。両構成とも Windows x64 と Vulkan が必要です。
 
 ```powershell
 ./Setup.ps1 -Build -App Player -Configuration Release
@@ -54,10 +54,16 @@ flint> exit
 cmake --install out/build/windows-x64 --config Release --component Player --prefix out/dist/player
 ```
 
-配布するのは `player.exe` と同じ場所の `main.flint` です。初期シーンは Shapes2D です。
+配布時は `player.exe` と `main.flint` に加え、Scene 構成では `Scenes` フォルダも含めます。初期シーンは Shapes2D です。
 別のシーンは `player.exe path/to/game.flint` で指定するか、CMake の `FLINT_PLAYER_SCENE` に設定します。
 ビルド先の main.flint は Player のビルド時に更新されるため、編集には元のファイルを使います。
 `--smoke` を先頭に指定すると非表示でフレームを描画し、成功時に終了値 0 を返します。
+
+### バージョン
+
+`cli.exe --version` で本体、言語、アセンブリ、プロジェクト、ネイティブ ABI、シーンレポート、ショートカット設定の各バージョンを確認できます。`fscript.exe --version` はネイティブ ABI も表示します。[共通の Version 型](src/Domain/Version.h) は Major・Minor・Patch をそれぞれ 16・16・32 ビットで保持します。
+
+シーンの check / edit / inspect は JSON の version に文字列 "2.0.0" を出力します。ショートカットの割り当ては `FlintShortcuts 4.0.0`、個人の有効・無効設定は `FlintShortcutUser 2.0.0` で始まります。読み込みは現行版との完全一致が必要です。旧設定は自動移行しません。
 
 ### コマンド定義
 
@@ -115,7 +121,7 @@ JSON の `properties.Health` に定義、`entities[].values` にコンポーネ�
 
 追加時に初期値を保存します。未保存の項目には定義の初期値を表示し、既存値は定義を変更・削除しても保持します。コンポーネントを削除すると対応する値も削除されます。定義は編集用で、回復などのゲーム処理は別途実装が必要です。
 
-FlintProject 1〜3 も読み込めます。独自の値を保存する場合だけ形式 4 を使用します。旧版で形式 4 は開けません。
+Editor と Player は FlintProject 4.0.0 専用です。コンポーネントやプロパティがない場合も件数を 0 として保存します。旧形式のプロジェクトは読み込めません。
 
 MSVC の Release は編集系ターゲットでサイズ最適化を有効にします。速度優先の比較には CMake で `-DFLINT_COMPACT_TOOLS=OFF` を指定します。
 
@@ -202,7 +208,7 @@ cmake --build --preset windows-debug --target Editor
 
 他の人に配布する ZIP には個人の下書きが入らないよう、`Recovery/` を含めないでください。`cmake --install` は下書きをコピーしません。
 
-プロジェクトにはシーンの有無、各オブジェクトの ID・名前・親子関係・コンポーネント名・Transform と選択位置を保存します。従来の3オブジェクト構成は形式 1 のまま保存し、追加や改名などがある場合は形式 2 を使用します。Undo 履歴とドッキング配置は保存対象外です。
+プロジェクトにはシーンの有無、各オブジェクトの ID・名前・親子関係・コンポーネント名・Transform と選択位置を保存します。すべて形式 4.0.0 で保存し、追加コンポーネントと数値プロパティも保持します。Undo 履歴とドッキング配置は保存対象外です。
 
 開発時は [assets/editor/Workspace.ui](assets/editor/Workspace.ui) を直接読みます。実行ファイルの隣に `assets/editor/Workspace.ui` があれば、そちらが優先されます。
 UTF-8 で保存し、F5 で再読み込みします。選択・編集値・履歴は維持され、構文エラーの場合は行番号を表示して元の配置を維持します。
@@ -317,7 +323,7 @@ div#workspace
 Scene / Game と Project / Console は独立して切り替えられます。
 Inspectorの各軸は左クリックで増加、右クリックで減少します。移動は0.5単位、回転は5度、拡縮は0.1単位です。Resetで初期姿勢に戻し、Ctrl+ZとCtrl+Yで編集を取り消し・再実行できます。
 
-シーンの型は `src/Domain/Scene`、サンプルシーンと編集履歴は `src/Application/Editor`、画面と入力は `src/Presentation/Editor` にあります。Editor と単体版は `FlintSampleRuntime` を共有し、Editor 内の再生は同じプロセスで行います。
+シーンの型は `src/Domain/Scene`、サンプルシーンと編集履歴は `src/Application/Editor`、画面と入力は `src/Presentation/Editor` にあります。Editor と単体版は `FlintViewport` を共有し、Editor 内の再生は同じプロセスで行います。
 
 ### UIの所有関係と描画
 
@@ -442,7 +448,7 @@ ctest --preset windows-ninja-debug
 3. [Surface](src/Presentation/Editor/EditorRenderer.h) はアトラス変更時に `UpdateAtlas` を受け取り、毎フレーム `Present` で描画します。座標は左上原点のピクセル、UV は左上原点の正規化座標です。入力の span は呼び出し中だけ有効です。
 4. [VulkanSurface](src/Presentation/Editor/VulkanRenderer.cpp) が GPU リソースと描画先を管理します。現時点で実装済みの描画 API は Vulkan のみです。
 
-DirectX や OpenGL を追加する場合は `Surface` を実装し、[Windows の生成処理](src/Presentation/Editor/Win32Renderer.h) とビルド対象に接続します。Metal で macOS に対応する場合はウィンドウ管理と `TextRasterizer` の実装も必要です。Scene と Game は [VulkanViewport](src/Presentation/Editor/VulkanViewport.cpp) から [SampleRuntime](src/Samples/SampleRuntime.cpp) を呼び、各パネルの Vulkan スワップチェーンに描画します。
+DirectX や OpenGL を追加する場合は `Surface` を実装し、[Windows の生成処理](src/Presentation/Editor/Win32Renderer.h) とビルド対象に接続します。Metal で macOS に対応する場合はウィンドウ管理と `TextRasterizer` の実装も必要です。Scene と Game は [VulkanViewport](src/Presentation/Editor/VulkanViewport.cpp) から [SceneViewport](src/Presentation/Scene/SceneViewport.cpp) を呼び、各パネルの Vulkan スワップチェーンに描画します。
 
 ## Vulkan サンプル（任意）
 
@@ -471,20 +477,20 @@ Android SDK 35、NDK 27.0.12077973、CMake 3.22.1 を使います。APK は `and
 
 Android 8.0 以降が対象です。`AndroidEntry.cpp` の android_main からアプリを呼び出します。起動直後には描画面がない場合があります。`Window::Run` は Activity が再開済みで描画面がある間だけフレームを実行します。`NativeHandle()` の ANativeWindow* は OS から借りたもので、フレームごとに取得してください。
 
-`AndroidSample.cpp` は画面の上下に紺色と青緑色を表示します。独自アプリでは android/CMakeLists.txt のこのソースを差し替えます。
+Android では `projects/Android/Game.fscript` が画面の帯と色を指定します。Windows ホストで fscript をビルドして C++ を生成し、NDK でコンパイルします。
 
 ### Windows Vulkan サンプル
 
 | ファイル | 担当 |
 | --- | --- |
 | SampleApplication.cpp | 単体起動、プロジェクト読込、メッセージループ |
-| SampleRuntime.cpp | Editor と単体版で共有する入力、サンプル切り替え、フレーム進行 |
-| Shapes2D.cpp | 2D 図形とカーソル |
-| MeshSamples.cpp | キューブ、透明面、インスタンス群 |
-| StudioSample.cpp | プリミティブ、PBR・Toon、動的グラフ |
-| CornellSample.cpp | コーネルボックスの操作と診断表示 |
-| TerrainDemo.cpp | 地形の生成・ストリーミング描画 |
-| SampleControls.cpp | 画質設定と診断表示 |
+| SceneViewport.cpp | Editor と単体版で共有する入力、描画パス選択、フレーム進行 |
+| Cursor.cpp | 2D 図形とカーソル |
+| MeshPass.cpp | キューブ、透明面、インスタンス群 |
+| SurfacePass.cpp | プリミティブ、PBR・Toon、動的グラフ |
+| TraceControls.cpp | コーネルボックスの操作と診断表示 |
+| TerrainPass.cpp | 地形の生成・ストリーミング描画 |
+| GraphicsControls.cpp | 画質設定と診断表示 |
 
 独自のアプリをリンクする際は、サンプル側のソースをビルド対象から外して `src/Presentation/Application.h` の RunApplication を実装します。
 
@@ -687,17 +693,9 @@ Vulkan の Compute Shader で壁、回転した箱、球と光線の交差を計
 
 カメラ、内部解像度、光源、材質の変更で蓄積を初期化します。露出など合成時の設定変更は蓄積を維持します。上限を蓄積数より低く設定すると再計算します。部屋を離れると履歴画像を解放します。
 
-~~~cpp
-TraceScene _room;
-_room.material = SphereMaterial::Glass;
-_room.ior = 1.5f;
-_room.sampleLimit = 2048;
+[Cornell の Game.fscript](projects/Cornell/Game.fscript) の TraceInit と TraceParameters が描画パラメーターを決めます。定数配置は [シーン実行 API](docs/ScenePrograms.md) を参照してください。
 
-RenderPipeline _demo{};
-_demo.Render(_context, { 0.f, 0.f, 0.f, 1.f }, CompositeEffect::Copy, &_room);
-~~~
-
-この経路は専用のレイトレーシング拡張を必要としません。部屋と箱は shader/cornell.comp で定義し、カメラ、球、面光源は TraceScene で調整できます。任意の三角形メッシュや BVH は対象外です。通常の 3D メッシュとは同一フレームで混在できません。2D とオーバーレイ、HDR 合成は既存の経路を共有します。MSAA は 1× 固定で、画素内のサンプル位置を変えてアンチエイリアシングします。
+この経路は専用のレイトレーシング拡張を必要としません。部屋と箱は projects/Cornell/Trace.comp で定義し、カメラと対象物の配置は .flint、光源や材質は Game.fscript で調整できます。任意の三角形メッシュや BVH は対象外です。通常の 3D メッシュとは同一フレームで混在できません。2D とオーバーレイ、HDR 合成は既存の経路を共有します。MSAA は 1× 固定で、画素内のサンプル位置を変えてアンチエイリアシングします。
 
 ## RendererList と Forward 専用の深度プリパス
 
@@ -1003,7 +1001,7 @@ DrawScene と DrawOverlay はいずれも `void(Renderer2D&)` の関数かラム
 
 1. 最初のリストを設定した内部解像度の RGBA16F テクスチャに描画します。
 2. 全画面三角形でテクスチャを読み、スワップチェーンに描画します。色調整が初期値なら `CompositeEffect::Copy` は色を維持します。
-3. 2 番目のリストを合成後に重ねます。Shapes2D.cpp ではカーソルと線がこの段階で描かれます。
+3. 2 番目のリストを合成後に重ねます。Cursor.cpp ではカーソルと線がこの段階で描かれます。
 
 空でない描画リストごとに drawIndexed を 1 回、合成に draw を 1 回、Bloom が有効なら追加で draw を 2 回発行し、最後に 1 回だけ表示します。
 従来の単一リスト形式は全パスをシーンとして扱います。単一バッチ用の RenderContext::Render も使用できます。

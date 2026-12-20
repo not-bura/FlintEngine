@@ -2,6 +2,31 @@ import Bench.Local;
 import Bench.Linked;
 import Bench.Branch;
 import Bench.Batch;
+component Motion motion { speed: float; }
+export fn UpdateEntity(seconds: float) -> float {
+    if (motion.present) {
+        entity.transform.position.x += input.axis("Horizontal") * motion.speed * deltaTime;
+        if (input.held(Key.Shift)) { motion.speed += seconds; }
+    }
+    return entity.index;
+}
+export fn OnKey(key: Key) -> float {
+    if (key == Key.J) { lighting.sun = 1 / lighting.sun; }
+    return 0;
+}
+export fn Wrapper(x) { return OnKey(Key.J); }
+export fn DynamicRead(index) {
+    let n: float = 64;
+    let sum: float = 0;
+    while (n > 0) { sum = sum + read(index); n = n - 1; }
+    return sum;
+}
+export fn Height(index) {
+    let n: float = 64;
+    let sum: float = 0;
+    while (n > 0) { sum = sum + sample.z; n = n - 1; }
+    return sum;
+}
 export fn Trig(x) { return sin(x) * cos(x) + sin(-x); }
 export fn Compare(x) {
     let enabled: bool = x < 5;
@@ -30,3 +55,14 @@ export fn TestBranch(x) { return Branch(x); }
 export fn TestBatch(x) { return Batch(x); }
 export fn Limit(x) { while (x > 0) { x = x - 1; } return x; }
 export fn Diamond(x) { while (x > 0) { if (x < 5) { x = x - 1; } else { x = x - 1; } } return x; }
+
+export fn SetSpeed(x) {
+    return setProperty("Motion.Speed", property("Motion.Speed") + held(1) * x);
+}
+export fn Animate(x) {
+    if (entity("test")) {
+        if (has("Motion")) { return store(0, mod(SetSpeed(x), 7) + read(0)); }
+    }
+    return 0;
+}
+export fn Bounds(x) { return store(x, read(x)); }

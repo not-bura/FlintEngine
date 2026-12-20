@@ -1,0 +1,9 @@
+component Motion motion { speed: float; }
+
+export fn UpdateEntity(seconds: float) -> float {
+    if (motion.present) {
+        entity.transform.position.x += input.axis("Horizontal") * motion.speed * deltaTime;
+        if (input.held(Key.Shift)) { motion.speed += deltaTime; }
+    }
+    return 0;
+}

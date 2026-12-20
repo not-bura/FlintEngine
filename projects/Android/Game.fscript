@@ -1,0 +1,17 @@
+export fn DrawShapes(x: float) -> bool { return true; }
+export fn ColorRed(slot: Band) -> float {
+    if (slot == Band.Upper) { return 28 / 255; }
+    return 52 / 255;
+}
+export fn ColorGreen(slot: Band) -> float {
+    if (slot == Band.Upper) { return 53 / 255; }
+    return 174 / 255;
+}
+export fn ColorBlue(slot: Band) -> float {
+    if (slot == Band.Upper) { return 104 / 255; }
+    return 201 / 255;
+}
+export fn Band(y: float) -> Band {
+    if (y < 0.5) { return Band.Upper; }
+    return Band.Lower;
+}

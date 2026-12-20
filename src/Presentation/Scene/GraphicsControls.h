@@ -3,7 +3,7 @@
 #include <windows.h>
 #include "Infrastructure/GL/RenderContext.h"
 
-namespace FlintEngine::Samples
+namespace FlintEngine::Presentation
 {
     void ChangeGraphicsSettings(RenderContext& context, WPARAM key);
 #ifdef _DEBUG

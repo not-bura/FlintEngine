@@ -1,0 +1,105 @@
+component Cube cube {}
+
+export fn Shortcut(x: float) -> Digit { return Digit.D4; }
+export fn DrawShapes(x: float) -> bool { return true; }
+export fn ShowCursor(x: float) -> bool { return true; }
+export fn ColorRed(slot: Palette) -> float {
+    if (slot == Palette.Rectangle) { return 0.23; }
+    if (slot == Palette.Triangle) { return 1; }
+    return 0.16;
+}
+export fn ColorGreen(slot: Palette) -> float {
+    if (slot == Palette.Circle) { return 0.9; }
+    return 0.45;
+}
+export fn ColorBlue(slot: Palette) -> float {
+    if (slot == Palette.Rectangle) { return 1; }
+    if (slot == Palette.Triangle) { return 0.25; }
+    return 0.72;
+}
+export fn ColorAlpha(slot: Palette) -> float {
+    if (slot == Palette.Circle) { return 0.8; }
+    return 1;
+}
+export fn DrawMeshes(x: float) -> bool { return true; }
+
+export fn Metalness(x: float) -> float { return 0.8; }
+export fn Roughness(x: float) -> float { return 0.35; }
+
+export fn NextShading(previous: Shading) -> Shading {
+    if (previous == Shading.Lit) { return Shading.Unlit; }
+    if (previous == Shading.Unlit) { return Shading.PBR; }
+    return Shading.Lit;
+}
+
+export fn NextTexture(previous: Texture) -> Texture {
+    if (previous == Texture.None) { return Texture.Nearest; }
+    if (previous == Texture.Nearest) { return Texture.Linear; }
+    return Texture.None;
+}
+export fn PaneCount(x: float) -> float { return 2; }
+export fn PaneX(i: float) -> float { return 0.75 + i * 1.15; }
+export fn PaneZ(i: float) -> float { return 3.5 + i * 3; }
+export fn PaneRed(i: float) -> float { return 0.1 + i * 0.9; }
+export fn PaneGreen(i: float) -> float { return 0.8 - i * 0.6; }
+export fn PaneBlue(i: float) -> float { return 1 - i * 0.4; }
+export fn PaneAlpha(i: float) -> float { return 0.45 + i * 0.1; }
+
+// Mesh entities animate relative to the authored local rotation, in degrees.
+export fn UpdateEntity(seconds: float) -> float {
+    if (cube.present) {
+        entity.transform.rotation.x = entity.base.rotation.x + 22.918312 * sin(seconds * 0.5);
+        entity.transform.rotation.y = entity.base.rotation.y + 57.29578 * seconds;
+        return 0;
+    }
+    return 0;
+}
+
+// Point position, radius, RGB, intensity.
+export fn LightCount(x: float) -> float { return 2; }
+export fn PointLight(i: float) -> float {
+    light.position.x = -2 + 4 * i;
+    light.position.y = 1 - i;
+    light.position.z = 3;
+    light.radius = 5;
+    light.color.r = 1 - 0.9 * i;
+    light.color.g = 0.15 + 0.25 * i;
+    light.color.b = 0.05 + 0.95 * i;
+    light.intensity = 1.5 + 0.5 * i;
+    return 0;
+}
+
+export fn OnKey(key: Key) -> float {
+    if (key == Key.J) { lighting.sun = 9 - lighting.sun; return 1; }
+    if (key == Key.L) { lighting.points = lighting.points == false; return 1; }
+    if (key == Key.K) { mesh.glass = mesh.glass == false; return 1; }
+    if (key == Key.M) { mesh.shading = NextShading(mesh.shading); return 1; }
+    if (key == Key.T) { mesh.texture = NextTexture(mesh.texture); return 1; }
+    return 0;
+}
+
+export fn PaneWidth(x: float) -> float { return 3.2; }
+export fn PaneHeight(x: float) -> float { return 1.6; }
+export fn FloorIntensity(x: float) -> float { return 0.55; }
+
+export fn FaceColor(side: Face) -> float {
+    if (side == Face.Front) {
+        color.g = 0.35;
+        color.b = 0.12;
+        return 0;
+    }
+    if (side == Face.Back) {
+        color.r = 0.18;
+        color.g = 0.38;
+        return 0;
+    }
+    if (side == Face.Side) {
+        color.r = 0.1;
+        color.g = 0.82;
+        color.b = 0.7;
+        return 0;
+    }
+    color.g = 0.8;
+    color.b = 0.32;
+    return 0;
+}

@@ -7,7 +7,7 @@ param(
     [string] $Configuration = 'Debug',
     [ValidateSet('Both', 'Editor', 'CLI', 'Player')]
     [string] $App = 'Both',
-    [ValidateSet('2D', 'Samples')]
+    [ValidateSet('2D', 'Scene')]
     [string] $PlayerProfile = '2D',
     [switch] $Samples,
     [switch] $Test,
@@ -221,6 +221,14 @@ function Initialize-FlintAndroid {
     }
     Write-Host "Android SDK: $sdk, JDK: $jdk"
     if ($Build) {
+        $finder = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+        $cmake = & $finder -latest -products '*' -find 'Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe' | Select-Object -First 1
+        if (!$cmake) { $cmake = (Get-Command cmake.exe -CommandType Application -ErrorAction Stop).Source }
+        $hostBuild = "$PSScriptRoot/out/build/script-host"
+        & $cmake -S $PSScriptRoot -B $hostBuild -A x64 -DFLINT_BUILD_EDITOR=OFF -DBUILD_TESTING=OFF
+        if ($LASTEXITCODE) { throw 'Cannot configure the host script compiler' }
+        & $cmake --build $hostBuild --config Release --target fscript
+        if ($LASTEXITCODE) { throw 'Cannot build the host script compiler' }
         & $gradle --no-daemon -p "$PSScriptRoot/android" "assemble$Configuration"
         if ($LASTEXITCODE) { throw "Gradle failed ($LASTEXITCODE)" }
     }

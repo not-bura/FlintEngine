@@ -1,4 +1,5 @@
 #include "Runtime/SceneData.h"
+#include "Domain/Version.h"
 #include "SceneSession.h"
 #include <stdexcept>
 #include <cmath>
@@ -51,51 +52,22 @@ namespace FlintEngine::Editor
     {
         std::ostringstream _out;
         _out.imbue(std::locale::classic());
-        bool _extended = false;
-        bool _properties = false;
-        for (const auto& object : Objects())
-        {
-            if (!object.Values().empty())
-            {
-                _properties = true;
-                _extended = true;
-                break;
-            }
-            _extended |= !object.Additional().empty();
-        }
-        const bool _legacy = !_extended && Objects().size() == 3 && std::ranges::equal(
-            Objects(), Runtime::SceneData::Defaults(), [](const auto& a, const auto& b)
-            { return a.id == b.id && a.name == b.name && a.component == b.component && a.depth == b.depth; });
-        _out << "FlintProject " << (_legacy ? 1 : _properties ? 4 : _extended ? 3 : 2) << ' ' << m_active << ' ' << m_selected;
-        if (!_legacy)
-        {
-            _out << ' ' << Objects().size();
-        }
-        _out << '\n' << std::setprecision(9);
+        _out << "FlintProject " << ProjectVersion.ToString() << ' ' << m_active << ' ' << m_selected << ' '
+             << Objects().size() << '\n' << std::setprecision(9);
         for (const auto& object : Objects())
         {
             const auto& _t = object.transform;
-            _out << object.id.View();
-            if (!_legacy)
+            _out << object.id.View() << ' ' << std::quoted(object.name.View()) << ' '
+                 << std::quoted(object.component.View()) << ' ' << object.depth << ' ' << object.Additional().size();
+            for (const auto& type : object.Additional())
             {
-                _out << ' ' << std::quoted(object.name.View()) << ' ' << std::quoted(object.component.View()) << ' '
-                     << object.depth;
+                _out << ' ' << std::quoted(type.View());
             }
-            if (_extended)
+            _out << ' ' << object.Values().size();
+            for (const auto& field : object.Values())
             {
-                _out << ' ' << object.Additional().size();
-                for (const auto& type : object.Additional())
-                {
-                    _out << ' ' << std::quoted(type.View());
-                }
-            }
-            if (_properties)
-            {
-                _out << ' ' << object.Values().size();
-                for (const auto& field : object.Values())
-                {
-                    _out << ' ' << std::quoted(field.type.View()) << ' ' << std::quoted(field.key.View()) << ' ' << field.value;
-                }
+                _out << ' ' << std::quoted(field.type.View()) << ' ' << std::quoted(field.key.View()) << ' '
+                     << field.value;
             }
             for (const auto& v : { _t.position, _t.rotation, _t.scale })
             {

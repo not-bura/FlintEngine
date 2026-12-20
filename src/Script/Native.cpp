@@ -16,6 +16,11 @@ namespace FlintEngine::Script
         {
             m_output << "#include <bit>\n#include <cmath>\n";
             m_output << R"cpp(
+#ifdef _WIN32
+#define FLINT_EXPORT __declspec(dllexport)
+#else
+#define FLINT_EXPORT
+#endif
 #ifdef __AVX2__
 #include <immintrin.h>
 struct Wide
@@ -33,9 +38,9 @@ struct Wide
             for (const auto& [_name, _fn] : assembly.m_exports)
             {
                 const auto _id = Emit(*_fn, 1);
-                m_output << "extern \"C\" __declspec(dllexport) float Flint_v2_" << _name << "(float x) { return fn"
+                m_output << "extern \"C\" FLINT_EXPORT float " << NativePrefix << _name << "(float x) { return fn"
                          << _id << "(x); }\n";
-                m_output << "extern \"C\" __declspec(dllexport) void FlintBatch_v2_" << _name
+                m_output << "extern \"C\" FLINT_EXPORT void " << BatchPrefix << _name
                          << "(float* data, unsigned count) {\nunsigned i=0;\n";
                 if (m_wide.at(_fn.get()))
                 {
@@ -128,6 +133,20 @@ struct Wide
                     break;
                 case Op::Neg:
                     m_output << _assign << "-" << _a;
+                    break;
+                case Op::LoadInput:
+                case Op::StoreOutput:
+                case Op::LoadKey:
+                case Op::Property:
+                case Op::SetProperty:
+                case Op::Has:
+                case Op::Entity:
+                case Op::Read:
+                case Op::Write:
+                case Op::Held:
+                    throw std::runtime_error("Context functions require the scene runtime");
+                case Op::Mod:
+                    m_output << _assign << "std::fmod(" << _a << ", " << _b << ")";
                     break;
                 case Op::Sin:
                     m_output << _assign << "std::sin(" << _a << ")";

@@ -9,8 +9,7 @@ namespace FlintEngine
     class Renderer2D;
 }
 
-namespace FlintEngine::Samples
+namespace FlintEngine::Presentation
 {
-    void DrawScene(Renderer2D& draw);
     void DrawCursor(HWND window, Renderer2D& draw);
 }

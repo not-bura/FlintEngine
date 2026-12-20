@@ -2,6 +2,7 @@
 #include "Domain/Math/Matrix3x3.h"
 #include "WorldTransforms.h"
 #include "Shape2D.h"
+#include "Domain/Color/Color.h"
 #include <optional>
 #include <span>
 #include <vector>
@@ -20,6 +21,7 @@ namespace FlintEngine::Runtime
         {
             ui4 owner;
             Shape shape;
+            ui4 slot;
             Matrix3x3 model;
         };
         WorldTransforms m_transforms;
@@ -37,6 +39,6 @@ namespace FlintEngine::Runtime
             return m_instances.size();
         }
         std::optional<size> Pick(si4 x, si4 y, si4 width, si4 height) const;
-        void Draw(Renderer2D& draw, si4 width, si4 height) const;
+        void Draw(Renderer2D& draw, si4 width, si4 height, std::span<const Color01> palette = {}) const;
     };
 }

@@ -2,6 +2,7 @@
 #include "Presentation/Editor/Docking.h"
 #include "Presentation/Editor/Menu.h"
 #include "Batch.h"
+#include "Domain/Version.h"
 #include "SceneReport.h"
 #include "Runtime/WorldTransforms.h"
 #include <windows.h>
@@ -53,6 +54,7 @@ namespace
                << "  CLI scene inspect file.flint    List entities, components and world matrices\n"
                << "  Edits: select ID | add-component TYPE | remove-component TYPE\n"
                << "         position X Y Z | rotation X Y Z | scale X Y Z\n"
+               << "  CLI --version            Show engine and format versions\n"
                << "  CLI --help               Show usage\n";
     }
 
@@ -81,6 +83,15 @@ namespace
 int FlintEngine::Editor::RunBatch(int count, wchar_t** args)
 {
     using namespace FlintEngine::Editor;
+    if (count == 2 && std::wstring_view(args[1]) == L"--version")
+    {
+        std::cout << "FlintEngine " << EngineVersion.ToString() << " | FlintScript " << ScriptVersion.ToString()
+                  << " | Assembly " << AssemblyVersion.ToString() << " | Project " << ProjectVersion.ToString()
+                  << " | Native ABI " << NativeVersion.ToString() << " | Scene report " << SceneReportVersion.ToString()
+                  << " | Shortcuts " << ShortcutsVersion.ToString() << " | Shortcut user " << ShortcutUserVersion.ToString()
+                  << '\n';
+        return 0;
+    }
     if (count == 1 || (count == 2 && std::wstring_view(args[1]) == L"--help"))
     {
         Usage(std::cout);
@@ -145,7 +156,8 @@ int FlintEngine::Editor::RunBatch(int count, wchar_t** args)
             Runtime::WorldTransforms{}.Update(_session.Objects());
             _path = Path::FromNative(std::filesystem::absolute(args[4]));
             IO::ProjectFiles{}.Write(_path, _session.Snapshot(), false);
-            std::cout << "{\"version\":1,\"objects\":" << _session.Objects().size() << "}\n";
+            std::cout << "{\"version\":\"" << SceneReportVersion.ToString() << "\",\"objects\":" << _session.Objects().size()
+                      << "}\n";
             return 0;
         }
 
@@ -179,7 +191,8 @@ int FlintEngine::Editor::RunBatch(int count, wchar_t** args)
         {
             const auto _session = SceneSession::Restore(FlintEngine::IO::ReadText(_path));
             Runtime::WorldTransforms{}.Update(_session.Objects());
-            std::cout << "{\"version\":1,\"objects\":" << _session.Objects().size() << "}\n";
+            std::cout << "{\"version\":\"" << SceneReportVersion.ToString() << "\",\"objects\":" << _session.Objects().size()
+                      << "}\n";
             return 0;
         }
 

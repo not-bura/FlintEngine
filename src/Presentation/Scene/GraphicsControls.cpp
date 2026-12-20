@@ -1,8 +1,8 @@
-#include "SampleControls.h"
+#include "GraphicsControls.h"
 #include <algorithm>
 #include <cstdio>
 
-namespace FlintEngine::Samples
+namespace FlintEngine::Presentation
 {
     void ChangeGraphicsSettings(RenderContext& context, WPARAM key)
     {
@@ -21,8 +21,8 @@ namespace FlintEngine::Samples
             break;
         case 'V':
             _settings.debugView = _settings.debugView == DebugView::Shadow
-                                        ? DebugView::Shaded
-                                        : static_cast<DebugView>(ui4(_settings.debugView) + 1);
+                                      ? DebugView::Shaded
+                                      : static_cast<DebugView>(ui4(_settings.debugView) + 1);
             break;
 #endif
         case 'C':
@@ -30,8 +30,8 @@ namespace FlintEngine::Samples
             break;
         case 'H':
             _settings.toneMapping = _settings.toneMapping == ToneMapping::None       ? ToneMapping::Reinhard
-                                      : _settings.toneMapping == ToneMapping::Reinhard ? ToneMapping::ACESFit
-                                                                                         : ToneMapping::None;
+                                    : _settings.toneMapping == ToneMapping::Reinhard ? ToneMapping::ACESFit
+                                                                                     : ToneMapping::None;
             break;
         case 'B':
             _settings.bloomStrength = _settings.bloomStrength == 0.f ? 0.6f : 0.f;
@@ -42,25 +42,25 @@ namespace FlintEngine::Samples
             break;
         case VK_F1:
             _settings.renderScale = _settings.renderScale == 1.f    ? 0.5f
-                                      : _settings.renderScale == 0.5f ? 1.5f
-                                      : _settings.renderScale == 1.5f ? 2.f
-                                                                        : 1.f;
+                                    : _settings.renderScale == 0.5f ? 1.5f
+                                    : _settings.renderScale == 1.5f ? 2.f
+                                                                    : 1.f;
             break;
         case VK_F2:
             _settings.filter = _settings.filter == ScaleFilter::Linear ? ScaleFilter::Nearest : ScaleFilter::Linear;
             break;
         case VK_F3:
             _settings.presentMode = _settings.presentMode == PresentMode::Fifo      ? PresentMode::Mailbox
-                                      : _settings.presentMode == PresentMode::Mailbox ? PresentMode::Immediate
-                                                                                        : PresentMode::Fifo;
+                                    : _settings.presentMode == PresentMode::Mailbox ? PresentMode::Immediate
+                                                                                    : PresentMode::Fifo;
             break;
         case VK_F4:
             _settings.brightness = _settings.brightness == 1.f ? 0.75f : 1.f;
             break;
         case VK_F9:
             _settings.shadowResolution = _settings.shadowResolution == 0      ? 512
-                                           : _settings.shadowResolution == 2048 ? 0
-                                                                                  : _settings.shadowResolution * 2;
+                                         : _settings.shadowResolution == 2048 ? 0
+                                                                              : _settings.shadowResolution * 2;
             break;
         case VK_F8:
             _settings.path =
@@ -98,8 +98,8 @@ namespace FlintEngine::Samples
                                         "Metallic", "Log depth", "Sun visibility" };
         const auto* _view = _views[ui4(settings.debugView)];
         const auto* _path = settings.path == RenderingPath::Deferred ? "Deferred"
-                            : settings.forward.depthPrepass        ? "Forward + Depth"
-                                                                       : "Forward";
+                            : settings.forward.depthPrepass          ? "Forward + Depth"
+                                                                     : "Forward";
         const auto& _gpu = display.timings;
         char _title[320];
         if (settings.gpuTiming && _gpu.valid)
@@ -108,9 +108,8 @@ namespace FlintEngine::Samples
                 _title, sizeof(_title),
                 "FlintEngine Window | %s | %s | GPU %.3f ms | Upload %.3f | Cull %.3f | Shadow %.3f | Scene %.3f "
                 "| Light %.3f | Post %.3f | Bloom %.3f | Composite %.3f | %llu / %llu visible",
-                _path, _view, _gpu.frameMs, _gpu.uploadMs, _gpu.cullMs, _gpu.shadowMs, _gpu.sceneMs,
-                _gpu.lightingMs, _gpu.postMs, _gpu.bloomMs, _gpu.compositeMs, display.visibleInstances,
-                display.instances);
+                _path, _view, _gpu.frameMs, _gpu.uploadMs, _gpu.cullMs, _gpu.shadowMs, _gpu.sceneMs, _gpu.lightingMs,
+                _gpu.postMs, _gpu.bloomMs, _gpu.compositeMs, display.visibleInstances, display.instances);
         }
         else
         {
@@ -126,23 +125,22 @@ namespace FlintEngine::Samples
         const auto _display = context.GetDisplayInfo();
         const char* _mode = _display.presentMode == PresentMode::Mailbox     ? "Mailbox"
                             : _display.presentMode == PresentMode::Immediate ? "Immediate"
-                                                                               : "FIFO";
+                                                                             : "FIFO";
         const char* _filter = _settings.filter == ScaleFilter::Linear ? "Linear" : "Nearest";
         const char* _fallback = _display.presentMode == _settings.presentMode ? "" : " (fallback)";
         const char* _sampleFallback = _display.samples == _settings.samples ? "" : " (fallback)";
         const char* _tone = _settings.toneMapping == ToneMapping::None       ? "None"
                             : _settings.toneMapping == ToneMapping::Reinhard ? "Reinhard"
-                                                                               : "ACES Fit";
+                                                                             : "ACES Fit";
         char _title[256];
         std::snprintf(_title, sizeof(_title),
                       "FlintEngine Window | %s | %s | %+.1f EV | Bloom %.1f | Shadow %u | %u PSOs | cache %u B | Scene "
                       "%ux%u -> %ux%u | MSAA %ux%s | %s | %s%s | "
                       "Brightness %.0f%% | AF %.0fx",
-                      _settings.path == RenderingPath::Forward ? "Forward" : "Deferred", _tone,
-                      _settings.exposureEV, _settings.bloomStrength, _settings.shadowResolution,
-                      _display.pipelineCount, _display.cacheBytes, _display.sceneWidth, _display.sceneHeight,
-                      _display.outputWidth, _display.outputHeight, _display.samples, _sampleFallback, _filter,
-                      _mode, _fallback, _settings.brightness * 100.f,
+                      _settings.path == RenderingPath::Forward ? "Forward" : "Deferred", _tone, _settings.exposureEV,
+                      _settings.bloomStrength, _settings.shadowResolution, _display.pipelineCount, _display.cacheBytes,
+                      _display.sceneWidth, _display.sceneHeight, _display.outputWidth, _display.outputHeight,
+                      _display.samples, _sampleFallback, _filter, _mode, _fallback, _settings.brightness * 100.f,
                       _settings.anisotropy ? _display.maxAnisotropy : 1.f);
         SetWindowTextA(window, _title);
     }

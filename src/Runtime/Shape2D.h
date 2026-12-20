@@ -8,9 +8,7 @@ namespace FlintEngine::Runtime
         None,
         Rectangle,
         Circle,
-        Triangle,
-        Top,
-        Bottom
+        Triangle
     };
 
     constexpr Shape ResolveShape(std::string_view type)
@@ -26,14 +24,6 @@ namespace FlintEngine::Runtime
         if (type == "Triangle")
         {
             return Shape::Triangle;
-        }
-        if (type == "Android Top")
-        {
-            return Shape::Top;
-        }
-        if (type == "Android Bottom")
-        {
-            return Shape::Bottom;
         }
         return Shape::None;
     }

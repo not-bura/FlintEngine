@@ -13,6 +13,90 @@ int main(int argc, char** argv)
         return 1;
     }
     const auto _assembly = Assembly::Load(argv[1]);
+    for (auto _name : { "DynamicRead", "Height" })
+    {
+        const auto& _fn = _assembly.Find(_name);
+        const JitFunction _jit(_fn);
+        const sf4 _input[]{ 2 };
+        const Context _context{ _input };
+        if (_jit(0, _context) != 128 || Execute(_fn, 0, _context) != 128)
+        {
+            return 14;
+        }
+        constexpr ui4 _runs = 20000;
+        const auto _start = Clock::now();
+        sf4 _sum = 0;
+        for (ui4 i = 0; i < _runs; ++i)
+        {
+            _sum += _jit(0, _context);
+        }
+        const auto _time = std::chrono::duration<sf8, std::nano>(Clock::now() - _start).count();
+        if (_sum != 128 * _runs)
+        {
+            return 15;
+        }
+        std::cout << _name << " JIT_ns_per_64_reads=" << _time / _runs << '\n';
+    }
+    for (bool _native : { false, true })
+    {
+        sf4 _values[23]{};
+        _values[9] = 3;
+        _values[11] = 0.25f;
+        _values[12] = 5;
+        _values[21] = 1;
+        _values[22] = 8;
+        sf4 _result[11]{};
+        ui1 _keyboard[256]{};
+        _keyboard['D'] = 0x80;
+        _keyboard[16] = 1;
+        const Context _frame{ _values, _result, _keyboard };
+        const auto& _move = _assembly.Find("UpdateEntity");
+        const JitFunction _direct(_move);
+        const auto _id = _native ? _direct(2, _frame) : Execute(_move, 2, _frame);
+        if (_id != 3 || _result[0] != 7 || _result[10] != 10 || _move.Required().named)
+        {
+            return 12;
+        }
+        const auto& _wrapper = _assembly.Find("Wrapper");
+        const JitFunction _call(_wrapper);
+        for (const auto& _invalid : { Context{}, _frame })
+        {
+            try
+            {
+                _native ? _call(0, _invalid) : Execute(_wrapper, 0, _invalid);
+                return 13;
+            }
+            catch (const std::runtime_error&)
+            {
+            }
+        }
+        const sf4 _input[]{ 4 };
+        sf4 _output[]{ 0 };
+        const ui1 _keys[]{ 0, 1 };
+        const std::string_view _types[]{ "Motion" };
+        Context::Field _fields[]{ { "Motion", "Speed", 5 } };
+        Context _context{ _input, _output, _keys, "test", _types, _fields };
+        const auto& _fn = _assembly.Find("Animate");
+        const JitFunction _jit(_fn);
+        const auto _value = _native ? _jit(6, _context) : Execute(_fn, 6, _context);
+        if (_value != 8 || _output[0] != 8 || _fields[0].value != 11)
+        {
+            return 10;
+        }
+        const auto& _bounds = _assembly.Find("Bounds");
+        const JitFunction _check(_bounds);
+        for (const auto _index : { -1.f, 0.5f, 1.f })
+        {
+            try
+            {
+                _native ? _check(_index, _context) : Execute(_bounds, _index, _context);
+                return 11;
+            }
+            catch (const std::runtime_error&)
+            {
+            }
+        }
+    }
     for (auto _name : { "TestLocal", "TestLinked", "TestBranch", "TestBatch", "Trig", "Compare", "Early", "Nested",
                         "Alias", "Unordered" })
     {

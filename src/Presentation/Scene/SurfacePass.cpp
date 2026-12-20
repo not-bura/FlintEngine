@@ -1,17 +1,28 @@
 #include <windows.h>
-#include "StudioSample.h"
-#include "MeshSamples.h"
+#include "SurfacePass.h"
+#include "MeshPass.h"
 #include "Infrastructure/GL/Primitives.h"
 
 using namespace FlintEngine;
-using namespace FlintEngine::Samples;
+using namespace FlintEngine::Presentation;
 
-StudioSample::StudioSample(RenderContext& context, const Camera3D& camera, RenderPipeline::Pass3D lights,
-                           const SceneView* scene)
+SurfacePass::SurfacePass(RenderContext& context, const Camera3D& camera, RenderPipeline::Pass3D lights,
+                         const SceneView& scene, const Runtime::SceneProgram& program, RenderPipeline& target)
     : m_context(context)
     , m_camera(camera)
     , m_scene(scene)
+    , pipeline(target)
 {
+    m_softbox = program.Value("SoftboxIntensity");
+    m_sun[0] = program.Value("SunScale", 1, 0);
+    m_sun[1] = program.Value("SunScale", 1, 1);
+    m_extent = program.Value("ShadowExtent", 7);
+    m_focusDepth = program.Value("FocusDepth", 4);
+    for (int i = 0; i < 3; ++i)
+    {
+        m_colors.emplace_back(program.Value("ColorRed", 1, float(i)), program.Value("ColorGreen", 1, float(i)),
+                              program.Value("ColorBlue", 1, float(i)), 1.f);
+    }
     static constexpr ui4 _blurCode[] =
 #include "soften.comp.inc"
         ;
@@ -47,63 +58,50 @@ StudioSample::StudioSample(RenderContext& context, const Camera3D& camera, Rende
     m_vignette = pipeline.AddPostPass({ m_context.CreatePostShader(_vignetteCode), { 0.8f } }, 20);
     pipeline.SetEnabled(m_ink, false);
     pipeline.SetEnabled(m_vignette, false);
-    m_finish.shading = ShadingModel::PBR;
-    m_finish.roughness = 0.35f;
+    m_finish.shading = program.Value("Toon") ? ShadingModel::Toon : ShadingModel::PBR;
+    m_finish.roughness = program.Value("Roughness", 0.35f);
     pipeline.AddPass(RenderPipeline::Event::BeforeScene,
                      [this, lights](Renderer3D& draw)
                      {
                          lights(draw);
-                         draw.studioIntensity = m_softboxes ? 0.85f : 0.f;
-                         draw.lighting.sunIntensity *= m_finish.shading == ShadingModel::PBR ? 0.85f : 1.2f;
-                         draw.lighting.shadowExtent = 7.f;
+                         draw.studioIntensity = m_softboxes ? m_softbox : 0.f;
+                         draw.lighting.sunIntensity *= m_sun[m_finish.shading == ShadingModel::Toon];
+                         draw.lighting.shadowExtent = m_extent;
                          draw.filter.opaque = m_selection ? 1u << (m_selection - 1) : 7u;
                          draw.filter.shadow = draw.filter.opaque;
                      });
     pipeline.SetOpaquePass(
         [this](Renderer3D& draw)
         {
-            if (m_shapes[0] == MeshHandle::Invalid)
-            {
-                const auto _upload = [&](const MeshData& data)
-                { return m_context.CreateMesh(data.vertices, data.indices); };
-                m_shapes[0] = _upload(MakeTorus());
-                m_shapes[1] = _upload(MakeTetrahedron());
-                m_shapes[2] = _upload(MakeCylinder());
-            }
-
             const auto _view = m_camera.View();
             draw.camera.verticalFov = m_camera.verticalFov;
-            const Vector3 _positions[]{ { 0, 1.25f, 5.6f }, { -1.35f, -1.15f, 5.6f }, { 1.35f, -1.15f, 5.6f } };
-            const Color01 _colors[]{ { 0.96f, 0.44f, 0.14f, 1.f },
-                                     { 0.19f, 0.68f, 0.8f, 1.f },
-                                     { 0.66f, 0.35f, 0.88f, 1.f } };
             for (ui4 i = 0; i < 3; ++i)
             {
-                const auto _p = m_selection ? Vector3{ 0, 0, 3.6f } : _positions[i];
-                const float _angle = m_yaw + (i == 1 ? -0.22f : 0.f);
-                const float _tilt = i == 0 ? -0.84f : -0.33f;
-                const auto _model = Model(_angle, _tilt, _p);
-                auto _surface = m_finish;
-                _surface.tint = _colors[i];
-                if (!m_scene || m_selection)
+                if (m_scene.primitives[i].empty() || (m_selection && m_selection != i + 1))
                 {
-                    draw.Mesh(m_shapes[i], _view.MultiplyAffine(_model), _surface, { 1u << i });
                     continue;
                 }
-                constexpr std::string_view _kinds[]{ "Torus", "Tetrahedron", "Cylinder" };
-                for (size j = 0; j < m_scene->Objects().size(); ++j)
+                if (m_shapes[i] == MeshHandle::Invalid)
                 {
-                    if (m_scene->Objects()[j].Has(_kinds[i]))
+                    const auto _data = i == 0 ? MakeTorus() : i == 1 ? MakeTetrahedron() : MakeCylinder();
+                    m_shapes[i] = m_context.CreateMesh(_data.vertices, _data.indices);
+                }
+                auto _surface = m_finish;
+                _surface.tint = m_colors[i];
+                for (auto j : m_scene.primitives[i])
+                {
+                    auto _placed = m_scene.ModelAt(j, m_yaw, 0, { 2, 2, 2 });
+                    if (m_selection)
                     {
-                        const auto _placed = m_scene->ModelAt(j, m_yaw, 0, { 2, 2, 2 });
-                        draw.Mesh(m_shapes[i], _view.MultiplyAffine(_placed), _surface, { 1u << i });
+                        _placed.SetTranslation(0, 0, m_focusDepth);
                     }
+                    draw.Mesh(m_shapes[i], _view.MultiplyAffine(_placed), _surface, { 1u << i });
                 }
             }
         });
 }
 
-void StudioSample::RecordFocus()
+void SurfacePass::RecordFocus()
 {
     pipeline.Graph().Record(
         [&](RenderGraph::DynamicGraph& graph)
@@ -165,50 +163,22 @@ void StudioSample::RecordFocus()
         });
 }
 
-bool StudioSample::HandleKey(ui4 key)
+void SurfacePass::Configure(std::span<const sf4> values)
 {
-    switch (key)
+    m_finish.shading = values[0] ? ShadingModel::Toon : ShadingModel::PBR;
+    m_finish.metallic = values[1];
+    m_finish.roughness = values[2];
+    m_yaw = values[3];
+    m_selection = static_cast<ui4>(values[4]);
+    if (m_computeMix != (values[5] != 0))
     {
-    case 'M':
-        m_finish.shading = m_finish.shading == ShadingModel::PBR ? ShadingModel::Toon : ShadingModel::PBR;
-        break;
-    case 'U':
-        m_finish.metallic = 1.f - m_finish.metallic;
-        break;
-    case 'I':
-        m_finish.roughness = m_finish.roughness == 0.35f ? 0.75f : m_finish.roughness == 0.75f ? 0.15f : 0.35f;
-        break;
-    case 'O':
-        m_yaw += 0.39269908f;
-        break;
-    case '0':
-        m_selection = (m_selection + 1) % 4;
-        break;
-    case VK_OEM_PERIOD:
         m_computeMix = !m_computeMix;
         RecordFocus();
-        break;
-    case '1':
-        m_softFocus = !m_softFocus;
-        pipeline.Graph().SetEnabled(m_softFocus);
-        break;
-    case 'F':
-        m_occlusion = !m_occlusion;
-        pipeline.SetEnabled(m_ao, m_occlusion);
-        break;
-    case 'X':
-        m_outline = !m_outline;
-        pipeline.SetEnabled(m_ink, m_outline);
-        break;
-    case 'Z':
-        m_fade = !m_fade;
-        pipeline.SetEnabled(m_vignette, m_fade);
-        break;
-    case 'Y':
-        m_softboxes = !m_softboxes;
-        break;
-    default:
-        return false;
     }
-    return true;
+    m_softFocus = values[6] != 0;
+    pipeline.Graph().SetEnabled(m_softFocus);
+    pipeline.SetEnabled(m_ao, values[7] != 0);
+    pipeline.SetEnabled(m_ink, values[8] != 0);
+    pipeline.SetEnabled(m_vignette, values[9] != 0);
+    m_softboxes = values[10] != 0;
 }

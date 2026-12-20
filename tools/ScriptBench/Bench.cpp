@@ -47,8 +47,8 @@ int main()
         std::cerr << _name << " JIT " << std::chrono::duration<sf8, std::micro>(Clock::now() - _begin).count()
                   << " us\n";
 #endif
-        const auto _native =
-            reinterpret_cast<sf4 (*)(sf4)>(GetProcAddress(_module, ("Flint_v2_" + std::string(_name)).c_str()));
+        const auto _native = reinterpret_cast<sf4 (*)(sf4)>(
+            GetProcAddress(_module, (FlintEngine::Script::NativePrefix + std::string(_name)).c_str()));
         if (!_native)
         {
             return 1;
@@ -77,7 +77,8 @@ int main()
 #endif
         std::cout << "\n";
     }
-    const auto _batch = reinterpret_cast<void (*)(sf4*, ui4)>(GetProcAddress(_module, "FlintBatch_v2_Batch"));
+    const auto _batch = reinterpret_cast<void (*)(sf4*, ui4)>(
+        GetProcAddress(_module, (std::string(FlintEngine::Script::BatchPrefix) + "Batch").c_str()));
     if (!_batch)
     {
         return 3;

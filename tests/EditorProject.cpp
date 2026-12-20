@@ -78,7 +78,7 @@ namespace
         Check(!_clean.Active() && !_files.Exists(_recovery.Join(UTF8Text("Empty.draft"))),
               "Broken draft blocked startup");
         const auto _bad = Path::FromNative(root / "Invalid.flint");
-        _files.Write(_bad, UTF8Text("FlintProject 1 1 500"), false);
+        _files.Write(_bad, UTF8Text("FlintProject 4.0.0 1 500 0"), false);
         for (auto create : { true, false })
         {
             try

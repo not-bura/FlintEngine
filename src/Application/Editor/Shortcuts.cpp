@@ -1,4 +1,5 @@
 #include "Shortcuts.h"
+#include "Domain/Version.h"
 #include <algorithm>
 #include <sstream>
 #include <stdexcept>
@@ -45,7 +46,6 @@ namespace FlintEngine::Editor
         const auto& _personal = At(Layer::Personal).path;
         if (file.Empty())
         {
-            m_user = m_empty;
             if (!_personal.Empty())
             {
                 ReadUser(Path::FromUTF8(_personal.ToUTF8() + UTF8Text(".state")));
@@ -97,8 +97,8 @@ namespace FlintEngine::Editor
         {
             const auto _data = m_storage.Read(path);
             std::istringstream _in{ std::string(_data.View()) };
-            std::string _tag;
-            if (!(_in >> _tag) || _tag != "FlintShortcutUser1")
+            std::string _tag, _version;
+            if (!(_in >> _tag >> _version) || _tag != "FlintShortcutUser" || Version::Parse(_version) != ShortcutUserVersion)
             {
                 throw std::runtime_error("Invalid user shortcut preferences");
             }
@@ -121,12 +121,11 @@ namespace FlintEngine::Editor
             const auto _data = m_storage.Read(_next.path);
             std::istringstream _in{ std::string(_data.View()) };
             std::string _tag, _id, _key;
-            if (!(_in >> _tag) || (_tag != "FlintShortcuts1" && _tag != "FlintShortcuts2" && _tag != "FlintShortcuts3"))
+            std::string _version;
+            if (!(_in >> _tag >> _version) || _tag != "FlintShortcuts" || Version::Parse(_version) != ShortcutsVersion)
             {
                 throw std::runtime_error("Invalid shortcut file");
             }
-            const bool _legacy = _tag != "FlintShortcuts3";
-            UserSettings _old{};
             while (_in >> _tag)
             {
                 if (_tag == "base" && (_in >> _id))
@@ -164,25 +163,10 @@ namespace FlintEngine::Editor
                         _list.push_back(_binding);
                     }
                 }
-                else if (_legacy && layer == Layer::Personal)
-                {
-                    ReadFlag(_in, _tag, _old);
-                }
                 else
                 {
                     throw std::runtime_error("Invalid shortcut setting");
                 }
-            }
-            if (_legacy && layer == Layer::Personal)
-            {
-                for (auto& preference : _old)
-                {
-                    if (!preference.enabled)
-                    {
-                        preference.exceptions.clear();
-                    }
-                }
-                m_empty = std::move(_old);
             }
         }
         At(layer) = std::move(_next);
@@ -191,20 +175,8 @@ namespace FlintEngine::Editor
     void Shortcuts::Save(Layer layer) const
     {
         const auto& _settings = At(layer);
-        if (layer == Layer::Personal)
-        {
-            // NOTE: Keep legacy preferences when the combined file is rewritten as bindings only.
-            const auto _state = Path::FromUTF8(_settings.path.ToUTF8() + UTF8Text(".state"));
-            if (!m_storage.Exists(_state) &&
-                std::ranges::any_of(
-                    m_empty, [](const Preferences& entry)
-                    { return !entry.enabled || !entry.exceptions.empty() || !entry.muted.empty(); }))
-            {
-                SaveUser(_state, m_empty);
-            }
-        }
         std::ostringstream _out;
-        _out << "FlintShortcuts3\n";
+        _out << "FlintShortcuts " << ShortcutsVersion.ToString() << '\n';
         for (const auto& [id, keys] : _settings.keys)
         {
             if (keys.empty())
@@ -256,7 +228,7 @@ namespace FlintEngine::Editor
             throw std::runtime_error("User preferences unavailable");
         }
         std::ostringstream _out;
-        _out << "FlintShortcutUser1\n";
+        _out << "FlintShortcutUser " << ShortcutUserVersion.ToString() << '\n';
         for (ui4 i = 0; i < settings.size(); ++i)
         {
             const auto& _flags = settings[i];

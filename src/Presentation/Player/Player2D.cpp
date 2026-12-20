@@ -1,7 +1,8 @@
+#include "Script/NativeApi.h"
 #include "Player.h"
 #ifdef FLINT_SCRIPT
 #ifdef FLINT_SCRIPT_AOT
-extern "C" __declspec(dllimport) float Flint_v2_BackgroundBlue(float);
+extern "C" __declspec(dllimport) float FLINT_SCRIPT_EXPORT(BackgroundBlue)(float);
 #else
 #include "Script/Jit.h"
 #include <functional>
@@ -65,7 +66,7 @@ namespace FlintEngine
 #ifdef FLINT_SCRIPT
             const auto _seconds = (GetTickCount64() - _start) * 0.001f;
 #ifdef FLINT_SCRIPT_AOT
-            const auto _value = Flint_v2_BackgroundBlue(_seconds);
+            const auto _value = FLINT_SCRIPT_EXPORT(BackgroundBlue)(_seconds);
 #else
             const bool _reload = GetForegroundWindow() == _handle && GetAsyncKeyState(VK_F5) < 0;
             if (_reload && !_held)

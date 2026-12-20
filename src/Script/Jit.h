@@ -7,7 +7,7 @@ namespace FlintEngine::Script
     {
     public:
         explicit JitFunction(const Function& source);
-        sf4 operator()(sf4 argument) const;
+        sf4 operator()(sf4 argument, Context context = {}) const;
 
     private:
         struct Image;

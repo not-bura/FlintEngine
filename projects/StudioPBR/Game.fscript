@@ -1,0 +1,72 @@
+export fn Shortcut(x: float) -> Digit { return Digit.D8; }
+export fn DrawSurfaces(x: float) -> bool { return true; }
+export fn Roughness(x: float) -> float { return 0.35; }
+export fn NextRoughness(value: float) -> float {
+    if (value == 0.35) { return 0.75; }
+    if (value == 0.75) { return 0.15; }
+    return 0.35;
+}
+export fn Rotate(angle: float) -> float { return angle + 0.39269908; }
+export fn SoftboxIntensity(x: float) -> float { return 0.85; }
+export fn SunScale(toon: bool) -> float {
+    if (toon) { return 1.2; }
+    return 0.85;
+}
+export fn ShadowExtent(x: float) -> float { return 7; }
+export fn FocusDepth(x: float) -> float { return 3.6; }
+export fn ColorRed(slot: Primitive) -> float {
+    if (slot == Primitive.Torus) { return 0.96; }
+    if (slot == Primitive.Tetrahedron) { return 0.19; }
+    return 0.66;
+}
+export fn ColorGreen(slot: Primitive) -> float {
+    if (slot == Primitive.Torus) { return 0.44; }
+    if (slot == Primitive.Tetrahedron) { return 0.68; }
+    return 0.35;
+}
+export fn ColorBlue(slot: Primitive) -> float {
+    if (slot == Primitive.Torus) { return 0.14; }
+    if (slot == Primitive.Tetrahedron) { return 0.8; }
+    return 0.88;
+}
+export fn Toon(x: float) -> bool { return false; }
+export fn NextToon(previous: bool) -> bool { return previous == false; }
+export fn NextMetalness(previous: float) -> float { return 1 - previous; }
+
+// Point position, radius, RGB, intensity.
+export fn LightCount(x: float) -> float { return 2; }
+export fn PointLight(i: float) -> float {
+    light.position.x = -2 + 4 * i;
+    light.position.y = 1 - i;
+    light.position.z = 3;
+    light.radius = 5;
+    light.color.r = 1 - 0.9 * i;
+    light.color.g = 0.15 + 0.25 * i;
+    light.color.b = 0.05 + 0.95 * i;
+    light.intensity = 1.5 + 0.5 * i;
+    return 0;
+}
+
+export fn NextSelection(value: Selection) -> Selection {
+    if (value == Selection.All) { return Selection.Torus; }
+    if (value == Selection.Torus) { return Selection.Tetrahedron; }
+    if (value == Selection.Tetrahedron) { return Selection.Cylinder; }
+    return Selection.All;
+}
+
+export fn OnKey(key: Key) -> float {
+    if (key == Key.D0) { surface.selection = NextSelection(surface.selection); return 1; }
+    if (key == Key.D1) { surface.focus = surface.focus == false; return 1; }
+    if (key == Key.J) { lighting.sun = 9 - lighting.sun; return 1; }
+    if (key == Key.L) { lighting.points = lighting.points == false; return 1; }
+    if (key == Key.M) { surface.toon = NextToon(surface.toon); return 1; }
+    if (key == Key.U) { surface.metallic = NextMetalness(surface.metallic); return 1; }
+    if (key == Key.I) { surface.roughness = NextRoughness(surface.roughness); return 1; }
+    if (key == Key.O) { surface.yaw = Rotate(surface.yaw); return 1; }
+    if (key == Key.Period) { surface.compute = surface.compute == false; return 1; }
+    if (key == Key.F) { surface.ao = surface.ao == false; return 1; }
+    if (key == Key.X) { surface.outline = surface.outline == false; return 1; }
+    if (key == Key.Z) { surface.fade = surface.fade == false; return 1; }
+    if (key == Key.Y) { surface.softboxes = surface.softboxes == false; return 1; }
+    return 0;
+}

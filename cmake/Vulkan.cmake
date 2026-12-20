@@ -26,7 +26,6 @@ set(flat_shaders
     shader/flat.vert
 )
 set(extra_shaders
-    shader/cornell.comp
     shader/cull.comp
     shader/mask2d.vert
     shader/mask2d.frag

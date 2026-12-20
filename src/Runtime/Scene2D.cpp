@@ -27,8 +27,8 @@ namespace FlintEngine::Runtime
             const auto& _m = transforms.World(i).values;
             if (!_camera && _object.Has("Camera"))
             {
-                m_camera = Matrix3x3::Rotation(std::atan2(_m[1], _m[0])) *
-                           Matrix3x3::Translation(-50 * _m[12], 50 * _m[13]);
+                m_camera =
+                    Matrix3x3::Rotation(std::atan2(_m[1], _m[0])) * Matrix3x3::Translation(-50 * _m[12], 50 * _m[13]);
                 _camera = true;
             }
 
@@ -40,20 +40,29 @@ namespace FlintEngine::Runtime
                     return;
                 }
 
+                ui4 _slot = _shape == Shape::Circle ? 2 : _shape == Shape::Triangle ? 1 : 0;
+                for (const auto& _field : _object.Values())
+                {
+                    if (_field.type == kind && _field.key == "Palette" && _field.value >= 1 && _field.value <= 256 &&
+                        std::floor(_field.value) == _field.value)
+                    {
+                        _slot = static_cast<ui4>(_field.value) - 1;
+                    }
+                }
                 if (_count == m_instances.size())
                 {
                     m_instances.emplace_back();
                 }
                 else if (!transforms.Changed(i) && m_instances[_count].owner == i &&
-                         m_instances[_count].shape == _shape)
+                         m_instances[_count].shape == _shape && m_instances[_count].slot == _slot)
                 {
                     ++_count;
                     return;
                 }
                 // NOTE: World Y points up. Screen Y points down. Each shape spans two local units.
-                const Matrix3x3 _model{ { 25 * _m[0], -25 * _m[1], 0, -25 * _m[4], 25 * _m[5], 0,
-                                           50 * _m[12], -50 * _m[13], 1 } };
-                m_instances[_count++] = { i, _shape, _model };
+                const Matrix3x3 _model{ { 25 * _m[0], -25 * _m[1], 0, -25 * _m[4], 25 * _m[5], 0, 50 * _m[12],
+                                          -50 * _m[13], 1 } };
+                m_instances[_count++] = { i, _shape, _slot, _model };
             };
             _append(_object.component.View());
             for (const auto& type : _object.Additional())

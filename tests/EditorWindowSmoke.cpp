@@ -24,12 +24,13 @@ namespace
         SendMessageW(from, WM_LBUTTONUP, 0, MAKELPARAM(target.x, target.y));
     }
 
-    HWND OwnedPanel(HWND owner, std::wstring_view title)
+    HWND OwnedPanel(HWND owner, std::wstring_view title, HWND exclude = nullptr)
     {
         const auto _thread = GetCurrentThreadId();
         for (auto window = GetTopWindow(nullptr); window; window = GetWindow(window, GW_HWNDNEXT))
         {
-            if (GetWindowThreadProcessId(window, nullptr) != _thread || GetWindow(window, GW_OWNER) != owner)
+            if (window == exclude || GetWindowThreadProcessId(window, nullptr) != _thread ||
+                GetWindow(window, GW_OWNER) != owner)
             {
                 continue;
             }
@@ -258,7 +259,8 @@ int main()
         return 49;
     }
     SendMessageW(_main, WM_LBUTTONDBLCLK, MK_LBUTTON, _header);
-    if (!IsWindow(_copy) || OwnedPanel(_main, L"Hierarchy") == _copy)
+    // Both panels must exist regardless of the foreground window's Z order.
+    if (!IsWindow(_copy) || !OwnedPanel(_main, L"Hierarchy", _copy))
     {
         return 50;
     }

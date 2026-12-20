@@ -1,7 +1,28 @@
-export fn BackgroundBlue(seconds) {
+export fn Shortcut(x: float) -> Digit { return Digit.D2; }
+export fn DrawShapes(x: float) -> bool { return true; }
+export fn ShowCursor(x: float) -> bool { return true; }
+export fn ColorRed(slot: Palette) -> float {
+    if (slot == Palette.Rectangle) { return 0.23; }
+    if (slot == Palette.Triangle) { return 1; }
+    return 0.16;
+}
+export fn ColorGreen(slot: Palette) -> float {
+    if (slot == Palette.Circle) { return 0.9; }
+    return 0.45;
+}
+export fn ColorBlue(slot: Palette) -> float {
+    if (slot == Palette.Rectangle) { return 1; }
+    if (slot == Palette.Triangle) { return 0.25; }
+    return 0.72;
+}
+export fn ColorAlpha(slot: Palette) -> float {
+    if (slot == Palette.Circle) { return 0.8; }
+    return 1;
+}
+export fn BackgroundBlue(seconds: float) -> float {
     return 0.14 + 0.08 * sin(seconds);
 }
 
-export fn Damage(power) {
+export fn Damage(power: float) -> float {
     return power * 2 + 1;
 }

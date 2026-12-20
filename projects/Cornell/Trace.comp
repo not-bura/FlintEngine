@@ -10,8 +10,8 @@ layout(push_constant) uniform Trace
     vec4 sphere;
     vec4 lamp;
     uint sampleIndex;
-    uint bounces;
-    uint material;
+    float bounces;
+    float material;
     float ior;
 } view;
 
@@ -107,7 +107,7 @@ Hit intersectScene(vec3 origin, vec3 ray)
         }
         if (t > epsilon && t < hit.distance)
         {
-            hit = Hit(t, normalize(delta + ray * t), vec3(0.78), view.material == 2u ? diffuse : sphere);
+            hit = Hit(t, normalize(delta + ray * t), vec3(0.78), uint(view.material) == 2u ? diffuse : sphere);
         }
     }
     return hit;
@@ -130,7 +130,7 @@ vec3 radiance(vec3 origin, vec3 ray)
     vec3 result = vec3(0);
     bool specular = true;
     uint diffuseCount = 0u;
-    for (uint bounce = 0u; bounce < view.bounces + 6u; ++bounce)
+    for (uint bounce = 0u; bounce < uint(view.bounces) + 6u; ++bounce)
     {
         Hit hit = intersectScene(origin, ray);
         if (hit.kind == sky)
@@ -163,7 +163,7 @@ vec3 radiance(vec3 origin, vec3 ray)
             float r0 = (1.0 - eta) / (1.0 + eta);
             float fresnel = r0 * r0 + (1.0 - r0 * r0) * pow(1.0 - clamp(-dot(n, ray), 0.0, 1.0), 5.0);
             vec3 transmitted = refract(ray, n, eta);
-            bool mirror = view.material == 1u || dot(transmitted, transmitted) < 0.5 || random01() < fresnel;
+            bool mirror = uint(view.material) == 1u || dot(transmitted, transmitted) < 0.5 || random01() < fresnel;
             ray = normalize(mirror ? reflect(ray, n) : transmitted);
             origin = p + (mirror ? epsilon : -epsilon) * n;
         }
@@ -182,7 +182,7 @@ vec3 radiance(vec3 origin, vec3 ray)
                 float area = 4.0 * view.lamp.z * view.lamp.w;
                 result += throughput * power * (area * cosine / (pi * dist2));
             }
-            if (++diffuseCount >= view.bounces)
+            if (++diffuseCount >= uint(view.bounces))
             {
                 break;
             }

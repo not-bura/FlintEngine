@@ -35,7 +35,7 @@ namespace FlintEngine::Editor
         };
         std::array<Settings, 4> m_settings;
         using UserSettings = std::array<Preferences, 4>;
-        UserSettings m_user{}, m_empty{};
+        UserSettings m_user{};
         Path m_userPath;
         ProjectStorage& m_storage;
         Settings& At(Layer layer);
