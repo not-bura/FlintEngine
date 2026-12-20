@@ -136,6 +136,8 @@ if(FLINT_BUILD_EDITOR)
                           PRIVATE FlintRendering user32 dwrite dwmapi comdlg32 advapi32)
     set_target_properties(FlintEditorWindow FlintEditorRenderer PROPERTIES FOLDER "Libraries/Presentation")
     file(GLOB panel_layouts CONFIGURE_DEPENDS assets/editor/Panels/*.ui)
+    target_compile_definitions(FlintEditorWindow PRIVATE
+        FLINT_CMAKE=L"${CMAKE_COMMAND}" FLINT_ROOT=L"${CMAKE_SOURCE_DIR}")
     add_executable(Editor WIN32 src/Presentation/Editor/Entry.cpp assets/editor/Workspace.ui ${panel_layouts})
     set_target_properties(Editor PROPERTIES OUTPUT_NAME editor)
     target_link_libraries(Editor PRIVATE FlintEditorWindow FlintViewport)

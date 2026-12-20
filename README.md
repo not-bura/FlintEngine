@@ -44,6 +44,8 @@ flint> exit
 
 ### Player の配布
 
+開発環境の Editor では File → Build... から現在のプロジェクトを Windows x64 向けにビルドできます。変更があれば保存し、Scene または 2D を選んで Build を押します。Release 版の `player.exe`、`main.flint`、ビルドログは `out/dist/<プロジェクト名>/<構成>/` に出力されます。同名のプロジェクトは出力先を共有します。ビルドにはソースツリーと Windows のビルド環境が必要です。
+
 既定の `2D` は Rectangle、Triangle、Circle と Camera を描画します。
 それ以外の要素は読み飛ばし、描画できる図形がない場合はエラーになります。2D 専用の描画モジュールは 3D 用シェーダーを含みません。
 `Scene` は [FlintScript によるシーンの一括ビルド](docs/ScenePrograms.md) に対応します。両構成とも Windows x64 と Vulkan が必要です。
@@ -63,7 +65,7 @@ cmake --install out/build/windows-x64 --config Release --component Player --pref
 
 `cli.exe --version` で本体、言語、アセンブリ、プロジェクト、ネイティブ ABI、シーンレポート、ショートカット設定の各バージョンを確認できます。`fscript.exe --version` はネイティブ ABI も表示します。[共通の Version 型](src/Domain/Version.h) は Major・Minor・Patch をそれぞれ 16・16・32 ビットで保持します。
 
-シーンの check / edit / inspect は JSON の version に文字列 "2.0.0" を出力します。ショートカットの割り当ては `FlintShortcuts 4.0.0`、個人の有効・無効設定は `FlintShortcutUser 2.0.0` で始まります。読み込みは現行版との完全一致が必要です。旧設定は自動移行しません。
+シーンの check / edit / inspect は JSON の version に文字列 "0.1.0" を出力します。ショートカットの割り当ては `FlintShortcuts 0.1.0`、個人の有効・無効設定は `FlintShortcutUser 0.1.0` で始まります。読み込みは現行版との完全一致が必要です。旧設定は自動移行しません。
 
 ### コマンド定義
 
@@ -121,7 +123,7 @@ JSON の `properties.Health` に定義、`entities[].values` にコンポーネ�
 
 追加時に初期値を保存します。未保存の項目には定義の初期値を表示し、既存値は定義を変更・削除しても保持します。コンポーネントを削除すると対応する値も削除されます。定義は編集用で、回復などのゲーム処理は別途実装が必要です。
 
-Editor と Player は FlintProject 4.0.0 専用です。コンポーネントやプロパティがない場合も件数を 0 として保存します。旧形式のプロジェクトは読み込めません。
+Editor と Player は FlintProject 0.1.0 専用です。コンポーネントやプロパティがない場合も件数を 0 として保存します。旧形式のプロジェクトは読み込めません。
 
 MSVC の Release は編集系ターゲットでサイズ最適化を有効にします。速度優先の比較には CMake で `-DFLINT_COMPACT_TOOLS=OFF` を指定します。
 
@@ -208,7 +210,7 @@ cmake --build --preset windows-debug --target Editor
 
 他の人に配布する ZIP には個人の下書きが入らないよう、`Recovery/` を含めないでください。`cmake --install` は下書きをコピーしません。
 
-プロジェクトにはシーンの有無、各オブジェクトの ID・名前・親子関係・コンポーネント名・Transform と選択位置を保存します。すべて形式 4.0.0 で保存し、追加コンポーネントと数値プロパティも保持します。Undo 履歴とドッキング配置は保存対象外です。
+プロジェクトにはシーンの有無、各オブジェクトの ID・名前・親子関係・コンポーネント名・Transform と選択位置を保存します。すべて形式 0.1.0 で保存し、追加コンポーネントと数値プロパティも保持します。Undo 履歴とドッキング配置は保存対象外です。
 
 開発時は [assets/editor/Workspace.ui](assets/editor/Workspace.ui) を直接読みます。実行ファイルの隣に `assets/editor/Workspace.ui` があれば、そちらが優先されます。
 UTF-8 で保存し、F5 で再読み込みします。選択・編集値・履歴は維持され、構文エラーの場合は行番号を表示して元の配置を維持します。

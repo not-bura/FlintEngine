@@ -1,4 +1,4 @@
-FlintProject 4.0.0 1 1 7
+FlintProject 0.1.0 1 1 7
 camera "Main Camera" "Camera" 0 0 0 0 0 0 0 0 0 1 1 1
 square "Blue Square" "Rectangle" 0 0 0 -4.2 0.1 0 0 0 0 4.4 4.4 1
 triangle "Orange Triangle" "Triangle" 0 0 0 0 0.75 0 0 0 0 5.8 5.7 1

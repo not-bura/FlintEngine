@@ -1,4 +1,4 @@
-FlintProject 4.0.0 1 1 3
+FlintProject 0.1.0 1 1 3
 camera "Main Camera" "Camera" 0 0 0 0 6 -12 20.054 0 0 1 1 1
 city "129 x 129 Instances" "Instance Grid" 0 0 0 0 0 0 0 0 0 19.2 10.8 1
 script "City" "Script City" 0 0 0 0 0 0 0 0 0 1 1 1

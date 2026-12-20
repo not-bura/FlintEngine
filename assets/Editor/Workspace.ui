@@ -12,6 +12,8 @@ div#workspace
                 @ command "save-project"
             menuitem "Save As..."
                 @ command "save-as"
+            menuitem "Build..."
+                @ command "build-project"
             menuitem "Close Project"
                 @ command "close-project"
             menuitem "Reload UI"

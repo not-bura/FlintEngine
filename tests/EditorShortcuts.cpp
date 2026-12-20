@@ -140,7 +140,7 @@ int main()
     }
     const auto _bindings = Path::FromUTF8(UTF8Text("Bindings.cfg"));
     const auto _stateFile = Path::FromUTF8(UTF8Text("Bindings.cfg.state"));
-    for (const auto* _invalid : { "FlintShortcuts3", "FlintShortcuts 4.1.0", "FlintShortcuts 4.0.1" })
+    for (const auto* _invalid : { "FlintShortcuts3", "FlintShortcuts 0.2.0", "FlintShortcuts 0.1.1" })
     {
         _storage.Write(_bindings, UTF8Text(_invalid), true);
         try
@@ -152,8 +152,8 @@ int main()
         {
         }
     }
-    _storage.Write(_bindings, UTF8Text("FlintShortcuts 4.0.0\nbind save-project Ctrl+S\n"), true);
-    _storage.Write(_stateFile, UTF8Text("FlintShortcutUser 2.0.1"), true);
+    _storage.Write(_bindings, UTF8Text("FlintShortcuts 0.1.0\nbind save-project Ctrl+S\n"), true);
+    _storage.Write(_stateFile, UTF8Text("FlintShortcutUser 0.1.1"), true);
     try
     {
         Shortcuts(_storage).Initialize(_bindings, _editor);
@@ -162,13 +162,13 @@ int main()
     catch (const std::runtime_error&)
     {
     }
-    _storage.Write(_stateFile, UTF8Text("FlintShortcutUser 2.0.0\n"), true);
+    _storage.Write(_stateFile, UTF8Text("FlintShortcutUser 0.1.0\n"), true);
     Shortcuts _multi(_storage);
     _multi.Initialize(_bindings, _editor);
     const UTF8Text _triple("Ctrl+Alt+Shift+K"), _original("Ctrl+S");
     _multi.EditKey(Personal, _save, 1, _triple);
     const auto _delta = _storage.Read(_bindings);
-    if (!_delta.View().starts_with("FlintShortcuts 4.0.0\n") || _delta.View().find("Ctrl+S") != std::string_view::npos ||
+    if (!_delta.View().starts_with("FlintShortcuts 0.1.0\n") || _delta.View().find("Ctrl+S") != std::string_view::npos ||
         _delta.View().find("add save-project Ctrl+Alt+Shift+K") == std::string_view::npos)
     {
         return 28;

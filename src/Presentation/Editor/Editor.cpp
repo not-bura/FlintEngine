@@ -790,6 +790,40 @@ namespace FlintEngine::Editor
             {
                 return;
             }
+            if (action == Action::BuildProject)
+            {
+                if (project->File().Empty() || project->Dirty())
+                {
+                    if (MessageBoxW(mainWindow, L"Save the current project before building?", L"Build",
+                                    MB_OKCANCEL | MB_ICONQUESTION) != IDOK)
+                    {
+                        return;
+                    }
+                    ProjectCommand(Action::SaveProject);
+                    if (project->File().Empty() || project->Dirty())
+                    {
+                        return;
+                    }
+                }
+
+                const auto _scene = std::filesystem::absolute(project->File().Native());
+                wchar_t _system[MAX_PATH]{};
+                GetSystemDirectoryW(_system, MAX_PATH);
+                const auto _shell = std::wstring(_system) + L"\\WindowsPowerShell\\v1.0\\powershell.exe";
+                std::wstring _command = L"powershell.exe -NoProfile -STA -ExecutionPolicy Bypass "
+                                        L"-File tools/BuildProject.ps1 -CMake \"" FLINT_CMAKE L"\" -Scene \"" +
+                                        _scene.wstring() + L"\"";
+                STARTUPINFOW _startup{ sizeof(STARTUPINFOW) };
+                PROCESS_INFORMATION _info{};
+                if (!CreateProcessW(_shell.c_str(), _command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW,
+                                    nullptr, FLINT_ROOT, &_startup, &_info))
+                {
+                    throw std::runtime_error("Could not open Build window.");
+                }
+                CloseHandle(_info.hThread);
+                CloseHandle(_info.hProcess);
+                return;
+            }
             if (action == Action::CloseProject)
             {
                 project->Close();
@@ -1109,7 +1143,7 @@ namespace FlintEngine::Editor
             HideMenu();
             if (command.action == Action::NewProject || command.action == Action::OpenProject ||
                 command.action == Action::SaveProject || command.action == Action::SaveAs ||
-                command.action == Action::CloseProject)
+                command.action == Action::BuildProject || command.action == Action::CloseProject)
             {
                 try
                 {

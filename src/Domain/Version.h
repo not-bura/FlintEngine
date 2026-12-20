@@ -107,15 +107,15 @@ namespace FlintEngine
 
     static_assert(sizeof(Version) == 8);
 // Native exports also need these components as C identifier tokens.
-#define FLINT_NATIVE_MAJOR 5
-#define FLINT_NATIVE_MINOR 0
+#define FLINT_NATIVE_MAJOR 0
+#define FLINT_NATIVE_MINOR 1
 #define FLINT_NATIVE_PATCH 0
     inline constexpr Version NativeVersion{ FLINT_NATIVE_MAJOR, FLINT_NATIVE_MINOR, FLINT_NATIVE_PATCH };
     inline constexpr Version EngineVersion{ 0, 1, 0 };
-    inline constexpr Version ScriptVersion{ 4, 0, 0 };
-    inline constexpr Version AssemblyVersion{ 5, 0, 0 };
-    inline constexpr Version ProjectVersion{ 4, 0, 0 };
-    inline constexpr Version SceneReportVersion{ 2, 0, 0 };
-    inline constexpr Version ShortcutsVersion{ 4, 0, 0 };
-    inline constexpr Version ShortcutUserVersion{ 2, 0, 0 };
+    inline constexpr Version ScriptVersion{ 0, 1, 0 };
+    inline constexpr Version AssemblyVersion{ 0, 1, 0 };
+    inline constexpr Version ProjectVersion{ 0, 1, 0 };
+    inline constexpr Version SceneReportVersion{ 0, 1, 0 };
+    inline constexpr Version ShortcutsVersion{ 0, 1, 0 };
+    inline constexpr Version ShortcutUserVersion{ 0, 1, 0 };
 }

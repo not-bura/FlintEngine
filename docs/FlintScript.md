@@ -1,4 +1,4 @@
-# FlintScript 4.0.0
+# FlintScript 0.1.0
 
 [Scene の型付き API](ScenePrograms.md) は Editor と Scene Player で使用する。以下は Windows x64 の 2D Player の手順。Visual Studio の Developer PowerShell でリポジトリ直下から実行する。
 
@@ -64,11 +64,11 @@ F5 で依存を含めて読み直す。同一ファイル内では定義済み�
 数値は単精度。演算子は + - * / < > ==、数値の組み込み関数は sin、cos、mod。読み書き可能な float のシーンフィールドには += と -= も使える。
 各関数は末尾に return が必要。再帰、構造体の一括代入、ネストした構造体は未対応。
 
-## .fassembly 形式 5.0.0
+## .fassembly 形式 0.1.0
 
 開発中は現行形式のみを読み込む。旧版の .fassembly とネイティブライブラリは依存先も含めてソースから再ビルドする。公開関数の ABI は float 1引数、float 戻り値に固定し、ソースで宣言した bool と列挙型は数値として渡す。型注釈を省略すると float になる。
 依存モジュールの個別バージョンは管理しない。Windows x64、リトルエンディアン。
-バージョンは上位から Major 16 ビット、Minor 16 ビット、Patch 32 ビット。5.0.0 の先頭 8 バイトは `00 00 00 00 00 00 05 00`。ローダーは全 64 ビットの一致を確認してから import を解決する。言語、アセンブリ、ネイティブ ABI は独立して更新する。
+バージョンは上位から Major 16 ビット、Minor 16 ビット、Patch 32 ビット。0.1.0 の先頭 8 バイトは `00 00 00 00 01 00 00 00`。ローダーは全 64 ビットの一致を確認してから import を解決する。言語、アセンブリ、ネイティブ ABI は独立して更新する。
 
 名前は1バイトの長さと ASCII 識別子。以下の順で格納する。
 
@@ -182,10 +182,10 @@ CMake はこれを MSVC で GameNative.dll に変換する。Player は起動時
 配布は player.exe、main.flint、GameNative.dll の3点。依存アセンブリを変更したら DLL も再ビルドする。
 実行中の F5 更新と命令数の監視は VM 専用。AOT で無限ループは停止しない。
 
-ネイティブ ABI 5.0.0 では関数名に `vMajor_Minor_Patch` を含める。DLL の C ABI には各関数名に対して次の2種類のエクスポートがある。
+ネイティブ ABI 0.1.0 では関数名に `vMajor_Minor_Patch` を含める。DLL の C ABI には各関数名に対して次の2種類のエクスポートがある。
 
-- float Flint_v5_0_0_Name(float x)
-- void FlintBatch_v5_0_0_Name(float* data, unsigned count)
+- float Flint_v0_1_0_Name(float x)
+- void FlintBatch_v0_1_0_Name(float* data, unsigned count)
 
 後者は配列の各要素を独立に変換し、同じ配列に書き戻す。
 /arch:AVX2 を指定してコンパイルした場合、四則演算と対応する関数呼び出しで構成された処理は

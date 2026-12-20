@@ -1,0 +1,6 @@
+FlintProject 0.1.0 1 1 5
+camera "Main Camera" "Camera" 0 0 0 0 0 -10 0 0 0 1 1 1
+square "Blue Square" "Rectangle" 0 0 0 -4.2 0.1 0 0 0 0 4.4 4.4 1
+triangle "Orange Triangle" "Triangle" 0 0 0 0 0.75 0 0 0 0 5.8 5.7 1
+circle "Mint Circle" "Circle" 0 0 0 3.2 0.1 0 0 0 0 4.6 4.6 1
+script "Shapes2D" "Script Shapes2D" 0 0 0 0 0 0 0 0 0 1 1 1
