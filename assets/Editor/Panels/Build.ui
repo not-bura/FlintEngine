@@ -1,0 +1,40 @@
+row
+    @ height 32px
+    @ background #272f3a
+    label "Build Settings"
+        @ color #7adbe5
+    button#buildStart "Build"
+        @ width 120px
+        @ background #205563
+row
+    @ height 30px
+    label "Platform"
+        @ width 128px
+    button#buildPlatform "Windows x64"
+        @ background #34414e
+row
+    @ height 30px
+    label "Graphics API"
+        @ width 128px
+    button#buildGraphics "Vulkan"
+        @ background #34414e
+row
+    @ height 30px
+    label "Player"
+        @ width 128px
+    button#buildProfile "Scene"
+        @ background #34414e
+row
+    @ height 30px
+    label "FlintScript"
+        @ width 128px
+    button#buildMode "Interpreter"
+        @ background #34414e
+label#buildHint "Click a setting to cycle options."
+    @ height 26px
+    @ color #a7b2c2
+label#buildOutput "Output"
+    @ height 26px
+label#buildStatus "Ready"
+    @ height 26px
+    @ color #7adbe5

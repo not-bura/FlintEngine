@@ -1,6 +1,8 @@
 #include "Presentation/Scene/SceneView.h"
 #include "Infrastructure/IO/TextFile.h"
 #include <cmath>
+#include <fstream>
+#include <iterator>
 
 using namespace FlintEngine;
 
@@ -11,14 +13,17 @@ int main()
     _source.Write()[0].transform.rotation.Y = 10;
     const auto _root = IO::ExecutableDirectory();
     Runtime::SceneProgram _program(_source, _root.Native() / "Scenes");
-    const auto _update = _program.BindContext("UpdateEntity");
+    std::ifstream _file(_root.Native() / "Scenes" / "Cube.fassembly", std::ios::binary);
+    const Runtime::SceneProgram _embedded(Script::Assembly::FromBytes(
+        std::string(std::istreambuf_iterator<char>(_file), std::istreambuf_iterator<char>())));
+    const auto _update = _embedded.BindContext("UpdateEntity");
     const auto _key = _program.BindContext("OnKey");
     if (!_update || !_key)
     {
         return 1;
     }
     Presentation::SceneView _view{ _source };
-    _view.Sync(_program);
+    _view.Sync(_embedded);
     _view.Animate(_update, 1, 0.01f, {});
     if (std::abs(_view.Pose(0).rotation.Y - 67.29578f) > 0.001f || _view.Pose(1).rotation.Y != 0 ||
         _source.Read()[0].transform.rotation.Y != 10)

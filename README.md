@@ -44,16 +44,20 @@ flint> exit
 
 ### Player の配布
 
-開発環境の Editor では File → Build... から現在のプロジェクトを Windows x64 向けにビルドできます。変更があれば保存し、Scene または 2D を選んで Build を押します。Release 版の `player.exe`、`main.flint`、ビルドログは `out/dist/<プロジェクト名>/<構成>/` に出力されます。同名のプロジェクトは出力先を共有します。ビルドにはソースツリーと Windows のビルド環境が必要です。
+File → Build... でドッキング可能な Build パネルを開きます。各設定をクリックして切り替え、Build で保存済みのプロジェクトをビルドします。出力先は `out/dist/<プロジェクト名>/<Player>/<モード>/` です。同名のプロジェクトは出力先を共有します。ソースツリーと各プラットフォームのビルド環境が必要です。
+
+- Windows x64 は Release 版です。Graphics API は Vulkan が既定です。クリックすると DirectX 11 と OpenGL 4.5 に切り替わり、出力先の末尾に `DirectX` または `OpenGL` が付きます。プロジェクトの `Shaders/flat.fshader` と `Shaders/mesh.fshader` を自動変換します。[環境別のビルド手順と対応範囲](docs/FShader.md) を参照してください。Scene は Interpreter と JIT、2D はさらに Off と AOT を選べます。2D のスクリプトには同じフォルダの Game.fscript と BackgroundBlue が必要です。AOT は信頼できるコードにのみ使用してください。
+- Android は現在のプロジェクトを assets/main.flint として Debug APK に含め、OpenGL ES 3.0 で 2D と 3D を描画します。シーンの更新には Interpreter、数値関数のみなら AOT、スクリプトなしなら Off を選べます。初回の SDK セットアップは事前に済ませてください。
+- macOS は Mac 上の CMake ビルドで Metal 用シェーダーと Player.app を生成します。
 
 既定の `2D` は Rectangle、Triangle、Circle と Camera を描画します。
-それ以外の要素は読み飛ばし、描画できる図形がない場合はエラーになります。2D 専用の描画モジュールは 3D 用シェーダーを含みません。
-`Scene` は [FlintScript によるシーンの一括ビルド](docs/ScenePrograms.md) に対応します。両構成とも Windows x64 と Vulkan が必要です。
+それ以外の要素は読み飛ばし、描画できる図形がない場合はエラーになります。Vulkan の 2D 専用描画モジュールは 3D 用シェーダーを含みません。
+`Scene` は [FlintScript によるシーンの一括ビルド](docs/ScenePrograms.md) に対応します。Windows 版で Vulkan を選択した場合は Vulkan 1.3 が必要です。
 
 ```powershell
 ./Setup.ps1 -Build -App Player -Configuration Release
-./out/build/windows-x64/player/Release/player.exe
-cmake --install out/build/windows-x64 --config Release --component Player --prefix out/dist/player
+./out/build/windows-x64/obj/player/Release/player.exe
+cmake --install out/build/windows-x64/obj --config Release --component Player --prefix out/dist/player
 ```
 
 配布時は `player.exe` と `main.flint` に加え、Scene 構成では `Scenes` フォルダも含めます。初期シーンは Shapes2D です。
@@ -136,8 +140,8 @@ Editor では Workspace.ui の @ command に ID を指定します。既存の�
 
 ### 編集処理の計測
 
-`cmake --build out/build/windows-x64 --config Release --target EditorBenchmark` で計測用ターゲットをビルドし、
-`./out/build/windows-x64/tests/Release/EditorBenchmark.exe` を実行します。各列は 1 回あたりの平均時間（µs）です。
+`cmake --build out/build/windows-x64/obj --config Release --target EditorBenchmark` で計測用ターゲットをビルドし、
+`./out/build/windows-x64/obj/tests/Release/EditorBenchmark.exe` を実行します。各列は 1 回あたりの平均時間（µs）です。
 
 1. ウィンドウ幅を変えたワークスペースの再配置
 2. 128 オブジェクトのシーンをメモリ上のテキストから検証・復元
@@ -186,7 +190,7 @@ Editor では Workspace.ui の @ command に ID を指定します。既存の�
 
 再生中の Hierarchy と Inspector は再生用のシーンを編集します。**Stop で再生中の変更を破棄し、再生前の編集状態と Undo 履歴に戻ります。** 保存と下書きの対象は再生前の編集データです。Android の実機版は従来の Gradle ビルドを使います。
 
-単体実行も必要なら `./Setup.ps1 -Build -Samples` で `Samples.exe` を追加します。例として `./out/build/windows-x64/samples/Release/Samples.exe ./projects/StudioPBR/StudioPBR.flint` を実行します。
+単体実行も必要なら `./Setup.ps1 -Build -Samples` で `Samples.exe` を追加します。例として `./out/build/windows-x64/obj/samples/Release/Samples.exe ./projects/StudioPBR/StudioPBR.flint` を実行します。
 
 ```powershell
 cmake --preset windows-x64
@@ -405,7 +409,7 @@ Windows 版のビルド定義はリポジトリ直下の `CMakeLists.txt` で管
 ./Setup.ps1 -Target Windows -Build
 ~~~
 
-Visual Studio では生成された `out/build/windows-x64/FlintEngine.slnx` を開きます。`-Build` を省くとソリューションの生成まで行います。リポジトリを「フォルダーを開く」で開き、CMake プリセットを選択して開発することもできます。
+Visual Studio では生成された `out/build/windows-x64/FlintEngine.slnx` を開きます。テストやベンチマークを含む全ターゲットを見る場合は `obj/FlintEngine.slnx` を使います。`.vcxproj` は CMake が生成するため、ターゲットやソースの変更は CMakeLists.txt または cmake/ 配下で行います。`-Build` を省くとソリューションの生成まで行います。リポジトリを「フォルダーを開く」で開き、CMake プリセットを選択して開発することもできます。
 
 - 共通ライブラリと両アプリは [CMakeLists.txt](CMakeLists.txt)、描画とシェーダー生成は [cmake/Vulkan.cmake](cmake/Vulkan.cmake)、テストは [tests/CMakeLists.txt](tests/CMakeLists.txt) に定義します。
 - Editor と CLI は `FlintWorkspace` を共有します。Win32 のウィンドウ管理は `FlintEditorWindow`、UI の描画データ生成は `FlintEditorRenderer` が担当します。CLI 単独では `-DFLINT_BUILD_EDITOR=OFF -DFLINT_BUILD_SAMPLES=OFF -DBUILD_TESTING=OFF` を指定します。Visual Studio の起動プロジェクトは Editor です。
@@ -419,10 +423,10 @@ cmake --build --preset windows-debug
 ctest --preset windows-debug
 cmake --build --preset windows-release
 ctest --preset windows-release
-cmake --install out/build/windows-x64 --config Release --prefix out/build/package
+cmake --install out/build/windows-x64/obj --config Release --prefix out/build/package
 ~~~
 
-`out/build/windows-x64/` 配下で、アプリは `bin/<構成>/`、静的ライブラリは `lib/<構成>/`、テストは `tests/<構成>/`、サンプルは `samples/<構成>/` に分けます。`cmake --install` は両アプリと UI 定義だけを指定先にまとめます。CTest は `-DBUILD_TESTING=OFF` で除外できます。Android の APK は Gradle から `android/CMakeLists.txt` を使います。
+`out/build/windows-x64/` 配下で、Editor と CLI は `bin/<構成>/` に出力します。Visual Studio のプロジェクトファイル、CMake の生成物、ライブラリ、テスト、Player、サンプルは `obj/` にまとめます。`cmake --install` は両アプリと UI 定義だけを指定先にまとめます。CTest は `-DBUILD_TESTING=OFF` で除外できます。Android の APK は Gradle から `android/CMakeLists.txt` を使います。
 
 Ninja を使う場合は、セットアップ後に x64 の開発者用 PowerShell で次を実行します。日本語版 MSVC のヘッダー依存情報を正しく認識できるよう、構成とビルドは UTF-8 のシェルで行います。すでに別のコードページで構成した場合は、初回のみ `cmake --fresh --preset windows-ninja` で再構成してください。
 
@@ -456,12 +460,12 @@ DirectX や OpenGL を追加する場合は `Surface` を実装し、[Windows �
 
 ```powershell
 ./Setup.ps1 -Build -Samples
-./out/build/windows-x64/samples/Debug/Samples.exe
+./out/build/windows-x64/obj/samples/Debug/Samples.exe
 ```
 
 Windows x64、Visual Studio (v145)、Vulkan SDK、Dynamic Rendering 対応の Vulkan 1.3 GPU と描画・Compute・表示を兼ねるキュー を使用します。
 Visual Studio からも `External/Vulkan/1.4.370.0` を参照します。
-`-DFLINT_BUILD_SAMPLES=ON` で有効にした Samples をビルドすると、glslc が shader/ の GLSL をコンパイルして実行ファイルに埋め込みます。
+2D と 3D メッシュの描画では [FShader](docs/FShader.md) を使います。`shader/flat.fshader` と `shader/mesh.fshader` を編集すると、次のビルドで対象プラットフォームのシェーダーが再生成されます。Windows は glslc で SPIR-V に変換し、Android は GLSL ES を埋め込みます。`FlintShaderExport` ターゲットで DirectX 向け HLSL、デスクトップ OpenGL 向け GLSL、Metal 向け MSL も生成できます。
 
 ## サンプルと起動処理
 
@@ -479,7 +483,7 @@ Android SDK 35、NDK 27.0.12077973、CMake 3.22.1 を使います。APK は `and
 
 Android 8.0 以降が対象です。`AndroidEntry.cpp` の android_main からアプリを呼び出します。起動直後には描画面がない場合があります。`Window::Run` は Activity が再開済みで描画面がある間だけフレームを実行します。`NativeHandle()` の ANativeWindow* は OS から借りたもので、フレームごとに取得してください。
 
-Android では `projects/Android/Game.fscript` が画面の帯と色を指定します。Windows ホストで fscript をビルドして C++ を生成し、NDK でコンパイルします。
+Setup.ps1 からの Android ビルドは既定で `projects/Android/Android.flint` と同じフォルダの `Game.fscript` を使用します。Windows ホストで fscript をビルドして C++ を生成し、NDK でコンパイルします。
 
 ### Windows Vulkan サンプル
 

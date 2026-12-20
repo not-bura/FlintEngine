@@ -14,6 +14,7 @@
 #include <windowsx.h>
 #include <commdlg.h>
 #include <dwmapi.h>
+#include "PackagePanel.h"
 
 namespace FlintEngine::Editor
 {
@@ -28,6 +29,7 @@ namespace FlintEngine::Editor
         std::shared_ptr<Panels> panels = std::make_shared<Panels>();
         FlintEngine::IO::ProjectFiles files;
         Shortcuts shortcuts{ files };
+        PackagePanel packages;
         ShortcutPanel shortcutPanel{ shortcuts };
         std::unique_ptr<ProjectSession> project;
         std::unique_ptr<FlintEngine::Editor::Workspace> workspace;
@@ -40,6 +42,84 @@ namespace FlintEngine::Editor
         };
         std::vector<ProjectTab> projectTabs;
         std::unique_ptr<TextRasterizer> tabText;
+
+        struct BuildSettings
+        {
+            bool android = false;
+            bool simple = false;
+            ui4 graphics = 0;
+            ui4 androidMode = 0;
+            ui4 mode = 0;
+            HANDLE process = nullptr;
+            std::string status = "Ready";
+            std::string target;
+
+            ~BuildSettings()
+            {
+                if (process)
+                {
+                    CloseHandle(process);
+                }
+            }
+
+            std::string Graphics() const
+            {
+                constexpr const char* _apis[]{ "Vulkan", "DirectX", "OpenGL" };
+                return android ? "GLES" : _apis[graphics];
+            }
+
+            std::string Output() const
+            {
+                auto _path = Profile() + "/" + Mode();
+                if (!android && graphics)
+                {
+                    _path += "/" + Graphics();
+                }
+                return _path;
+            }
+
+            std::string Profile() const
+            {
+                return android ? "Android" : simple ? "2D" : "Scene";
+            }
+
+            std::string Mode() const
+            {
+                constexpr const char* _modes[]{ "Interpreter", "JIT", "AOT", "Off" };
+                return _modes[android ? androidMode : mode];
+            }
+
+            bool Change(std::string_view id)
+            {
+                if (id == "buildPlatform")
+                {
+                    android = !android;
+                }
+                else if (id == "buildGraphics" && !android)
+                {
+                    graphics = (graphics + 1) % 3;
+                }
+                else if (id == "buildProfile" && !android)
+                {
+                    simple = !simple;
+                    mode = simple ? 3 : 0;
+                }
+                else if (id == "buildMode" && android)
+                {
+                    androidMode = androidMode == 0 ? 2 : (androidMode + 1) % 4;
+                }
+                else if (id == "buildMode")
+                {
+                    mode = (mode + 1) % (simple ? 4 : 2);
+                }
+                else
+                {
+                    return false;
+                }
+                status = "Ready";
+                return true;
+            }
+        } build;
 
         HWND mainWindow{};
         std::shared_ptr<const Definition> definition;
@@ -211,10 +291,70 @@ namespace FlintEngine::Editor
             }
         }
 
+        void RefreshBuild(Tree& tree)
+        {
+            for (ui4 i = 0; i < definition->elements.size(); ++i)
+            {
+                const auto _id = definition->Get(definition->elements[i].id);
+                if (!_id.starts_with("build"))
+                {
+                    continue;
+                }
+                auto& _state = *tree.Resolve(tree.Handle({ i }));
+                const auto _set = [&](std::string text)
+                {
+                    _state.text = std::make_shared<const UTF8Text>(std::move(text));
+                };
+                if (_id == "buildStart")
+                {
+                    _set(build.process ? "Building..." : "Build");
+                }
+                else if (_id == "buildPlatform")
+                {
+                    _set(build.android ? "Android / Debug APK" : "Windows x64 / Release");
+                }
+                else if (_id == "buildGraphics")
+                {
+                    _set(build.android ? "OpenGL ES 3.0" : build.graphics == 1 ? "DirectX 11" : build.Graphics());
+                }
+                else if (_id == "buildProfile")
+                {
+                    _set(build.Profile());
+                }
+                else if (_id == "buildMode")
+                {
+                    _set(build.Mode());
+                }
+                else if (_id == "buildHint")
+                {
+                    _set(build.android ? "Android 2D + 3D / Interpreter for scene scripts, AOT for scalar scripts"
+                                       : build.simple ? "2D: Off / Interpreter / JIT / AOT (trusted Game.fscript only)"
+                                                      : "Click to switch platform, player or mode (Interpreter / JIT).");
+                }
+                else if (_id == "buildOutput")
+                {
+                    if (project && !project->File().Empty())
+                    {
+                        const auto _stem = project->File().Stem();
+                        _set("out/dist/" + std::string(_stem.View()) + "/" + build.Output());
+                    }
+                    else
+                    {
+                        _set("Save a project to choose the output folder.");
+                    }
+                }
+                else if (_id == "buildStatus")
+                {
+                    _set(build.status);
+                }
+            }
+        }
+
         void Arrange(HWND window, Workspace& view)
         {
             RECT _rect{};
             GetClientRect(window, &_rect);
+            RefreshBuild(view.tree);
             view.Arrange({ 0, 0, static_cast<si4>(_rect.right), static_cast<si4>(_rect.bottom) });
             if (window == mainWindow)
             {
@@ -281,7 +421,7 @@ namespace FlintEngine::Editor
                 return false;
             }
             const auto _id = definition->Get(definition->elements[workspace->docking.TypeOf(panel).value].id);
-            return _id == "shortcuts" || _id == "layout" || _id == "package";
+            return _id == "shortcuts" || _id == "layout" || _id == "package" || _id == "build";
         }
 
         void HideTools()
@@ -792,6 +932,10 @@ namespace FlintEngine::Editor
             }
             if (action == Action::BuildProject)
             {
+                if (build.process)
+                {
+                    return;
+                }
                 if (project->File().Empty() || project->Dirty())
                 {
                     if (MessageBoxW(mainWindow, L"Save the current project before building?", L"Build",
@@ -807,21 +951,27 @@ namespace FlintEngine::Editor
                 }
 
                 const auto _scene = std::filesystem::absolute(project->File().Native());
+                const auto _options = build.Profile() + " -Mode " + build.Mode() + " -GraphicsAPI " + build.Graphics();
                 wchar_t _system[MAX_PATH]{};
                 GetSystemDirectoryW(_system, MAX_PATH);
                 const auto _shell = std::wstring(_system) + L"\\WindowsPowerShell\\v1.0\\powershell.exe";
-                std::wstring _command = L"powershell.exe -NoProfile -STA -ExecutionPolicy Bypass "
+                std::wstring _command = L"powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass "
                                         L"-File tools/BuildProject.ps1 -CMake \"" FLINT_CMAKE L"\" -Scene \"" +
-                                        _scene.wstring() + L"\"";
+                                        _scene.wstring() + L"\" -PlayerProfile " +
+                                        std::wstring(_options.begin(), _options.end());
                 STARTUPINFOW _startup{ sizeof(STARTUPINFOW) };
                 PROCESS_INFORMATION _info{};
                 if (!CreateProcessW(_shell.c_str(), _command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW,
                                     nullptr, FLINT_ROOT, &_startup, &_info))
                 {
-                    throw std::runtime_error("Could not open Build window.");
+                    throw std::runtime_error("Could not start the build.");
                 }
                 CloseHandle(_info.hThread);
-                CloseHandle(_info.hProcess);
+                build.process = _info.hProcess;
+                const auto _stem = project->File().Stem();
+                build.target = std::string(_stem.View()) + " / " + build.Profile() + " / " + build.Graphics() + " / " + build.Mode();
+                build.status = "Building " + build.target + "...";
+                SetTimer(mainWindow, 4, 250, nullptr);
                 return;
             }
             if (action == Action::CloseProject)
@@ -2095,6 +2245,31 @@ namespace FlintEngine::Editor
                 {
                     return 0;
                 }
+                const auto _control = definition->Get(definition->elements[_hit.index.value].id);
+                if (message == WM_LBUTTONDOWN && _control.starts_with("pkg"))
+                {
+                    packages.Sync(project ? project->File() : Path{});
+                    if (_control == "pkgRows")
+                    {
+                        packages.Select(_content.tree.BoundsOf("pkgRows"), _y);
+                    }
+                    else
+                    {
+                        packages.Press(window, _control);
+                    }
+                    UpdateViews();
+                    return 0;
+                }
+                if (message == WM_LBUTTONDOWN && !build.process && build.Change(_control))
+                {
+                    UpdateViews();
+                    return 0;
+                }
+                if (message == WM_LBUTTONDOWN && _control == "buildStart")
+                {
+                    Dispatch({ Action::BuildProject });
+                    return 0;
+                }
                 if (message != WM_LBUTTONDOWN ||
                     (!_content.panels->Press(_content.tree, _x, _y, playback.Current(session)) &&
                      !_content.history.Seek(_x, _y, playback.Current(session)) &&
@@ -2137,6 +2312,11 @@ namespace FlintEngine::Editor
                             _caption.renderer = CreateWindowRenderer(window);
                         }
                         _view->Emit(_caption.commands, &shortcutPanel);
+                        if (_view->tree.BoundsOf("pkgRows").height > 0)
+                        {
+                            packages.Sync(project ? project->File() : Path{});
+                            packages.Emit(_caption.commands, _view->tree);
+                        }
                         if (!_float)
                         {
                             EmitProjects(_caption.commands, _view->tree);
@@ -2162,6 +2342,20 @@ namespace FlintEngine::Editor
                 return 0;
             }
             case WM_TIMER:
+                if (window == mainWindow && key == 4 && build.process)
+                {
+                    if (WaitForSingleObject(build.process, 0) == WAIT_OBJECT_0)
+                    {
+                        DWORD _code = 1;
+                        GetExitCodeProcess(build.process, &_code);
+                        CloseHandle(build.process);
+                        build.process = nullptr;
+                        KillTimer(mainWindow, 4);
+                        build.status = build.target + (_code == 0 ? " succeeded." : " failed. Check build.log.");
+                        UpdateViews();
+                    }
+                    return 0;
+                }
                 if (window == mainWindow && key == 3)
                 {
                     if (!panels->Shells().Current())

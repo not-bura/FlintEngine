@@ -30,6 +30,16 @@ namespace FlintEngine::Runtime
         Matrix3x3 View(si4 width, si4 height) const;
 
     public:
+        template<class Visitor>
+        void VisitShapes(si4 width, si4 height, Visitor visit) const
+        {
+            const auto _view = View(width, height);
+            for (const auto& instance : m_instances)
+            {
+                visit(instance.shape, instance.slot, _view * instance.model);
+            }
+        }
+
         Scene2D() = default;
         explicit Scene2D(std::span<const SceneObject> objects);
         void Sync(std::span<const SceneObject> objects, const WorldTransforms& transforms);

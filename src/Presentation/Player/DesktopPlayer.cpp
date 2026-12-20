@@ -1,0 +1,69 @@
+#include "Player.h"
+#include "PlayerScene.h"
+#include "Infrastructure/IO/TextFile.h"
+#include "Script/NativeApi.h"
+#include <iostream>
+#ifdef FLINT_SCRIPT_AOT
+extern "C" __declspec(dllimport) float FLINT_SCRIPT_EXPORT(BackgroundBlue)(float);
+#endif
+
+namespace FlintEngine
+{
+    using namespace Presentation;
+
+    int Play(Window& window, Runtime::SceneData scene, bool smoke)
+    {
+        try
+        {
+            Runtime::SceneProgram _program;
+#ifdef FLINT_ONLY_2D
+            if (!Runtime::Scene2D(scene.objects).Count())
+            {
+                throw std::runtime_error("This player requires a scene with 2D shapes.");
+            }
+#endif
+#ifdef FLINT_PLAYER_ASSEMBLY
+            const auto _root = IO::ExecutableDirectory();
+            const auto _game = _root.Native() / "Game.fassembly";
+            if (std::filesystem::is_regular_file(_game))
+            {
+                _program = Runtime::SceneProgram(Script::Assembly::Load(_game));
+            }
+            else
+            {
+                _program = Runtime::SceneProgram(Runtime::SceneObjects(scene.objects), _root.Native() / "Scenes");
+            }
+#endif
+            PlayerScene _scene(std::move(scene), std::move(_program));
+            const auto _handle = window.NativeHandle();
+            const auto _render = CreatePlayerRenderer(_handle);
+            const auto _start = GetTickCount64();
+            const auto _frame = [&]()
+            {
+                RECT _area{};
+                GetClientRect(_handle, &_area);
+                if (_area.right <= 0 || _area.bottom <= 0)
+                {
+                    return;
+                }
+                const sf4 _seconds = (GetTickCount64() - _start) * 0.001f;
+                auto& _data = _scene.Frame(_area.right, _area.bottom, _seconds);
+#ifdef FLINT_SCRIPT_AOT
+                _data.blue = FLINT_SCRIPT_EXPORT(BackgroundBlue)(_seconds);
+#endif
+                _render(_data, _area.right, _area.bottom);
+            };
+            if (smoke)
+            {
+                _frame();
+                return 0;
+            }
+            return window.Run(_frame);
+        }
+        catch (const std::exception& error)
+        {
+            std::cerr << error.what() << '\n';
+            throw;
+        }
+    }
+}

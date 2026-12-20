@@ -8,6 +8,7 @@
 #include <optional>
 #elif defined(__ANDROID__)
 #include <android/native_window.h>
+#include <android/asset_manager.h>
 struct android_app;
 #endif
 
@@ -40,6 +41,8 @@ namespace FlintEngine
 #elif defined(__ANDROID__)
         explicit Window(android_app& app);
         ANativeWindow* NativeHandle() const noexcept;
+        AAssetManager* Assets() const noexcept;
+        std::function<void()> onSurfaceLost;
 
     private:
         android_app& m_app;

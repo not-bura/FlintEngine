@@ -105,6 +105,7 @@ namespace FlintEngine::Script
     {
     public:
         static void Package(const std::filesystem::path& path, const std::filesystem::path& destination);
+        static Assembly FromBytes(std::string bytes);
         static Assembly Load(const std::filesystem::path& path);
         const Function* Lookup(std::string_view name) const;
         const Function& Find(std::string_view name) const;

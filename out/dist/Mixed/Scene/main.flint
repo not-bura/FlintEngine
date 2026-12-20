@@ -1,0 +1,8 @@
+FlintProject 0.1.0 1 1 7
+camera "Main Camera" "Camera" 0 0 0 0 0 0 0 0 0 1 1 1
+square "Blue Square" "Rectangle" 0 0 0 -4.2 0.1 0 0 0 0 4.4 4.4 1
+triangle "Orange Triangle" "Triangle" 0 0 0 0 0.75 0 0 0 0 5.8 5.7 1
+circle "Mint Circle" "Circle" 0 0 0 3.2 0.1 0 0 0 0 4.6 4.6 1
+floor "Ground" "Floor" 0 0 0 0 -1.8 7 0 0 0 10 0.2 10
+cube "Rotating Cube" "Cube" 0 0 0 0 0 5 0 0 0 2 2 2
+script "Mixed" "Script Mixed" 0 0 0 0 0 0 0 0 0 1 1 1

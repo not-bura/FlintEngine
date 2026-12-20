@@ -31,6 +31,9 @@ add_custom_target(ScenePrograms DEPENDS ${scene_modules})
 
 function(flint_scene_library target directory)
     set(destination "${CMAKE_BINARY_DIR}/${directory}/$<CONFIG>/Scenes")
+    if(directory STREQUAL "bin")
+        set(destination "${flint_output_dir}/bin/$<CONFIG>/Scenes")
+    endif()
     if(NOT TARGET ${directory}Programs)
         add_custom_target(${directory}Programs
             COMMAND ${CMAKE_COMMAND} -E make_directory "${destination}"
@@ -43,6 +46,12 @@ endfunction()
 function(flint_player_program)
     get_filename_component(folder "${FLINT_PLAYER_SCENE}" DIRECTORY)
     get_filename_component(module "${folder}" NAME)
+    # The scene's Script component identifies the module even when its directory was renamed.
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${FLINT_PLAYER_SCENE}")
+    file(READ "${FLINT_PLAYER_SCENE}" project_data)
+    if(project_data MATCHES "\"Script ([a-zA-Z0-9_]+)\"")
+        set(module "${CMAKE_MATCH_1}")
+    endif()
     set(destination "${CMAKE_BINARY_DIR}/player/$<CONFIG>/Scenes")
     set(output "${destination}/${module}.fassembly")
     if(EXISTS "${folder}/Game.fscript")

@@ -27,8 +27,8 @@ player.exe  → FlintScene2D + FlintRendering2D             (2D)
 ## 配布と検証
 
 ```powershell
-cmake --install out/build/windows-x64 --config Release --component CLI --prefix out/dist/cli
-cmake --install out/build/windows-x64 --config Release --component Editor --prefix out/dist/editor
+cmake --install out/build/windows-x64/obj --config Release --component CLI --prefix out/dist/cli
+cmake --install out/build/windows-x64/obj --config Release --component Editor --prefix out/dist/editor
 ```
 
 両方を同じ場所に置く場合は --component を省略するとコマンドと UI ファイルを共有できます。配布物は新しいフォルダで計測します。実行ファイル、共通アセット、Editor 専用アセットの容量を分けて記録します。圧縮や外部化による exe の変化だけでは、総容量や起動時間への影響を判断できません。

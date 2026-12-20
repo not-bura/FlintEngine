@@ -175,6 +175,14 @@ int main()
         _click(125, 12);
         _click(125, 24 + row * 22 + 10);
     };
+    _click(20, 12);
+    _click(20, 24 + 4 * 22 + 10);
+    const auto _buildTool = OwnedPanel(_main, L"Build");
+    if (!_buildTool)
+    {
+        return 65;
+    }
+    SendMessageW(_buildTool, WM_CLOSE, 0, 0);
     _windowItem(3);
     const auto _layoutTool = OwnedPanel(_main, L"Layout");
     if (!_layoutTool)

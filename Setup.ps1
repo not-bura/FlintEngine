@@ -9,6 +9,8 @@ param(
     [string] $App = 'Both',
     [ValidateSet('2D', 'Scene')]
     [string] $PlayerProfile = '2D',
+    [ValidateSet('Vulkan', 'DirectX', 'OpenGL')]
+    [string] $GraphicsAPI = 'Vulkan',
     [switch] $Samples,
     [switch] $Test,
     [switch] $Build
@@ -56,7 +58,7 @@ function Expand-FlintVulkan($Package, $Destination) {
             # Update them together with the version and digest. Never run the installer.
             $parts = @(
                 @{ Offset = 34739490; Length = 944; Entry = 'Licenses\LICENSE.txt' }
-                @{ Offset = 34778972; Length = 171067028; Entry = 'Bin/glslc.exe' }
+                @{ Offset = 34778972; Length = 171067028; Entry = 'Bin/glslc.exe', 'Bin/spirv-cross.exe' }
                 @{ Offset = 251802071; Length = 2016613; Entry = 'Include' }
                 @{ Offset = 253818724; Length = 22927079; Entry = 'Lib/vulkan-1.lib' }
             )
@@ -71,7 +73,8 @@ function Expand-FlintVulkan($Package, $Destination) {
                     continue
                 }
                 [IO.File]::WriteAllBytes($archive, $bytes)
-                & $tar -xf $archive -C $root $part.Entry
+                $entries = @($part.Entry)
+                & $tar -xf $archive -C $root @entries
                 if ($LASTEXITCODE) { throw "Cannot extract $($part.Entry). Windows tar with 7z support is required." }
             }
         }
@@ -80,6 +83,11 @@ function Expand-FlintVulkan($Package, $Destination) {
         }
         & "$root\Bin\glslc.exe" --version
         if ($LASTEXITCODE) { throw 'Extracted glslc failed to start.' }
+        if (Test-Path -LiteralPath "$Destination\Bin\glslc.exe") {
+            # Older local SDK extractions only included glslc.
+            Copy-Item -LiteralPath "$root\Bin\spirv-cross.exe" -Destination "$Destination\Bin\spirv-cross.exe"
+            return
+        }
         if (Test-Path -LiteralPath $Destination) { throw "Destination already exists: $Destination" }
         New-Item -ItemType Directory -Force -Path (Split-Path $Destination) | Out-Null
         Move-Item -LiteralPath $root -Destination $Destination
@@ -110,7 +118,7 @@ function Initialize-FlintWindows {
     try {
         $preset = "windows-$($Configuration.ToLowerInvariant())"
         $enableSamples = if ($Samples) { 'ON' } else { 'OFF' }
-        & $cmake --preset windows-x64 "-DFLINT_BUILD_SAMPLES=$enableSamples" "-DFLINT_BUILD_EDITOR=$enableEditor" "-DFLINT_BUILD_PLAYER=$enablePlayer" "-DFLINT_PLAYER_PROFILE=$PlayerProfile" -DBUILD_TESTING=ON
+        & $cmake --preset windows-x64 "-DFLINT_BUILD_SAMPLES=$enableSamples" "-DFLINT_BUILD_EDITOR=$enableEditor" "-DFLINT_BUILD_PLAYER=$enablePlayer" "-DFLINT_PLAYER_PROFILE=$PlayerProfile" "-DFLINT_GRAPHICS_API=$GraphicsAPI" -DBUILD_TESTING=ON
         if ($LASTEXITCODE) { throw "CMake configure failed ($LASTEXITCODE)" }
         if ($Build -or $Test) {
             $options = @('--build', '--preset', $preset)
@@ -138,10 +146,13 @@ function Initialize-FlintWindows {
 function Initialize-FlintVulkan {
     $version = '1.4.370.0'
     $sdk = "$external\Vulkan\$version"
-    if (!(Test-Path -LiteralPath "$sdk\Bin\glslc.exe")) {
-        Write-Host 'LunarG Vulkan SDK: https://vulkan.lunarg.com/sdk/home'
-        if ((Read-Host 'Accept Vulkan SDK licenses and install files locally? [y/N]') -ne 'y') {
-            throw 'Vulkan setup cancelled.'
+    $installed = Test-Path -LiteralPath "$sdk\Bin\glslc.exe"
+    if (!$installed -or !(Test-Path -LiteralPath "$sdk\Bin\spirv-cross.exe")) {
+        if (!$installed) {
+            Write-Host 'LunarG Vulkan SDK: https://vulkan.lunarg.com/sdk/home'
+            if ((Read-Host 'Accept Vulkan SDK licenses and install files locally? [y/N]') -ne 'y') {
+                throw 'Vulkan setup cancelled.'
+            }
         }
         $name = "vulkansdk-windows-X64-$version.exe"
         $installer = "$external\$name"
@@ -153,7 +164,7 @@ function Initialize-FlintVulkan {
         if ((Get-FileHash $installer).Hash -ne $hash) { throw 'Vulkan SDK checksum mismatch.' }
         Expand-FlintVulkan $installer $sdk
     }
-    foreach ($file in 'Bin/glslc.exe', 'Include/vulkan/vulkan.hpp', 'Lib/vulkan-1.lib') {
+    foreach ($file in 'Bin/glslc.exe', 'Bin/spirv-cross.exe', 'Include/vulkan/vulkan.hpp', 'Lib/vulkan-1.lib') {
         if (!(Test-Path -LiteralPath "$sdk/$file")) {
             throw "Missing $sdk/$file."
         }
@@ -227,7 +238,7 @@ function Initialize-FlintAndroid {
         $hostBuild = "$PSScriptRoot/out/build/script-host"
         & $cmake -S $PSScriptRoot -B $hostBuild -A x64 -DFLINT_BUILD_EDITOR=OFF -DBUILD_TESTING=OFF
         if ($LASTEXITCODE) { throw 'Cannot configure the host script compiler' }
-        & $cmake --build $hostBuild --config Release --target fscript
+        & $cmake --build $hostBuild --config Release --target fscript fshader
         if ($LASTEXITCODE) { throw 'Cannot build the host script compiler' }
         & $gradle --no-daemon -p "$PSScriptRoot/android" "assemble$Configuration"
         if ($LASTEXITCODE) { throw "Gradle failed ($LASTEXITCODE)" }

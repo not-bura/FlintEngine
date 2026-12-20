@@ -2,12 +2,14 @@
 #ifdef TEXTURED
 layout(set = 0, binding = 0) uniform sampler2D baseColor;
 #endif
+#ifndef FLINT_SURFACE_INTERFACE
 layout(location = 0) in vec4 tint;
 layout(location = 1) in vec2 uv;
 layout(location = 2) in vec3 viewPosition;
 layout(location = 3) flat in vec3 surface;
 layout(location = 4) in vec3 viewNormal;
 layout(location = 0) out vec4 pixel;
+#endif
 #ifdef DEFERRED
 layout(location = 1) out vec4 surfaceData;
 #endif

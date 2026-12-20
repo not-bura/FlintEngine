@@ -4,6 +4,7 @@
 #include <cmath>
 #include <fstream>
 #include <set>
+#include <sstream>
 #include <stdexcept>
 
 namespace FlintEngine::Script
@@ -225,6 +226,11 @@ namespace FlintEngine::Script
             {
                 throw std::runtime_error("Missing assembly: " + path.string());
             }
+            return Decode(_file, path);
+        }
+
+        Assembly Decode(std::istream& _file, const std::filesystem::path& path)
+        {
             const auto _length = _file.tellg();
             Check(_length > 0 && _length <= static_cast<std::streamoff>(MaxBytes));
             m_bytes += static_cast<size>(_length);
@@ -243,6 +249,7 @@ namespace FlintEngine::Script
             Assembly _result;
             std::vector<std::shared_ptr<const Function>> _links;
             const int _imports = _file.get();
+            Check(!path.empty() || _imports == 0);
             for (int i = 0; i < _imports; ++i)
             {
                 const auto _module = Name(_file);
@@ -334,6 +341,13 @@ namespace FlintEngine::Script
         Loader _loader;
         _loader.Read(path);
         _loader.Package(destination);
+    }
+
+    Assembly Assembly::FromBytes(std::string bytes)
+    {
+        std::istringstream _stream(std::move(bytes), std::ios::binary);
+        _stream.seekg(0, std::ios::end);
+        return Loader{}.Decode(_stream, {});
     }
 
     Assembly Assembly::Load(const std::filesystem::path& path)

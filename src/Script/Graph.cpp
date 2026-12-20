@@ -1,6 +1,6 @@
 #include "Graph.h"
 #include "Domain/Type.h"
-#include <charconv>
+#include "ParseFloat.h"
 #include <cmath>
 #include <map>
 #include <sstream>
@@ -97,7 +97,7 @@ namespace FlintEngine::Script
                     sf4 _value{};
                     const auto _begin = _pins[0].data();
                     const auto _end = _begin + _pins[0].size();
-                    const auto _parse = std::from_chars(_begin, _end, _value);
+                    const auto _parse = ParseFloat(_begin, _end, _value);
                     Require(_parse.ec == std::errc{} && _parse.ptr == _end && std::isfinite(_value), id);
                     _expr = _pins[0];
                 }

@@ -2,6 +2,7 @@
 #include "Domain/Graphics/MaskVertex.h"
 #include "Domain/Math/Matrix3x3.h"
 #include "Domain/Type.h"
+#include <span>
 #include <vector>
 
 namespace FlintEngine
@@ -30,6 +31,14 @@ namespace FlintEngine
         void Quad(Point2D a, Point2D b, Point2D c, Point2D d, Color01 color);
 
     public:
+        std::span<const Vertex2D> Vertices() const noexcept
+        {
+            return m_vertices;
+        }
+        std::span<const ui4> Indices() const noexcept
+        {
+            return m_indices;
+        }
         void Clear() noexcept;
         void SetTransform(const Matrix3x3& transform);
         void ResetTransform() noexcept

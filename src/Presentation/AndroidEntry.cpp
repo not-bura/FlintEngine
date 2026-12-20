@@ -14,6 +14,11 @@ ANativeWindow* Window::NativeHandle() const noexcept
     return m_app.window;
 }
 
+AAssetManager* Window::Assets() const noexcept
+{
+    return m_app.activity->assetManager;
+}
+
 static bool Poll(android_app& app, si4 timeout)
 {
     void* _data = nullptr;
@@ -48,7 +53,18 @@ si4 Window::Run(const std::function<void()>& onFrame)
 extern "C" void android_main(android_app* app)
 {
     Window _window{ *app };
+    app->userData = &_window;
+    app->onAppCmd = [](android_app* source, int32_t command)
+    {
+        auto& _owner = *static_cast<Window*>(source->userData);
+        if (command == APP_CMD_TERM_WINDOW && _owner.onSurfaceLost)
+        {
+            _owner.onSurfaceLost();
+        }
+    };
     RunApplication(_window);
+    app->onAppCmd = nullptr;
+    app->userData = nullptr;
     if (!app->destroyRequested)
     {
         ANativeActivity_finish(app->activity);

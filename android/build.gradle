@@ -2,7 +2,30 @@ plugins {
     id 'com.android.application' version '8.7.3'
 }
 
+def sceneFile = file(System.getenv('FLINT_ANDROID_SCENE') ?: '../projects/Android/Android.flint')
+def gameScript = new File(sceneFile.parentFile, 'Game.fscript')
+def mode = System.getenv('FLINT_ANDROID_MODE') ?: 'AOT'
+def compileScript = gameScript.isFile() && mode == 'AOT'
+def bytecode = layout.buildDirectory.file('generated/flintScript/Game.fassembly')
+def compiler = file('../out/build/script-host/Release/fscript.exe')
+def compileScene = tasks.register('compileScene', Exec) {
+    inputs.files(gameScript, compiler)
+    outputs.file(bytecode)
+    doFirst { bytecode.get().asFile.parentFile.mkdirs() }
+    commandLine compiler, 'build', gameScript, bytecode.get().asFile
+}
+def sceneAssets = tasks.register('stageScene', Sync) {
+    if (gameScript.isFile() && mode == 'Interpreter') {
+        from(compileScene)
+    }
+    from(sceneFile) { rename { 'main.flint' } }
+    into(layout.buildDirectory.dir('generated/flintAssets'))
+}
+
 android {
+    sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/flintAssets'))
+    tasks.named('preBuild').configure { dependsOn(sceneAssets) }
+
     namespace 'org.flintengine.sample'
     compileSdk 35
     buildToolsVersion '35.0.0'
@@ -14,6 +37,12 @@ android {
         targetSdk 35
         versionCode 1
         versionName '1.0'
+        externalNativeBuild {
+            cmake {
+                arguments "-DFLINT_SHADER_DIR=" + new File(sceneFile.parentFile, 'Shaders').absolutePath.replace('\\', '/')
+                arguments "-DFLINT_GAME_SCRIPT=" + (compileScript ? gameScript.absolutePath.replace('\\', '/') : '')
+            }
+        }
     }
 
     externalNativeBuild {

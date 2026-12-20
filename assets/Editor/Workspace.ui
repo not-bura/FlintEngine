@@ -13,7 +13,7 @@ div#workspace
             menuitem "Save As..."
                 @ command "save-as"
             menuitem "Build..."
-                @ command "build-project"
+                @ command "show-build"
             menuitem "Close Project"
                 @ command "close-project"
             menuitem "Reload UI"
@@ -122,6 +122,8 @@ div#workspace
                         include "Panels/Layout.ui"
                     panel#package "Package"
                         include "Panels/Package.ui"
+                    panel#build "Build"
+                        include "Panels/Build.ui"
             tabs
                 panel#inspector "Inspector"
                     include "Panels/Inspector.ui"

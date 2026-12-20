@@ -20,6 +20,12 @@ namespace FlintEngine::Runtime
             return _fn && _fn->Required().named;
         }
         using Curve = std::function<sf4(sf4)>;
+        explicit SceneProgram(Script::Assembly assembly)
+            : m_name("Game")
+            , m_assembly(std::move(assembly))
+        {
+        }
+        SceneProgram() = default;
         static std::string Module(const SceneObjects& source);
         SceneProgram(const SceneObjects& source, const std::filesystem::path& library);
         bool Matches(const SceneObjects& source) const;

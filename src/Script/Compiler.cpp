@@ -3,7 +3,7 @@
 #include "Jit.h"
 #include "Graph.h"
 #include <bit>
-#include <charconv>
+#include "ParseFloat.h"
 #include <cmath>
 #include <fstream>
 #include <iostream>
@@ -338,7 +338,7 @@ namespace FlintEngine::Script
             if (Digit(m_rest.front()) || m_rest.front() == '.')
             {
                 sf4 _x{};
-                auto _result = std::from_chars(m_rest.data(), m_rest.data() + m_rest.size(), _x);
+                auto _result = ParseFloat(m_rest.data(), m_rest.data() + m_rest.size(), _x);
                 Check(_result.ec == std::errc{} && std::isfinite(_x));
                 m_rest.remove_prefix(_result.ptr - m_rest.data());
                 return Emit(Op::Literal, "float", 0, 0, std::bit_cast<ui4>(_x));
@@ -773,7 +773,7 @@ int main(int argc, char** argv)
             const std::string_view _arg(argv[4]);
             sf4 _value{};
             const auto _end = _arg.data() + _arg.size();
-            const auto _result = std::from_chars(_arg.data(), _end, _value);
+            const auto _result = ParseFloat(_arg.data(), _end, _value);
             if (_result.ec == std::errc{} && _result.ptr == _end)
             {
                 if (std::string_view(argv[1]) == "jit")
