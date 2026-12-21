@@ -46,8 +46,8 @@ flint> exit
 
 File → Build... でドッキング可能な Build パネルを開きます。各設定をクリックして切り替え、Build で保存済みのプロジェクトをビルドします。出力先は `out/dist/<プロジェクト名>/<Player>/<モード>/` です。同名のプロジェクトは出力先を共有します。ソースツリーと各プラットフォームのビルド環境が必要です。
 
-- Windows x64 は Release 版です。Graphics API は Vulkan が既定です。クリックすると DirectX 11 と OpenGL 4.5 に切り替わり、出力先の末尾に `DirectX` または `OpenGL` が付きます。プロジェクトの `Shaders/flat.fshader` と `Shaders/mesh.fshader` を自動変換します。[環境別のビルド手順と対応範囲](docs/FShader.md) を参照してください。Scene は Interpreter と JIT、2D はさらに Off と AOT を選べます。2D のスクリプトには同じフォルダの Game.fscript と BackgroundBlue が必要です。AOT は信頼できるコードにのみ使用してください。
-- Android は現在のプロジェクトを assets/main.flint として Debug APK に含め、OpenGL ES 3.0 で 2D と 3D を描画します。シーンの更新には Interpreter、数値関数のみなら AOT、スクリプトなしなら Off を選べます。初回の SDK セットアップは事前に済ませてください。
+- Windows x64 は Release 版です。Graphics API は Vulkan が既定です。クリックすると DirectX 11 と OpenGL 4.5 に切り替わり、出力先の末尾に `DirectX` または `OpenGL` が付きます。プロジェクトの `Shaders/flat.fshader` と `Shaders/mesh.fshader` を自動変換します。[環境別のビルド手順と対応範囲](docs/FShader.md) を参照してください。Scene は Interpreter、JIT、AOT、2D はさらに Off を選べます。Scene の AOT はプロジェクトと同じフォルダの Game.fscript を player.exe に組み込みます。2D のスクリプトには同じフォルダの Game.fscript と BackgroundBlue が必要です。AOT は信頼できるコードにのみ使用してください。
+- Android は現在のプロジェクトを assets/main.flint として Debug APK に含め、OpenGL ES 3.0 で 2D と 3D を描画します。シーンの更新には Interpreter または AOT、スクリプトなしなら Off を選べます。初回の SDK セットアップは事前に済ませてください。
 - macOS は Mac 上の CMake ビルドで Metal 用シェーダーと Player.app を生成します。
 
 既定の `2D` は Rectangle、Triangle、Circle と Camera を描画します。
@@ -133,7 +133,7 @@ MSVC の Release は編集系ターゲットでサイズ最適化を有効にし
 
 [assets/command](assets/command) 直下の UTF-8 の *.command ファイルに、1 行につき「ID 操作名」を書きます。
 例えば `outline UITree` を追加すると次回の `cli.exe command run outline` で UI ツリーを出力できます。
-Editor では Workspace.ui の @ command に ID を指定します。既存のキー割り当ては ID を維持すると引き継げます。
+Editor では Workspace.fview の @ command に ID を指定します。既存のキー割り当ては ID を維持すると引き継げます。
 空行と # で始まる行は無視します。ID は英小文字、数字、ハイフンのみです。show- はパネル用に予約しています。
 重複、未知の操作名、余分な引数は読み込みエラーです。操作名は Actions.h の操作一覧に限定します。
 新規の処理には C++ 実装が必要です。実行ファイル隣の assets/command が存在する場合はそのディレクトリを優先します。
@@ -158,7 +158,7 @@ Editor では Workspace.ui の @ command に ID を指定します。既存の�
 
 ```powershell
 & "$bin/cli.exe" --help
-& "$bin/cli.exe" ui check ./assets/editor/Workspace.ui
+& "$bin/cli.exe" ui check ./assets/editor/Workspace.fview
 & "$bin/cli.exe" ui tree
 ```
 
@@ -216,7 +216,7 @@ cmake --build --preset windows-debug --target Editor
 
 プロジェクトにはシーンの有無、各オブジェクトの ID・名前・親子関係・コンポーネント名・Transform と選択位置を保存します。すべて形式 0.1.0 で保存し、追加コンポーネントと数値プロパティも保持します。Undo 履歴とドッキング配置は保存対象外です。
 
-開発時は [assets/editor/Workspace.ui](assets/editor/Workspace.ui) を直接読みます。実行ファイルの隣に `assets/editor/Workspace.ui` があれば、そちらが優先されます。
+開発時は [assets/editor/Workspace.fview](assets/editor/Workspace.fview) を直接読みます。実行ファイルの隣に `assets/editor/Workspace.fview` があれば、そちらが優先されます。
 UTF-8 で保存し、F5 で再読み込みします。選択・編集値・履歴は維持され、構文エラーの場合は行番号を表示して元の配置を維持します。
 
 ```text
@@ -231,10 +231,12 @@ row#root.dark
         @ width 25%
 ```
 
-- ルートは1つ、インデントは4スペースです。`row` は横、それ以外は縦に配置します。要素名の後に任意の一意なID、クラス、引用符付き文字列を書けます。クラスは保存のみです。
+- ルートは1つ、インデントは4スペースです。`row` は横、それ以外は縦に配置します。要素名の後に任意の一意なID、クラス、引用符付き文字列を書けます。
+- ルートの前に `style "Workspace.fstyle"` と書くと、同じディレクトリのスタイルを各パネルにも適用します。複数ファイルを順に指定でき、F5 で再読み込みできます。
+- 例として `button#save.primary` には `button { height: 24px; }`、`.primary { color: #ffffff; }`、`#save { background: #245080; }` が適用されます。対応するプロパティは `width`、`height`（px または %）、`background`、`color`（#RRGGBB）、`border-radius`（0 以上の整数 px）です。角丸は `.fview` の `@ border-radius 6px` または `.fstyle` の `.primary { border-radius: 6px; }` で指定します。半径の上限は短辺の半分です。優先順位はプロパティごとに `@`、ID、クラス、要素名の順で、同順位なら後の指定が優先されます。
 - `@ 名前 値` は子要素より前に1行ずつ書きます。幅と高さには非負の整数pxか0〜100%を指定できます。並び方向のサイズを省略した子は残りを均等に分けます。色は `color` と `background` に #RRGGBB で指定します。
 - File → Reload UI または F5 で再読み込みできます。`@ enabled false` でボタンを無効化できます。
-- 各ドックの内部は [Panels](assets/editor/Panels) 内の同名のファイルに定義します。Workspace.ui の各 panel の子に `include "Panels/Hierarchy.ui"` のように書きます。パスは Workspace.ui 基準で、展開後の ID は全パネルで一意にします。配布時は Panels も同梱します。
+- 各ドックの内部は [Panels](assets/editor/Panels) 内の同名のファイルに定義します。Workspace.fview の各 panel の子に `include "Panels/Hierarchy.fview"` のように書きます。パスは Workspace.fview 基準で、展開後の ID は全パネルで一意にします。配布時は Panels も同梱します。
 
 ### パネルの操作
 
@@ -288,7 +290,7 @@ File、Edit、Window のドロップダウンは専用の Win32 ポップアッ�
 
 Window → List は分離中のタブを含めて表示し、選択したタブを前面に出します。Add でパネルを追加し、Delete で指定したタブだけを閉じます。同じ種類のパネルを複数開くこともできます。
 
-Window → Layout と Package は管理画面のプレビューです。レイアウトの保存やパッケージのインストールは未実装です。Window → Reset Layout で読み込み時の配置に戻ります。配置変更はメモリ内のみで、F5 と再起動時には [Workspace.ui](assets/editor/Workspace.ui) の配置になります。
+Window → Layout と Package は管理画面のプレビューです。レイアウトの保存やパッケージのインストールは未実装です。Window → Reset Layout で読み込み時の配置に戻ります。配置変更はメモリ内のみで、F5 と再起動時には [Workspace.fview](assets/editor/Workspace.fview) の配置になります。
 
 #### ウィンドウ分離
 
@@ -333,7 +335,7 @@ Inspectorの各軸は左クリックで増加、右クリックで減少しま�
 
 ### UIの所有関係と描画
 
-[Workspace.ui](assets/editor/Workspace.ui) の `row#menubar` の背景色は File、Edit、Window と分離ウィンドウのヘッダーで共有します。Shortcuts のヘッダー、一覧、フッターは通常の要素です。配置後の矩形は `Tree::BoundsOf` で参照できます。
+[Workspace.fview](assets/editor/Workspace.fview) の `row#menubar` の背景色は File、Edit、Window と分離ウィンドウのヘッダーで共有します。Shortcuts のヘッダー、一覧、フッターは通常の要素です。配置後の矩形は `Tree::BoundsOf` で参照できます。
 
 履歴やキー割り当てのように件数が変わる部分は `template#ID` に行の寸法や色を指定します。テンプレート自体は配置、描画、クリック判定の対象外です。各パネルは `Tree::StyleOf` からスタイルを取得し、表示範囲の行を `DrawCommandBuffer::Add` で描画します。例えば `historyRow` の高さを変えると、履歴の表示件数とクリック判定も変わります。変更は F5 で再読み込みできます。
 
@@ -357,7 +359,9 @@ _tree.Arrange({ 0, 0, 320, 200 });
 _tree.Emit(_buffer);
 ```
 
-`Emit` はバッファを毎回クリアし、矩形と文字の命令を描画順に格納します。容量は再利用され、不足時は vector が拡張します。
+[UI Showcase](projects/UIShowcase/README.md) は File → Open Project... から `projects/UIShowcase/UIShowcase.flint` を開くか、`./projects/UIShowcase/Preview.ps1` で起動します。プロジェクト直下に `Main.fview` がある場合、Editor の Game タブにはその UI がシーンの代わりに表示されます。F5 で再読み込みできます。単独のビューは `editor.exe ui preview projects/UIShowcase/Main.fview` で表示できます。`box-shadow: 0px 4px 8px #14274740;` の順は横移動、縦移動、ぼかし幅、色です。`none` で影を解除できます。余白や文字の背景には `background: transparent;` を使えます。
+
+`Emit` はバッファを毎回クリアし、確保済みの容量を再利用します。`rectangles` には矩形の位置・寸法・色だけを格納します。`shadows` は影のある矩形の番号と影の設定、`corners` は角丸のある矩形の番号と半径、`labels` は文字とその直前までの矩形数、`labelOptions` はクリップや回転が必要な文字の設定を保持します。`Append` は各番号を補正して描画順を保ちます。角丸も影もないフレームでは四角形のインデックスを再利用します。
 バッファが定義を共有するためツリー破棄後も文字列を参照できます。命令への参照はバッファの更新・破棄まで有効です。
 [テスト](tests/EditorLayout.cpp) に最小構成の動作例があります。
 

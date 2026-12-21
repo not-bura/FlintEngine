@@ -154,7 +154,7 @@ int main()
         return 36;
     }
 
-    // NOTE: The first tab is just below the menu and toolbar of Workspace.ui.
+    // NOTE: The first tab is just below the menu and toolbar of Workspace.fview.
     const auto _header = MAKELPARAM(30, 64);
     SetWindowPos(_main, nullptr, 0, 0, 1280, 800, SWP_NOZORDER | SWP_NOACTIVATE);
     if (Hit(_main, 30, 15) != HTCLIENT || Hit(_main, 550, 15) != HTCAPTION || Hit(_main, 1250, 15) != HTCLIENT ||
@@ -210,6 +210,30 @@ int main()
     if (!_packageTool)
     {
         return 64;
+    }
+    RECT _packageBounds{};
+    GetClientRect(_packageTool, &_packageBounds);
+    const auto _packageAdd = MAKELPARAM(_packageBounds.right * 5 / 8, Docking::FloatingHeaderHeight + 15);
+    const auto _timer = SetTimer(_packageTool, 901, 50, [](HWND owner, UINT, UINT_PTR, DWORD)
+    {
+        EnumThreadWindows(GetCurrentThreadId(), [](HWND dialog, LPARAM data) -> BOOL
+        {
+            wchar_t _class[64]{};
+            GetClassNameW(dialog, _class, 64);
+            if (std::wstring_view(_class) == L"#32770" && IsWindowVisible(dialog))
+            {
+                SetPropW(reinterpret_cast<HWND>(data), L"PackagePickerOpened", dialog);
+                PostMessageW(dialog, WM_COMMAND, IDCANCEL, 0);
+            }
+            return TRUE;
+        }, reinterpret_cast<LPARAM>(owner));
+    });
+    SendMessageW(_packageTool, WM_LBUTTONDOWN, MK_LBUTTON, _packageAdd);
+    KillTimer(_packageTool, _timer);
+    SendMessageW(_packageTool, WM_LBUTTONUP, 0, _packageAdd);
+    if (!RemovePropW(_packageTool, L"PackagePickerOpened"))
+    {
+        return 66;
     }
     SendMessageW(_packageTool, WM_CLOSE, 0, 0);
     _click(605, 36);

@@ -1,0 +1,123 @@
+#include "PackageRemoval.h"
+#include <fstream>
+#include <iostream>
+#include <windows.h>
+
+namespace
+{
+    namespace fs = std::filesystem;
+    using FlintEngine::Editor::PackageStore;
+
+    void Check(bool value)
+    {
+        if (!value)
+        {
+            throw std::runtime_error("Package assertion failed");
+        }
+    }
+
+    void Run(const fs::path& base)
+    {
+        PackageStore _store;
+        _store.registry = base / "registry";
+        _store.root = base / "project" / "Packages";
+        const auto _add = [&](const char* id, const char* version, const char* dependencies)
+        {
+            const auto _dir = base / id / version;
+            fs::create_directories(_dir / "Runtime");
+            std::ofstream(_dir / "Runtime" / "Tool.fscript") << "export fn Tool(n: float) -> float { return n; }";
+            std::ofstream(_dir / "package.json") << "{\"name\":\"" << id << "\",\"version\":\"" << version
+                                                << "\",\"dependencies\":{" << dependencies << "}}";
+            _store.Import(_dir / "package.json");
+        };
+        _add("core", "1.2.0", "");
+        _add("feature", "1.0.0", R"("core":"1.2.0")");
+        _add("core", "1.10.0", "");
+        _add("feature", "2.0.0", R"("core":"1.10.0")");
+        _add("broken", "1.0.0", R"("missing":"1.0.0")");
+        _add("cycle", "1.0.0", R"("cycle":"1.0.0")");
+        Check(!_store.blocked && _store.catalog.size() == 6 && _store.Find("core")->version == "1.10.0");
+        _store.Change(*_store.Find("feature", "1.0.0"), false);
+        Check(_store.direct.size() == 1 && _store.resolved.at("core") == "1.2.0");
+        Check(fs::exists(_store.root / "Cache/core@1.2.0/Runtime/Tool.fscript"));
+        const auto _manifest = _store.root / "manifest.json";
+        const auto _before = PackageStore::Read(_manifest);
+        for (const auto* id : { "cycle", "broken", "core" })
+        {
+            bool _failed = false;
+            try
+            {
+                _store.Change(*_store.Find(id), false);
+            }
+            catch (const std::runtime_error&)
+            {
+                _failed = true;
+            }
+            Check(_failed && PackageStore::Read(_manifest) == _before);
+        }
+        _store.Change(*_store.Find("feature"), false);
+        Check(_store.resolved.at("core") == "1.10.0");
+        _store.Change(*_store.Find("feature", "1.0.0"), false);
+        Check(PackageStore::Read(_manifest) == _before);
+        using FlintEngine::Editor::PackageRemoval;
+        const FlintEngine::UI::Rect _area{ 20, 40, 640, 400 };
+        const auto _layout = PackageRemoval::Arrange(_area);
+        const PackageRemoval _request{ HWND_MESSAGE, _store.root, "feature", "1.0.0" };
+        auto _dialog = _request;
+        std::string _status;
+        FlintEngine::UI::DrawCommandBuffer _buffer;
+        _dialog.Emit(_buffer, _area);
+        Check(_buffer.Count() != 0);
+        _dialog.Handle(_store, _area, WM_LBUTTONDOWN, 0, 21, 41, _status);
+        Check(_dialog.owner && PackageStore::Read(_manifest) == _before);
+        _dialog.Handle(_store, _area, WM_KEYDOWN, VK_RETURN, 0, 0, _status);
+        Check(!_dialog.owner && PackageStore::Read(_manifest) == _before);
+        _dialog = _request;
+        _dialog.Handle(_store, _area, WM_KEYDOWN, VK_TAB, 0, 0, _status);
+        _dialog.Handle(_store, _area, WM_KEYDOWN, VK_ESCAPE, 0, 0, _status);
+        Check(!_dialog.owner && PackageStore::Read(_manifest) == _before);
+        _dialog = _request;
+        _dialog.Handle(_store, _area, WM_LBUTTONDOWN, 0, _layout.cancel.x, _layout.cancel.y, _status);
+        Check(!_dialog.owner && PackageStore::Read(_manifest) == _before);
+        _dialog = _request;
+        _dialog.version = "2.0.0";
+        _dialog.Handle(_store, _area, WM_LBUTTONDOWN, 0, _layout.remove.x, _layout.remove.y, _status);
+        Check(!_dialog.owner && PackageStore::Read(_manifest) == _before);
+        _dialog = _request;
+        _dialog.Handle(_store, _area, WM_LBUTTONDOWN, 0, _layout.remove.x, _layout.remove.y, _status);
+        Check(_store.resolved.empty() && _store.direct.empty());
+        std::ofstream(base / "old.fscript") << "legacy";
+        const auto _old = _store.Import(base / "old.fscript");
+        _store.Change(_old, false);
+        Check(_store.resolved.contains(_old.id));
+        _store.Change(*_store.Find(_old.id), true);
+        Check(!fs::exists(_store.root / "old.fscript"));
+        std::ofstream(_manifest) << "invalid";
+        _store.Load();
+        Check(_store.blocked && PackageStore::Read(_manifest) == "invalid");
+    }
+}
+
+int main()
+{
+    const auto _base = fs::temp_directory_path() / ("flint-packages-" + std::to_string(GetCurrentProcessId()));
+    if (!fs::create_directory(_base))
+    {
+        return 2;
+    }
+    try
+    {
+        Run(_base);
+        fs::remove_all(_base);
+        return 0;
+    }
+    catch (const std::exception& error)
+    {
+        std::cerr << error.what() << '\n';
+        return 1;
+    }
+    catch (...)
+    {
+        return 3;
+    }
+}

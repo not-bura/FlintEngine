@@ -12,8 +12,14 @@ namespace FlintEngine::Script
         {
         }
 
-        void Write(const Assembly& assembly)
+        void Write(const Assembly& assembly, bool scene)
         {
+            m_scene = scene;
+            if (scene)
+            {
+                WriteScene(assembly);
+                return;
+            }
             m_output << "#include <bit>\n#include <cmath>\n";
             m_output << R"cpp(
 #ifdef _WIN32
@@ -53,7 +59,75 @@ struct Wide
         }
 
     private:
+        bool m_scene = false;
         std::ostream& m_output;
+
+        void WriteScene(const Assembly& assembly)
+        {
+            m_output << "#include \"Script/Assembly.h\"\n#include <bit>\n#include <cmath>\n#include <stdexcept>\n"
+                        "namespace FlintEngine::Script {\n";
+            for (const auto& [name, function] : assembly.m_exports)
+            {
+                Emit(*function, 1);
+            }
+            m_output << "Assembly Assembly::AotGame() {\nAssembly game;\n";
+            for (const auto& binding : assembly.m_bindings)
+            {
+                m_output << "game.m_bindings.push_back({ \"" << binding.type << "\", \"" << binding.key << "\" });\n";
+            }
+            for (const auto& [name, function] : assembly.m_exports)
+            {
+                const auto& _size = function->Required();
+                m_output << "{ auto fn = std::shared_ptr<Function>(new Function());\n"
+                         << "fn->m_required = { " << _size.inputs << ", " << _size.outputs << ", " << _size.keys
+                         << ", " << (_size.named ? "true" : "false") << " };\n"
+                         << "fn->m_native = fn" << m_ids.at(function.get()) << ";\n"
+                         << "game.m_exports.emplace(\"" << name << "\", fn); }\n";
+            }
+            m_output << "return game;\n}\n}\n";
+        }
+
+        void ContextOp(const Function& fn, const Instruction& instruction, const std::string& assign,
+                       const std::string& a, const std::string& b)
+        {
+            if (!m_scene)
+            {
+                throw std::runtime_error("Context functions require the scene runtime");
+            }
+            switch (instruction.op)
+            {
+            case Op::LoadInput:
+                m_output << assign << "ctx.inputs[" << instruction.data << "]";
+                break;
+            case Op::StoreOutput:
+                m_output << "if (!std::isfinite(" << a << ")) throw std::runtime_error(\"Invalid script output\"); "
+                         << "ctx.outputs[" << instruction.data << "] = " << a;
+                break;
+            case Op::LoadKey:
+                m_output << assign << "ctx.keys[" << instruction.data << "] != 0";
+                break;
+            case Op::Read:
+            case Op::Write:
+            case Op::Held:
+                m_output << assign << "ctx.Apply(static_cast<Op>(" << static_cast<ui4>(instruction.op)
+                         << "), " << a << ", " << b << ")";
+                break;
+            default:
+            {
+                // NOTE: Named operands can contain arbitrary bytes, including quotes and NUL.
+                constexpr char _hex[] = "0123456789abcdef";
+                const auto& _name = fn.m_names.at(instruction.data);
+                m_output << assign << "ctx.Named(static_cast<Op>(" << static_cast<ui4>(instruction.op)
+                         << "), std::string_view(\"";
+                for (ui1 byte : _name)
+                {
+                    m_output << "\\x" << _hex[byte >> 4] << _hex[byte & 15];
+                }
+                m_output << "\", " << _name.size() << "), " << a << ")";
+                break;
+            }
+            }
+        }
         std::map<const Function*, size> m_ids;
         std::map<const Function*, bool> m_wide;
         size Emit(const Function& fn, size depth)
@@ -72,7 +146,7 @@ struct Wide
             }
             const auto _id = m_ids.size();
             m_ids.emplace(&fn, _id);
-            bool _wide = true;
+            bool _wide = !m_scene;
             for (const auto& _i : fn.m_body)
             {
                 if (_i.op > Op::Div && _i.op != Op::Return &&
@@ -88,7 +162,16 @@ struct Wide
                 m_output << "template<class T> ";
             }
             const auto _type = _wide ? "T" : "float";
-            m_output << "static inline " << _type << " fn" << _id << "(" << _type << " r0) {\n";
+            m_output << "static inline " << _type << " fn" << _id << "(" << _type << " r0";
+            if (m_scene)
+            {
+                m_output << ", const Context& ctx, ui4& budget, ui4 depth) {\n"
+                            "if (depth > 64) throw std::runtime_error(\"FlintScript call depth exceeded\");\n";
+            }
+            else
+            {
+                m_output << ") {\n";
+            }
             ui4 _max = 0;
             for (const auto& _i : fn.m_body)
             {
@@ -111,6 +194,10 @@ struct Wide
                 const auto _b = "r" + std::to_string(_i.b);
                 const auto _assign = "r" + std::to_string(_i.dst) + " = ";
                 m_output << "L" << _pc++ << ": ";
+                if (m_scene)
+                {
+                    m_output << "if (!budget) throw std::runtime_error(\"FlintScript instruction limit exceeded\"); --budget; ";
+                }
                 switch (_i.op)
                 {
                 case Op::Literal:
@@ -144,7 +231,8 @@ struct Wide
                 case Op::Read:
                 case Op::Write:
                 case Op::Held:
-                    throw std::runtime_error("Context functions require the scene runtime");
+                    ContextOp(fn, _i, _assign, _a, _b);
+                    break;
                 case Op::Mod:
                     m_output << _assign << "std::fmod(" << _a << ", " << _b << ")";
                     break;
@@ -161,7 +249,8 @@ struct Wide
                     m_output << _assign << _a << " < " << _b;
                     break;
                 case Op::Call:
-                    m_output << _assign << "fn" << m_ids.at(fn.m_calls[_i.data].get()) << "(" << _a << ")";
+                    m_output << _assign << "fn" << m_ids.at(fn.m_calls[_i.data].get()) << "(" << _a
+                             << (m_scene ? ", ctx, budget, depth + 1)" : ")");
                     break;
                 case Op::Jump:
                     m_output << "goto L" << _i.data;
@@ -183,7 +272,7 @@ struct Wide
         }
     };
 
-    void EmitNative(const Assembly& assembly, const std::filesystem::path& path)
+    void EmitNative(const Assembly& assembly, const std::filesystem::path& path, bool scene)
     {
         if (path.extension() != ".cpp")
         {
@@ -191,7 +280,7 @@ struct Wide
         }
         std::ofstream _file(path);
         _file.exceptions(std::ios::badbit | std::ios::failbit);
-        NativeEmitter(_file).Write(assembly);
+        NativeEmitter(_file).Write(assembly, scene);
         _file.close();
     }
 }

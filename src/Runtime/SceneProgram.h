@@ -20,8 +20,8 @@ namespace FlintEngine::Runtime
             return _fn && _fn->Required().named;
         }
         using Curve = std::function<sf4(sf4)>;
-        explicit SceneProgram(Script::Assembly assembly)
-            : m_name("Game")
+        explicit SceneProgram(Script::Assembly assembly, std::string name = "Game")
+            : m_name(std::move(name))
             , m_assembly(std::move(assembly))
         {
         }

@@ -1,0 +1,7 @@
+{
+    "name": "com.flint.easing",
+    "displayName": "Easing",
+    "author": "Flint Engine",
+    "version": "1.0.0",
+    "description": "Smooth interpolation for animation and UI transitions. Includes a quadratic ease-in and ease-out."
+}

@@ -14,7 +14,7 @@ if(FLINT_GAME_SCRIPT)
     set(native "${CMAKE_CURRENT_BINARY_DIR}/Game.cpp")
     add_custom_command(OUTPUT "${native}"
         COMMAND "${FLINT_HOST_COMPILER}" build "${source}" "${module}"
-        COMMAND "${FLINT_HOST_COMPILER}" native "${module}" "${native}"
+        COMMAND "${FLINT_HOST_COMPILER}" scene-native "${module}" "${native}"
         DEPENDS "${FLINT_HOST_COMPILER}" "${source}" VERBATIM)
 endif()
 
@@ -60,6 +60,9 @@ add_library(flint SHARED
     ../src/Presentation/Player/AndroidPlayer.cpp
     "${native}"
 )
+if(FLINT_GAME_SCRIPT)
+    target_compile_definitions(flint PRIVATE FLINT_SCENE_AOT)
+endif()
 target_compile_features(flint PRIVATE cxx_std_20)
 target_include_directories(flint PRIVATE ../src "${glue}" "${shader_dir}")
 target_link_libraries(flint PRIVATE android log EGL GLESv3)

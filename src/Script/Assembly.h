@@ -75,12 +75,17 @@ namespace FlintEngine::Script
     {
         friend class Loader;
         friend class NativeEmitter;
+        friend class Assembly;
         friend class JitCompiler;
         friend sf4 Execute(const Function&, sf4, Context);
         static sf4 Invoke(const Function& code, sf4 argument, ui4& budget, ui4 depth, Context context);
         Function() = default;
 
     public:
+        bool Native() const noexcept
+        {
+            return m_native != nullptr;
+        }
         const ContextSize& Required() const
         {
             return m_required;
@@ -89,6 +94,7 @@ namespace FlintEngine::Script
         Function& operator=(const Function&) = default;
 
     private:
+        sf4 (*m_native)(sf4, const Context&, ui4&, ui4) = nullptr;
         ContextSize m_required;
         std::vector<Instruction> m_body;
         std::vector<std::string> m_names;
@@ -105,6 +111,8 @@ namespace FlintEngine::Script
     {
     public:
         static void Package(const std::filesystem::path& path, const std::filesystem::path& destination);
+        // NOTE: Defined by the generated scene translation unit linked into the Player.
+        static Assembly AotGame();
         static Assembly FromBytes(std::string bytes);
         static Assembly Load(const std::filesystem::path& path);
         const Function* Lookup(std::string_view name) const;
@@ -120,6 +128,6 @@ namespace FlintEngine::Script
         std::vector<ComponentBinding> m_bindings;
         std::map<std::string, std::shared_ptr<const Function>, std::less<>> m_exports;
     };
-    void EmitNative(const Assembly& assembly, const std::filesystem::path& path);
+    void EmitNative(const Assembly& assembly, const std::filesystem::path& path, bool scene = false);
     sf4 Execute(const Function& code, sf4 argument, Context context = {});
 }

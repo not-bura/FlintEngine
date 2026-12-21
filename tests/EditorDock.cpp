@@ -41,13 +41,9 @@ int main()
     const auto _menuColor = _tree.StyleOf("menubar").background;
     const auto _dockBackgroundAt = [&](si4 x, si4 y)
     {
-        for (auto it = _buffer.commands.rbegin(); it != _buffer.commands.rend(); ++it)
+        for (auto it = _buffer.rectangles.rbegin(); it != _buffer.rectangles.rend(); ++it)
         {
-            const auto* _fill = std::get_if<DrawRectangle>(&*it);
-            if (!_fill)
-            {
-                continue;
-            }
+            const auto* _fill = &*it;
             const auto& _r = _fill->bounds;
             if (x >= _r.x && x < _r.x + _r.width && y >= _r.y && y < _r.y + _r.height)
             {
@@ -392,7 +388,7 @@ int main()
         return 62;
     }
     _editor.Emit(_buffer);
-    const auto _preview = std::get<DrawRectangle>(_buffer.commands.back()).bounds;
+    const auto _preview = _buffer.rectangles.back().bounds;
     _dock.End(false);
     _layout();
     const auto _column = _rect("history");
@@ -528,7 +524,7 @@ int main()
     }
     si4 _row = 0;
     for (auto action :
-         { Action::NewProject, Action::OpenProject, Action::SaveProject, Action::SaveAs, Action::CloseProject })
+         { Action::NewProject, Action::OpenProject, Action::SaveProject, Action::SaveAs, Action::ShowPanel, Action::CloseProject })
     {
         _press("File", _row++);
         if (_command.action != action)

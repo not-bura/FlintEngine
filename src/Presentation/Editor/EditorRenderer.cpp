@@ -1,6 +1,7 @@
 #include "EditorRenderer.h"
 #include <algorithm>
 #include <map>
+#include <cmath>
 #include <stdexcept>
 
 namespace FlintEngine::Editor
@@ -19,6 +20,29 @@ namespace FlintEngine::Editor
         bool dirty = true;
         std::vector<MaskVertex> vertices;
         std::vector<ui4> indices;
+        bool quadsOnly = true;
+
+        void QuadIndices(ui4 base)
+        {
+            indices.insert(indices.end(), { base, base + 1, base + 2, base, base + 2, base + 3 });
+        }
+
+        void Solid(const DrawRectangle& item)
+        {
+            const auto& _b = item.bounds;
+            const Color01 _tint(item.color);
+            const auto _x = static_cast<sf4>(_b.x);
+            const auto _y = static_cast<sf4>(_b.y);
+            constexpr Point2D _uv{ 0.5f / width, 0.5f / height };
+            if (!quadsOnly)
+            {
+                QuadIndices(static_cast<ui4>(vertices.size()));
+            }
+            vertices.push_back({ { _x, _y }, _tint, _uv });
+            vertices.push_back({ { _x + _b.width, _y }, _tint, _uv });
+            vertices.push_back({ { _x + _b.width, _y + _b.height }, _tint, _uv });
+            vertices.push_back({ { _x, _y + _b.height }, _tint, _uv });
+        }
 
         State(std::unique_ptr<Surface> surface, std::unique_ptr<TextRasterizer> text)
             : surface(std::move(surface))
@@ -55,13 +79,16 @@ namespace FlintEngine::Editor
             vertices.push_back({ { _right, _top }, _tint, { _uEnd, _v } });
             vertices.push_back({ { _right, _bottom }, _tint, { _uEnd, _vEnd } });
             vertices.push_back({ { _left, _bottom }, _tint, { _u, _vEnd } });
-            indices.insert(indices.end(), { _base, _base + 1, _base + 2, _base, _base + 2, _base + 3 });
+            if (!quadsOnly)
+            {
+                QuadIndices(_base);
+            }
         }
 
-        bool Label(const TextCommand& item, const Definition& source)
+        bool Label(const TextCommand& item, const Definition& source, const LabelOptions* options)
         {
             auto _b = item.bounds;
-            if (item.vertical)
+            if (options && options->vertical)
             {
                 std::swap(_b.width, _b.height);
             }
@@ -125,7 +152,7 @@ namespace FlintEngine::Editor
             _mask.y += std::max(0, (_mask.height - _b.height) / 2);
             _mask.height = std::min(_mask.height, _b.height);
             const auto _offset = (_b.height - _mask.height) / 2;
-            if (item.vertical)
+            if (options && options->vertical)
             {
                 Quad({ _b.x + _offset, _b.y + 12, _mask.height, _mask.width }, item.color, _mask);
                 // NOTE: Rotate the atlas coordinates clockwise without rasterizing a second label.
@@ -139,12 +166,12 @@ namespace FlintEngine::Editor
             else
             {
                 auto _x = _b.x + 12;
-                if (item.clip)
+                if (options)
                 {
-                    const auto _skip = std::max(0, item.clip->x - _x);
+                    const auto _skip = std::max(0, options->clip.x - _x);
                     _x += _skip;
                     _mask.x += _skip;
-                    _mask.width = std::min(_mask.width - _skip, item.clip->x + item.clip->width - _x);
+                    _mask.width = std::min(_mask.width - _skip, options->clip.x + options->clip.width - _x);
                     if (_mask.width <= 0)
                     {
                         return true;
@@ -155,19 +182,132 @@ namespace FlintEngine::Editor
             return true;
         }
 
+        void Rounded(const DrawRectangle& item, si4 radius, const Shadow* shadow = nullptr)
+        {
+            const auto& _b = item.bounds;
+            const auto _r = std::min(static_cast<sf4>(radius), std::min(_b.width, _b.height) * 0.5f);
+            const auto _base = static_cast<ui4>(vertices.size());
+            const auto _color = shadow ? shadow->color : item.color;
+            const Color01 _tint(_color);
+            const auto _blur = shadow ? static_cast<sf4>(shadow->blur) : 0.f;
+            const auto _x = static_cast<sf4>(_b.x) + (shadow ? shadow->x : 0);
+            const auto _y = static_cast<sf4>(_b.y) + (shadow ? shadow->y : 0);
+            const auto _steps = std::clamp(static_cast<ui4>(std::ceil(std::sqrt(_r + _blur))), 2u, 32u);
+            const auto _angle = 1.570796327f / _steps;
+            const auto _cos = std::cos(_angle);
+            const auto _sin = std::sin(_angle);
+            // NOTE: A convex fan uses the same white texel and batch as solid quads.
+            sf4 _dx = 0, _dy = -1;
+            const ui4 _stride = _blur > 0 ? 2 : 1;
+            for (ui4 corner = 0; corner < 4; ++corner)
+            {
+                const auto _cx = _x + (corner < 2 ? _b.width - _r : _r);
+                const auto _cy = _y + (corner == 1 || corner == 2 ? _b.height - _r : _r);
+                for (ui4 step = 0; step <= _steps; ++step)
+                {
+                    const auto _index = static_cast<ui4>(vertices.size());
+                    constexpr Point2D _uv{ 0.5f / width, 0.5f / height };
+                    vertices.push_back({ { _cx + _dx * _r, _cy + _dy * _r }, _tint, _uv });
+                    if (_index >= _base + 2 * _stride)
+                    {
+                        indices.insert(indices.end(), { _base, _index - _stride, _index });
+                    }
+                    if (_blur > 0)
+                    {
+                        // NOTE: Interpolate coverage across a single outer ring in the same batch.
+                        const auto _outer = _r + _blur;
+                        vertices.push_back({ { _cx + _dx * _outer, _cy + _dy * _outer }, Color01(_color.ToColor24(), 0.f), _uv });
+                        const auto _next = _index + 2 == _base + 8 * (_steps + 1) ? _base : _index + 2;
+                        indices.insert(indices.end(), { _index, _index + 1, _next + 1, _index, _next + 1, _next });
+                    }
+                    if (step < _steps)
+                    {
+                        const auto _next = _dx * _cos - _dy * _sin;
+                        _dy = _dx * _sin + _dy * _cos;
+                        _dx = _next;
+                    }
+                }
+            }
+        }
+
         bool Build(const DrawCommandBuffer& buffer)
         {
             vertices.clear();
-            indices.clear();
-            for (const auto& command : buffer.commands)
+            // NOTE: All quads share the same index pattern across frames, including labels.
+            if (!quadsOnly || !buffer.corners.empty() || !buffer.shadows.empty())
             {
-                if (const auto* _rect = std::get_if<DrawRectangle>(&command))
+                indices.clear();
+            }
+            quadsOnly = buffer.corners.empty() && buffer.shadows.empty();
+            vertices.reserve(buffer.Count() * 4);
+            indices.reserve(buffer.Count() * 6);
+            size _index = 0;
+            auto _corner = buffer.corners.begin();
+            auto _shadow = buffer.shadows.begin();
+            const auto _fill = [&](size end)
+            {
+                while (_index < end)
                 {
-                    Quad(_rect->bounds, _rect->color, {});
+                    auto _stop = _corner == buffer.corners.end() ? end : std::min(end, _corner->index);
+                    if (_shadow != buffer.shadows.end())
+                    {
+                        _stop = std::min(_stop, _shadow->index);
+                    }
+                    while (_index < _stop)
+                    {
+                        const auto& _rect = buffer.rectangles[_index++];
+                        if (_rect.color.a)
+                        {
+                            Solid(_rect);
+                        }
+                    }
+                    if (_index < end)
+                    {
+                        const auto& _rect = buffer.rectangles[_index];
+                        const auto _radius = _corner != buffer.corners.end() && _corner->index == _index ? _corner++->radius : 0;
+                        if (_shadow != buffer.shadows.end() && _shadow->index == _index)
+                        {
+                            Rounded(_rect, _radius, &_shadow++->shadow);
+                        }
+                        if (!_rect.color.a)
+                        {
+                            ++_index;
+                            continue;
+                        }
+                        if (_radius)
+                        {
+                            Rounded(_rect, _radius);
+                        }
+                        else
+                        {
+                            Solid(_rect);
+                        }
+                        ++_index;
+                    }
                 }
-                else if (!Label(std::get<TextCommand>(command), *buffer.source))
+            };
+            auto _option = buffer.labelOptions.begin();
+            for (size i = 0; i < buffer.labels.size(); ++i)
+            {
+                const auto& _label = buffer.labels[i];
+                _fill(_label.before);
+                const auto* _options = _option != buffer.labelOptions.end() && _option->index == i ? &*_option++ : nullptr;
+                if (!Label(_label, *buffer.source, _options))
                 {
                     return false;
+                }
+            }
+            _fill(buffer.rectangles.size());
+            if (quadsOnly)
+            {
+                const auto _count = vertices.size() / 4 * 6;
+                if (indices.size() > _count)
+                {
+                    indices.resize(_count);
+                }
+                while (indices.size() < _count)
+                {
+                    QuadIndices(static_cast<ui4>(indices.size() / 6 * 4));
                 }
             }
             return true;

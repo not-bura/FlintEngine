@@ -1,5 +1,6 @@
 #pragma once
 #include "Runtime/Viewport.h"
+#include "Runtime/SceneProgram.h"
 
 namespace FlintEngine::Presentation
 {
@@ -14,6 +15,7 @@ namespace FlintEngine::Presentation
     public:
         SceneViewport(HWND window, const Runtime::SceneObjects& source, bool embedded,
                       const Simulation* simulation = nullptr);
+        SceneViewport(HWND window, const Runtime::SceneObjects& source, Runtime::SceneProgram program);
         ~SceneViewport() override;
         bool ContinuousPreview() const override;
         bool Message(const MSG& message) override;

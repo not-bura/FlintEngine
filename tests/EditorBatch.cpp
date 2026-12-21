@@ -1,4 +1,5 @@
 #include "Presentation/Editor/EditorRenderer.h"
+#include <cmath>
 
 using namespace FlintEngine;
 using namespace FlintEngine::Editor;
@@ -23,6 +24,12 @@ namespace
         bool Present(std::span<const MaskVertex> vertices, std::span<const ui4> indices) override
         {
             ++frames;
+            if (frames == 4)
+            {
+                return vertices.size() == 24 && indices.size() == 60 && indices.back() == 23 &&
+                    vertices.front().position.x == 88 && vertices.front().position.y == 0 &&
+                    vertices[4].position.x == 100 && std::abs(vertices[4].position.y - 12) < 0.001f;
+            }
             return vertices.size() == 8 && indices.size() == 12 && indices.back() == 7;
         }
     };
@@ -50,19 +57,29 @@ int main()
     UI::DrawCommandBuffer _commands;
     _commands.source = std::make_shared<UI::Definition>();
     const UI::Rect _rect{ 0, 0, 100, 24 };
-    _commands.commands.emplace_back(UI::DrawRectangle{ _rect, { 0, 0, 0, 255 } });
-    _commands.commands.emplace_back(
+    _commands.rectangles.emplace_back(UI::DrawRectangle{ _rect, { 0, 0, 0, 255 } });
+    _commands.AddLabel(
         UI::TextCommand{ _rect, { 255, 255, 255, 255 }, std::make_shared<const UTF8Text>("File") });
     if (!_renderer.Draw(_commands) || !_renderer.Draw(_commands))
     {
         return 1;
     }
-    auto& _label = std::get<UI::TextCommand>(_commands.commands.back());
+    auto& _label = _commands.labels.back();
     _label.bounds = { 0, 0, 26, 100 };
-    _label.vertical = true;
+    _commands.labelOptions.push_back({ 0, _label.bounds, true });
     if (!_renderer.Draw(_commands))
     {
         return 3;
     }
-    return _gpu.uploads == 1 && _gpu.frames == 3 && _font.calls == 1 ? 0 : 2;
+    _commands.corners.push_back({ 0, 90 });
+    if (!_renderer.Draw(_commands))
+    {
+        return 4;
+    }
+    _commands.corners.clear();
+    if (!_renderer.Draw(_commands))
+    {
+        return 5;
+    }
+    return _gpu.uploads == 1 && _gpu.frames == 5 && _font.calls == 1 ? 0 : 2;
 }

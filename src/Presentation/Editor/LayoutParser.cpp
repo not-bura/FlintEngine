@@ -39,8 +39,57 @@ namespace FlintEngine::Editor
             return std::string(text.substr(1, text.size() - 2));
         }
 
+        void SkipSpace(std::string_view& text);
+
+        ShadowId ReadShadow(Definition& def, std::string_view text)
+        {
+            if (text == "none")
+            {
+                return {};
+            }
+            const auto _pixels = [&]()
+            {
+                const auto _part = text.substr(0, text.find_first_of(" \r\n\t"));
+                if (!_part.ends_with("px"))
+                {
+                    throw std::runtime_error("Expected box-shadow offsets and blur in px");
+                }
+                text.remove_prefix(_part.size());
+                SkipSpace(text);
+                return Number<si4>(_part.substr(0, _part.size() - 2));
+            };
+            const auto _x = _pixels();
+            const auto _y = _pixels();
+            const auto _blur = _pixels();
+            if (_blur < 0 || !text.starts_with('#') || (text.size() != 7 && text.size() != 9))
+            {
+                throw std::runtime_error("Expected non-negative blur and #RRGGBB or #RRGGBBAA");
+            }
+            const auto _rgb = Number<ui4>(text.substr(1, 6), 16);
+            const auto _alpha = text.size() == 9 ? Number<ui4>(text.substr(7), 16) : 255u;
+            def.shadows.push_back({ _x, _y, _blur, { static_cast<ui1>(_rgb >> 16), static_cast<ui1>(_rgb >> 8),
+                                                     static_cast<ui1>(_rgb), static_cast<ui1>(_alpha) } });
+            return { static_cast<ui4>(def.shadows.size()) };
+        }
+
         Value ReadValue(Definition& def, std::string_view name, std::string_view text)
         {
+            if (name == "box-shadow")
+            {
+                return ReadShadow(def, text);
+            }
+            if (name == "border-radius")
+            {
+                if (text.ends_with("px"))
+                {
+                    const auto _radius = Number<si4>(text.substr(0, text.size() - 2));
+                    if (_radius >= 0)
+                    {
+                        return Pixels{ _radius };
+                    }
+                }
+                throw std::runtime_error("Expected non-negative border-radius in pixels");
+            }
             if (name == "width" || name == "height")
             {
                 if (text.ends_with("px"))
@@ -60,6 +109,10 @@ namespace FlintEngine::Editor
                     }
                 }
                 throw std::runtime_error("Expected pixels or percentage");
+            }
+            if (name == "background" && text == "transparent")
+            {
+                return Color32{ 0, 0, 0, 0 };
             }
             if (name == "color" || name == "background")
             {
@@ -103,6 +156,114 @@ namespace FlintEngine::Editor
             return _name;
         }
 
+        struct Rule
+        {
+            enum Specificity { Type, Class, Id } specificity = Type;
+            std::string_view selector;
+            std::vector<Property> properties;
+
+            bool Matches(const Definition& def, const Element& node) const
+            {
+                if (specificity != Class)
+                {
+                    return def.Get(specificity == Id ? node.id : node.type) == selector;
+                }
+                for (ui4 i = 0; i < node.classCount; ++i)
+                {
+                    if (def.Get(def.classes[node.classStart + i]) == selector)
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+        };
+
+        void SkipSpace(std::string_view& text)
+        {
+            text.remove_prefix(std::min(text.size(), text.find_first_not_of(" \t\r\n")));
+        }
+
+        bool Consume(std::string_view& text, char token)
+        {
+            SkipSpace(text);
+            if (!text.starts_with(token))
+            {
+                return false;
+            }
+            text.remove_prefix(1);
+            SkipSpace(text);
+            return true;
+        }
+
+        void ApplyStyles(Definition& def, std::string_view text)
+        {
+            SkipSpace(text);
+            if (text.empty())
+            {
+                return;
+            }
+            std::vector<Rule> _rules;
+            while (!text.empty())
+            {
+                auto& _rule = _rules.emplace_back();
+                if (text.starts_with('.') || text.starts_with('#'))
+                {
+                    _rule.specificity = text.front() == '#' ? Rule::Id : Rule::Class;
+                    text.remove_prefix(1);
+                }
+                _rule.selector = Name(text);
+                if (!Consume(text, '{'))
+                {
+                    throw std::runtime_error("Expected '{' after style selector");
+                }
+                while (!Consume(text, '}'))
+                {
+                    const auto _name = Name(text);
+                    if (_name != "width" && _name != "height" && _name != "color" && _name != "background" &&
+                        _name != "border-radius" && _name != "box-shadow")
+                    {
+                        throw std::runtime_error("Unknown style property " + std::string(_name));
+                    }
+                    if (!Consume(text, ':'))
+                    {
+                        throw std::runtime_error("Expected ':' after style property");
+                    }
+                    auto _value = text.substr(0, text.find_first_of(";}"));
+                    text.remove_prefix(_value.size());
+                    _value = _value.substr(0, _value.find_last_not_of(" \r\n\t") + 1);
+                    _rule.properties.push_back({ def.AddString(std::string(_name)), ReadValue(def, _name, _value) });
+                    if (!Consume(text, ';') && !text.starts_with('}'))
+                    {
+                        throw std::runtime_error("Expected ';' or '}' after style value");
+                    }
+                }
+            }
+
+            std::stable_sort(_rules.begin(), _rules.end(), [](const Rule& left, const Rule& right)
+            {
+                return left.specificity < right.specificity;
+            });
+            // NOTE: Tree applies properties in sequence. Keep inline declarations last.
+            std::vector<Property> _properties;
+            for (auto& node : def.elements)
+            {
+                const auto _start = static_cast<ui4>(_properties.size());
+                for (const auto& rule : _rules)
+                {
+                    if (rule.Matches(def, node))
+                    {
+                        _properties.insert(_properties.end(), rule.properties.begin(), rule.properties.end());
+                    }
+                }
+                const auto _first = def.properties.begin() + node.propertyStart;
+                _properties.insert(_properties.end(), _first, _first + node.propertyCount);
+                node.propertyStart = _start;
+                node.propertyCount = static_cast<ui4>(_properties.size()) - _start;
+            }
+            def.properties.swap(_properties);
+        }
+
         void Space(std::string_view& text)
         {
             const auto _start = text.find_first_not_of(' ');
@@ -114,7 +275,7 @@ namespace FlintEngine::Editor
         }
     }
 
-    std::shared_ptr<const Definition> Parse(std::string_view source)
+    std::shared_ptr<const Definition> Parse(std::string_view source, std::string_view styles)
     {
         auto _def = std::make_shared<Definition>();
         std::vector<Index> _path;
@@ -195,12 +356,13 @@ namespace FlintEngine::Editor
             {
                 throw std::runtime_error("Missing root");
             }
-            return _def;
         }
         catch (const std::runtime_error& error)
         {
             throw std::runtime_error("Line " + std::to_string(_line) + ": " + error.what());
         }
+        ApplyStyles(*_def, styles);
+        return _def;
     }
 
 }

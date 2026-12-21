@@ -1,0 +1,11 @@
+row
+    @ height 32px
+    @ background #282e37
+    button#pkgName "+ By name"
+    button#pkgGit "+ Git URL"
+    button#pkgAdd "+ Add file"
+        @ background #205563
+    button#pkgRefresh "Refresh"
+list#pkgRows
+    @ background #191e26
+    @ color #ced9e5

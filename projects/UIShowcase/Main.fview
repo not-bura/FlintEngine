@@ -1,0 +1,52 @@
+style "Gallery.fstyle"
+div#gallery
+    row#bar
+        gap.edge
+        label#brand "FLINT   /   UI SHOWCASE"
+        label#hint "Play to interact   /   F5 to reload"
+        gap.edge
+    row
+        gap.edge
+        div#content
+            label.section "01     /     ELEVATION"
+            row#cards
+                div.card
+                    label.tag "01    FLAT"
+                    label.title "No shadow"
+                    label.detail "Square corners"
+                gap.gutter
+                div.card.low
+                    label.tag "02    RESTING"
+                    label.title "Soft shadow"
+                    label.detail "8 px radius"
+                gap.gutter
+                div.card.high
+                    label.tag "03    FLOATING"
+                    label.title "Deep shadow"
+                    label.detail "18 px radius"
+            gap
+                @ height 3%
+            label.section "02     /     BUTTONS"
+            row#buttons
+                button#save.primary "Save changes"
+                gap.gutter
+                button#preview.secondary "Preview"
+                gap.gutter
+                button#publish.pill "Publish"
+                gap.gutter
+                button#locked "Disabled"
+                    @ enabled false
+            gap
+                @ height 2%
+            label.section "03     /     PROGRESS"
+            div#progress.card.low
+                row#status
+                    label.title "Asset import"
+                    label#percent "72 %"
+                row#meter
+                    gap.gutter
+                    row#track
+                        div#fill
+                    gap.gutter
+                label.detail "18 of 25 files"
+        gap.edge

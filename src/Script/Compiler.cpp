@@ -730,9 +730,9 @@ int main(int argc, char** argv)
             Assembly::Package(argv[2], argv[3]);
             return 0;
         }
-        if (argc == 4 && std::string_view(argv[1]) == "native")
+        if (argc == 4 && (std::string_view(argv[1]) == "native" || std::string_view(argv[1]) == "scene-native"))
         {
-            EmitNative(Assembly::Load(argv[2]), argv[3]);
+            EmitNative(Assembly::Load(argv[2]), argv[3], std::string_view(argv[1]) == "scene-native");
             return 0;
         }
         if (argc == 4 && std::string_view(argv[1]) == "build")
@@ -790,7 +790,7 @@ int main(int argc, char** argv)
             }
         }
         throw std::runtime_error(
-            "fscript build source.fscript|source.fgraph output.fassembly | native file.fassembly output.cpp | "
+            "fscript build source.fscript|source.fgraph output.fassembly | native|scene-native file.fassembly output.cpp | "
             "run|jit file.fassembly name number | pack file.fassembly folder");
     }
     catch (const std::exception& error)

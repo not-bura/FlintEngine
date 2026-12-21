@@ -373,6 +373,10 @@ namespace FlintEngine::Script
     {
         code.Required().Check(context);
         ui4 _budget = InstructionLimit;
+        if (code.m_native)
+        {
+            return code.m_native(argument, context, _budget, 0);
+        }
         return Function::Invoke(code, argument, _budget, 0, context);
     }
 }

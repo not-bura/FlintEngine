@@ -46,7 +46,13 @@ SceneProgram は Script コンポーネントの名前から実行ファイル�
 
 ScenePackages は `fscript pack` でビルド済みの import 先も検証してコピーします。単体の Player ターゲットでは FLINT_PLAYER_SCENE の隣の Game.fscript と任意の Trace.comp が対象です。追加の import 先は別途用意してください。
 
-既存の描画機能を組み合わせる範囲なら C++ の登録作業は不要です。新しい描画方式やデバイス入力を追加する場合は src/Presentation/Scene 側に処理とフックを実装します。Android 版は選択した .flint の 2D・3D シーンを OpenGL ES 3.0 で描画します。Editor の Android 設定では Interpreter が既定です。プロジェクトと同じフォルダにある Game.fscript を単一の Game.fassembly として APK に格納し、SceneView で UpdateEntity を実行します。FaceColor、InstanceHeight、Height による色や形状の指定にも対応します。外部モジュールの import は使えません。AOT はシーンの状態を参照しないスクリプト専用で、ColorRed、ColorGreen、ColorBlue と BackgroundBlue を使用します。
+既存の描画機能を組み合わせる範囲なら C++ の登録作業は不要です。新しい描画方式やデバイス入力を追加する場合は src/Presentation/Scene 側に処理とフックを実装します。Android 版は選択した .flint の 2D・3D シーンを OpenGL ES 3.0 で描画します。Editor の Android 設定では Interpreter が既定です。プロジェクトと同じフォルダにある Game.fscript を単一の Game.fassembly として APK に格納し、SceneView で UpdateEntity を実行します。FaceColor、InstanceHeight、Height による色や形状の指定にも対応します。外部モジュールの import は使えません。AOT では Game.fscript を C++ に変換して APK のネイティブライブラリに組み込みます。
+
+## シーンの AOT ビルド
+
+Editor の File → Build から Windows の Scene または Android を選び、モードを AOT にして Build を実行します。信頼できる Game.fscript を使用してください。Windows の Vulkan、DirectX、OpenGL はいずれも同じスクリプトを player.exe に組み込みます。スクリプトを変更したら再ビルドしてください。
+
+CMake から Scene をビルドする場合は `-DFLINT_SCRIPT_AOT=ON -DFLINT_SCRIPT_JIT=OFF` を指定します。macOS の Metal 版では `-DFLINT_SCRIPT_AOT=ON` を指定します。中間ファイルの .fassembly はビルド時にだけ使用します。
 
 ## 型付き API
 
@@ -87,4 +93,4 @@ export fn OnKey(key: Key) -> float {
 
 [Cornell](../projects/Cornell/Game.fscript) は独自の enum と構造体を使います。TraceState は最大 7 フィールド、TracePayload は最大 14 フィールドを宣言順に配置します。TraceParameters の戻り値は蓄積回数の上限です。出力はシェーダーの 28 ワード中 7、11、15、16..23、25..27 に格納され、24 はサンプル番号です。
 
-シーンのコンテキストは VM と Windows x64 自作 JIT で使えます。単体の native 変換はコンテキストを要求する関数に対応していません。
+シーンのコンテキストは VM、シーン AOT（`fscript scene-native`）、Windows x64 自作 JIT で使えます。単体の native 変換はコンテキストを要求する関数に対応していません。

@@ -16,7 +16,7 @@ namespace FlintEngine::Editor
         explicit EditorHost(void (*onClosed)() = nullptr);
         ~EditorHost();
         void SetPlaybackHandler(std::function<void(PlaybackCommand)> handler);
-        bool InitializeProjects();
+        bool InitializeProjects(const wchar_t* path = nullptr);
         HWND CreateWindowHandle(HINSTANCE instance);
     };
 }

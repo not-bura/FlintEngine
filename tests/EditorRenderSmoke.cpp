@@ -45,7 +45,7 @@ namespace
             _draw();
         }
         const std::chrono::duration<sf8, std::milli> _elapsed = std::chrono::steady_clock::now() - _start;
-        std::cout << _commands.commands.size() << " commands, " << _frames << " frames, "
+        std::cout << _commands.Count() << " commands, " << _frames << " frames, "
                   << _elapsed.count() / _frames << " ms/frame (submission including waits)\n";
 
         SetWindowPos(window, nullptr, 0, 0, 960, 600, SWP_NOZORDER | SWP_NOACTIVATE);
@@ -56,6 +56,16 @@ namespace
         _workspace.docking.Isolate(_panel.Panel());
         _workspace.Arrange({ 0, 0, 960, 600 });
         _workspace.Emit(_commands, &_panel);
+        _draw();
+
+        UI::Tree _gallery(LoadLayout(Path::FromNative(FLINT_SHOWCASE)));
+        _gallery.Arrange({ 0, 0, 960, 600 });
+        _gallery.Emit(_commands);
+        if (_commands.shadows.size() != 5 || _gallery.BoundsOf("fill").width <= 0 ||
+            _gallery.StyleOf("locked").enabled || _gallery.StyleOf("publish").radius != 22)
+        {
+            throw std::runtime_error("Invalid UI showcase");
+        }
         _draw();
     }
 }

@@ -136,10 +136,11 @@ struct SceneViewport::Impl
         return _root.Native() / "Scenes";
     }
 
-    Impl(HWND window, const Runtime::SceneObjects& source, bool embedded, const Simulation* simulation)
+    Impl(HWND window, const Runtime::SceneObjects& source, bool embedded, const Simulation* simulation,
+         Runtime::SceneProgram program)
         : m_handle(window)
         , m_embedded(embedded)
-        , m_program(source, Library())
+        , m_program(std::move(program))
         , m_project{ source }
         , m_context(window)
         , m_world(simulation ? *simulation : m_local)
@@ -554,7 +555,12 @@ struct SceneViewport::Impl
 
 SceneViewport::SceneViewport(HWND window, const Runtime::SceneObjects& source, bool embedded,
                              const Simulation* simulation)
-    : m_impl(std::make_unique<Impl>(window, source, embedded, simulation))
+    : m_impl(std::make_unique<Impl>(window, source, embedded, simulation, Runtime::SceneProgram(source, Impl::Library())))
+{
+}
+
+SceneViewport::SceneViewport(HWND window, const Runtime::SceneObjects& source, Runtime::SceneProgram program)
+    : m_impl(std::make_unique<Impl>(window, source, false, nullptr, std::move(program)))
 {
 }
 

@@ -60,6 +60,13 @@ function(flint_player_program)
             set(kernel "${destination}/${module}.spv")
             install(FILES "${kernel}" DESTINATION Scenes COMPONENT Player)
         endif()
+        if(FLINT_SCRIPT_AOT)
+            if(kernel)
+                add_custom_target(PlayerKernel DEPENDS "${kernel}")
+                add_dependencies(Player PlayerKernel)
+            endif()
+            return()
+        endif()
         add_custom_command(OUTPUT "${output}"
             COMMAND ${CMAKE_COMMAND} -E make_directory "${destination}"
             COMMAND fscript build "${folder}/Game.fscript" "${output}"

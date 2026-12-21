@@ -22,7 +22,9 @@ namespace FlintEngine
                 throw std::runtime_error("This player requires a scene with 2D shapes.");
             }
 #endif
-#ifdef FLINT_PLAYER_ASSEMBLY
+#ifdef FLINT_SCENE_AOT
+            _program = Runtime::SceneProgram(Script::Assembly::AotGame());
+#elif defined(FLINT_PLAYER_ASSEMBLY)
             const auto _root = IO::ExecutableDirectory();
             const auto _game = _root.Native() / "Game.fassembly";
             if (std::filesystem::is_regular_file(_game))

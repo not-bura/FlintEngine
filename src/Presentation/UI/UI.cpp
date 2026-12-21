@@ -34,11 +34,27 @@ namespace FlintEngine::UI
         return _it == m_ids.end() ? Rect{} : Bounds(_it->second);
     }
 
-    const Style& Tree::StyleOf(std::string_view id) const
+    si4 Tree::Radius(size index) const
     {
-        static const Style _default{};
+        const auto _it = std::ranges::lower_bound(m_corners, index, {}, &Corner::index);
+        return _it != m_corners.end() && _it->index == index ? _it->radius : 0;
+    }
+
+    PaintStyle Tree::StyleOf(std::string_view id) const
+    {
         const auto _it = m_ids.find(id);
-        return _it == m_ids.end() ? _default : m_states[_it->second.value].style;
+        if (_it == m_ids.end())
+        {
+            return {};
+        }
+        const auto _index = _it->second.value;
+        PaintStyle _paint{ m_states[_index].style, Radius(_index), {} };
+        const auto _shadow = std::ranges::lower_bound(m_shadows, _index, {}, &DropShadow::index);
+        if (_shadow != m_shadows.end() && _shadow->index == _index)
+        {
+            _paint.shadow = _shadow->shadow;
+        }
+        return _paint;
     }
 
     Tree::Tree(std::shared_ptr<const Definition> source)
@@ -79,6 +95,8 @@ namespace FlintEngine::UI
                 _style.color = { 232, 239, 246, 255 };
             }
 
+            si4 _radius = 0;
+            ShadowId _shadow{};
             for (ui4 i = 0; i < node.propertyCount; ++i)
             {
                 const auto& _property = m_source->properties.at(node.propertyStart + i);
@@ -96,6 +114,14 @@ namespace FlintEngine::UI
                         _axis = std::get<Percent>(_value);
                     }
                 }
+                else if (_name == "box-shadow")
+                {
+                    _shadow = std::get<ShadowId>(_value);
+                }
+                else if (_name == "border-radius")
+                {
+                    _radius = std::get<Pixels>(_value).value;
+                }
                 else if (_name == "enabled")
                 {
                     _style.enabled = std::get<bool>(_value);
@@ -104,6 +130,18 @@ namespace FlintEngine::UI
                 {
                     (_name == "color" ? _style.color : _style.background) = std::get<Color32>(_value);
                 }
+            }
+            if (_shadow.value)
+            {
+                const auto& _effect = m_source->shadows.at(_shadow.value - 1);
+                if (_effect.color.a)
+                {
+                    m_shadows.push_back({ _index.value, _effect });
+                }
+            }
+            if (_radius)
+            {
+                m_corners.push_back({ _index.value, _radius });
             }
         }
         m_layouts.resize(m_states.size());
@@ -226,10 +264,80 @@ namespace FlintEngine::UI
             const auto& _b = m_layouts[i - 1].bounds;
             if (x >= _b.x && y >= _b.y && x < _b.x + _b.width && y < _b.y + _b.height)
             {
+                if (!m_corners.empty())
+                {
+                    const auto _r = std::min(static_cast<sf4>(Radius(i - 1)), std::min(_b.width, _b.height) * 0.5f);
+                    const auto _dx = std::max(0.f, _r - 0.5f - std::min(x - _b.x, _b.x + _b.width - x - 1));
+                    const auto _dy = std::max(0.f, _r - 0.5f - std::min(y - _b.y, _b.y + _b.height - y - 1));
+                    if (_dx * _dx + _dy * _dy > _r * _r)
+                    {
+                        continue;
+                    }
+                }
                 return Handle({ static_cast<ui4>(i - 1) });
             }
         }
         return {};
+    }
+
+    void DrawCommandBuffer::Clear()
+    {
+        rectangles.clear();
+        labels.clear();
+        labelOptions.clear();
+        corners.clear();
+        shadows.clear();
+    }
+
+    void DrawCommandBuffer::Append(DrawCommandBuffer&& other)
+    {
+        const auto _base = rectangles.size();
+        rectangles.insert(rectangles.end(), other.rectangles.begin(), other.rectangles.end());
+        for (auto option : other.labelOptions)
+        {
+            option.index += labels.size();
+            labelOptions.push_back(option);
+        }
+        for (auto& label : other.labels)
+        {
+            label.before += _base;
+            labels.push_back(std::move(label));
+        }
+        for (auto corner : other.corners)
+        {
+            corner.index += _base;
+            corners.push_back(corner);
+        }
+        for (auto shadow : other.shadows)
+        {
+            shadow.index += _base;
+            shadows.push_back(shadow);
+        }
+        other.Clear();
+    }
+
+    void DrawCommandBuffer::AddLabel(TextCommand label, Rect clip, bool vertical)
+    {
+        labelOptions.push_back({ labels.size(), clip, vertical });
+        AddLabel(std::move(label));
+    }
+
+    void DrawCommandBuffer::AddLabel(TextCommand label)
+    {
+        labels.push_back({ std::move(label), rectangles.size() });
+    }
+
+    void DrawCommandBuffer::Add(Rect bounds, const PaintStyle& style, Text text, bool selected)
+    {
+        if (style.shadow && style.shadow->color.a && bounds.width > 0 && bounds.height > 0)
+        {
+            shadows.push_back({ rectangles.size(), *style.shadow });
+        }
+        if (style.radius > 0 && bounds.width > 0 && bounds.height > 0)
+        {
+            corners.push_back({ rectangles.size(), style.radius });
+        }
+        Add(bounds, static_cast<const Style&>(style), std::move(text), selected);
     }
 
     void DrawCommandBuffer::Add(Rect bounds, const Style& style, Text text, bool selected)
@@ -238,24 +346,41 @@ namespace FlintEngine::UI
         {
             return;
         }
-        commands.emplace_back(DrawRectangle{ bounds, selected ? Color32{ 36, 88, 100, 255 } : style.background });
+        rectangles.emplace_back(DrawRectangle{ bounds, selected ? Color32{ 36, 88, 100, 255 } : style.background });
         const auto* _id = std::get_if<StringId>(&text);
         if (_id ? _id->value != 0 : std::get<1>(text) != nullptr)
         {
-            commands.emplace_back(TextCommand{ bounds, style.color, std::move(text) });
+            AddLabel(TextCommand{ bounds, style.color, std::move(text) });
         }
     }
 
     void Tree::Emit(DrawCommandBuffer& buffer) const
     {
-        auto& _commands = buffer.commands;
-        _commands.clear();
+        buffer.Clear();
         buffer.source = m_source;
-        _commands.reserve(m_states.size() * 2);
+        buffer.rectangles.reserve(m_states.size());
+        auto _corner = m_corners.begin();
+        auto _shadow = m_shadows.begin();
         for (ui4 i = 0; i < m_states.size(); ++i)
         {
             const auto& _state = m_states[i];
             const auto _rect = m_layouts[i].bounds;
+            if (_corner != m_corners.end() && _corner->index == i)
+            {
+                if (_rect.width > 0 && _rect.height > 0)
+                {
+                    buffer.corners.push_back({ buffer.rectangles.size(), _corner->radius });
+                }
+                ++_corner;
+            }
+            if (_shadow != m_shadows.end() && _shadow->index == i)
+            {
+                if (_rect.width > 0 && _rect.height > 0)
+                {
+                    buffer.shadows.push_back({ buffer.rectangles.size(), _shadow->shadow });
+                }
+                ++_shadow;
+            }
             buffer.Add(_rect, _state.style, _state.text, _state.selected);
         }
     }

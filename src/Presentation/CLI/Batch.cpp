@@ -46,8 +46,8 @@ namespace
     void Usage(std::ostream& output)
     {
         output << "Flint Engine CLI\n"
-               << "  CLI ui check [file.ui]   Validate the layout, menus and docking\n"
-               << "  CLI ui tree  [file.ui]   Print the element tree\n"
+               << "  CLI ui check [file.fview]   Validate the layout, menus and docking\n"
+               << "  CLI ui tree  [file.fview]   Print the element tree\n"
                << "  CLI scene check file.flint  Validate a scene and print JSON\n"
                << "  CLI command list | run ID [file]   List commands or run a CLI operation\n"
                << "  CLI scene edit input.flint output.flint ID...   Edit a new copy\n"

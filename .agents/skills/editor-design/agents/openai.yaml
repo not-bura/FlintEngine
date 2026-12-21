@@ -1,0 +1,4 @@
+interface:
+  display_name: "Flint Editor Design"
+  short_description: "FlintEngine のエディタ機能の設計・実装・レビュー規約"
+  default_prompt: "Use $editor-design to design and implement a FlintEngine editor feature, including its state, input handling, and tests."

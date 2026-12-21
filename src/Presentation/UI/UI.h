@@ -43,7 +43,18 @@ namespace FlintEngine::UI
         sf4 value;
     };
 
-    using Value = std::variant<bool, si4, sf4, Pixels, Percent, Color32, StringId>;
+    struct Shadow
+    {
+        si4 x, y, blur;
+        Color32 color;
+    };
+
+    struct ShadowId
+    {
+        ui4 value;
+    };
+
+    using Value = std::variant<bool, si4, sf4, Pixels, Percent, Color32, StringId, ShadowId>;
 
     struct Property
     {
@@ -66,6 +77,7 @@ namespace FlintEngine::UI
         std::vector<Element> elements;
         std::vector<StringId> classes;
         std::vector<Property> properties;
+        std::vector<Shadow> shadows;
 
         StringId AddString(std::string text);
         std::string_view Get(StringId id) const;
@@ -80,6 +92,12 @@ namespace FlintEngine::UI
         si4 PixelWidth(si4 fallback) const;
         bool horizontal = false;
         bool enabled = true;
+    };
+
+    struct PaintStyle : Style
+    {
+        si4 radius = 0;
+        std::optional<Shadow> shadow;
     };
 
     using Text = std::variant<StringId, std::shared_ptr<const UTF8Text>>;
@@ -103,16 +121,49 @@ namespace FlintEngine::UI
         Rect bounds;
         Color32 color;
         Text text;
-        bool vertical = false;
-        std::optional<Rect> clip{};
     };
 
-    using DrawCommand = std::variant<DrawRectangle, TextCommand>;
+    struct LabelOptions
+    {
+        size index;
+        Rect clip;
+        bool vertical;
+    };
+
+    struct Label : TextCommand
+    {
+        size before;
+    };
+
+    struct Corner
+    {
+        size index;
+        si4 radius;
+    };
+
+    struct DropShadow
+    {
+        size index;
+        Shadow shadow;
+    };
 
     struct DrawCommandBuffer
     {
         std::shared_ptr<const Definition> source;
-        std::vector<DrawCommand> commands;
+        std::vector<DrawRectangle> rectangles;
+        std::vector<Label> labels;
+        std::vector<LabelOptions> labelOptions;
+        std::vector<Corner> corners;
+        std::vector<DropShadow> shadows;
+        size Count() const
+        {
+            return rectangles.size() + labels.size();
+        }
+        void Clear();
+        void Append(DrawCommandBuffer&& other);
+        void AddLabel(TextCommand label);
+        void AddLabel(TextCommand label, Rect clip, bool vertical);
+        void Add(Rect bounds, const PaintStyle& style, Text text = StringId{}, bool selected = false);
         void Add(Rect bounds, const Style& style, Text text = StringId{}, bool selected = false);
     };
 
@@ -128,6 +179,9 @@ namespace FlintEngine::UI
         std::shared_ptr<const Definition> m_source;
         ui8 m_generation;
         std::vector<State> m_states;
+        std::vector<Corner> m_corners;
+        std::vector<DropShadow> m_shadows;
+        si4 Radius(size index) const;
         std::map<std::string_view, Index, std::less<>> m_ids;
         std::vector<bool> m_templates;
         std::vector<Layout> m_layouts;
@@ -143,7 +197,7 @@ namespace FlintEngine::UI
         State* Resolve(ElementHandle handle);
         Rect Bounds(Index index) const;
         Rect BoundsOf(std::string_view id) const;
-        const Style& StyleOf(std::string_view id) const;
+        PaintStyle StyleOf(std::string_view id) const;
         void Arrange(Rect bounds);
 
         template<class PlaceChildren>

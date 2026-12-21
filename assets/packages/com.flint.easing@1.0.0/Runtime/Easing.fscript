@@ -1,0 +1,6 @@
+export fn EaseInQuad(t: float) -> float {
+    return t * t;
+}
+export fn EaseOutQuad(t: float) -> float {
+    return t * (2 - t);
+}

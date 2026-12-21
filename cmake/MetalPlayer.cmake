@@ -32,14 +32,15 @@ add_custom_target(PlayerAssets ALL
     DEPENDS MetalShaders "${FLINT_PLAYER_SCENE}" VERBATIM)
 add_dependencies(Player PlayerAssets)
 file(GLOB game_script CONFIGURE_DEPENDS "${project_dir}/Game.fscript")
+option(FLINT_SCRIPT_AOT "Compile trusted Player scripts to native code" OFF)
+include(cmake/FlintNative.cmake)
 if(game_script)
     add_executable(fscript src/Script/Compiler.cpp src/Script/Graph.cpp src/Script/Native.cpp src/Script/Assembly.cpp)
     target_include_directories(fscript PRIVATE src)
-    add_custom_target(PlayerProgram
-        COMMAND "${CMAKE_COMMAND}" -E make_directory "${resources}"
-        COMMAND fscript build "${game_script}" "${resources}/Game.fassembly"
-        DEPENDS fscript "${game_script}" VERBATIM)
-    add_dependencies(Player PlayerProgram)
-    target_compile_definitions(Player PRIVATE FLINT_PLAYER_ASSEMBLY)
+endif()
+if(FLINT_SCRIPT_AOT)
+    flint_scene_aot(Player "${game_script}")
+elseif(game_script)
+    flint_player_assembly("${game_script}" "${resources}")
 endif()
 install(TARGETS Player BUNDLE DESTINATION . COMPONENT Player)

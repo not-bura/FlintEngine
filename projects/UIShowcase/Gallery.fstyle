@@ -1,0 +1,39 @@
+#gallery { background: #eef1f7; }
+row { background: transparent; }
+gap { background: transparent; }
+label { background: transparent; color: #202d46; }
+.edge { width: 4%; }
+.gutter { width: 2%; }
+#content { background: transparent; }
+
+#bar { height: 10%; background: #15243e; }
+#brand { color: #72e1ce; }
+#hint { width: 300px; color: #c1cee3; }
+.section { height: 11%; color: #435576; }
+
+#cards { height: 25%; }
+.card { background: #ffffff; }
+.low {
+    border-radius: 8px;
+    box-shadow: 0px 3px 7px #14274732;
+}
+.high {
+    border-radius: 18px;
+    box-shadow: 0px 9px 16px #14274754;
+}
+.tag { color: #08796f; }
+.title { color: #142747; }
+.detail { color: #5e708e; }
+
+#buttons { height: 9%; }
+button { border-radius: 8px; color: #ffffff; }
+.primary { background: #3755cd; box-shadow: 0px 4px 9px #304ec452; }
+.secondary { background: #ffffff; color: #3755cd; box-shadow: 0px 2px 5px #14274738; }
+.pill { background: #08796f; border-radius: 22px; }
+#locked { background: #dbe1ec; color: #677793; }
+
+#progress { height: 23%; }
+#percent { width: 72px; color: #08796f; }
+#meter { height: 8px; }
+#track { background: #e4eaf4; border-radius: 4px; }
+#fill { width: 72%; background: #0ba68f; border-radius: 4px; }

@@ -1,0 +1,4 @@
+#menubar {
+    background: #0f1217;
+    height: 24px;
+}

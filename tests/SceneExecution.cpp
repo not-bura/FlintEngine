@@ -59,5 +59,23 @@ int main()
     {
         return 5;
     }
+    auto _assembly = Script::Assembly::AotGame();
+    const auto* _function = _assembly.Lookup("UpdateEntity");
+    if (!_function || !_function->Native())
+    {
+        return 6;
+    }
+    const Runtime::SceneProgram _native(std::move(_assembly), "Motion");
+    Presentation::SceneView _compiled{ _source };
+    _compiled.Sync(_native);
+    const auto _step = _native.BindContext("UpdateEntity");
+    _compiled.Animate(_step, 0.5f, 0.5f, _keys);
+    _compiled.Animate(_step, 1.f, 0.5f, _keys);
+    if (_compiled.Pose(0).position.X != _view.Pose(0).position.X ||
+        _compiled.Objects()[0].Values()[0].value != _view.Objects()[0].Values()[0].value ||
+        _compiled.Pose(1).position.X != 0)
+    {
+        return 7;
+    }
     return 0;
 }

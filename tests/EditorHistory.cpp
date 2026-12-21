@@ -81,12 +81,11 @@ int main()
     UI::DrawCommandBuffer _buffer;
     _editor.Emit(_buffer);
     bool _axis = false, _reset = false;
-    for (const auto& command : _buffer.commands)
+    for (const auto& label : _buffer.labels)
     {
-        const auto* _text = std::get_if<UI::TextCommand>(&command);
-        if (_text && _text->text.index() == 1)
+        if (label.text.index() == 1)
         {
-            const auto _label = std::get<1>(_text->text)->View();
+            const auto _label = std::get<1>(label.text)->View();
             _axis |=
                 _label.find("Rotation Z") != std::string_view::npos && _label.find("Cube") != std::string_view::npos;
             _reset |= _label.find("Reset Transform") != std::string_view::npos;

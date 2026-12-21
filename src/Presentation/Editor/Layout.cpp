@@ -212,7 +212,7 @@ namespace FlintEngine::Editor
             const auto _x = _r.x + _r.width / 2;
             const auto _y = _r.y + _r.height / 2;
             const auto _fill = [&](si4 x, si4 y, si4 w, si4 h)
-            { buffer.commands.emplace_back(DrawRectangle{ { _x + x, _y + y, w, h }, _style.color }); };
+            { buffer.rectangles.emplace_back(DrawRectangle{ { _x + x, _y + y, w, h }, _style.color }); };
             if (button == m_pause)
             {
                 _fill(-4, -5, 3, 10);
@@ -786,8 +786,7 @@ namespace FlintEngine::Editor
             if (docking.ContentBounds(tree, { entry.first }).height)
             {
                 entry.second->EmitContent(_extra, shortcuts);
-                buffer.commands.insert(buffer.commands.end(), std::make_move_iterator(_extra.commands.begin()),
-                                       std::make_move_iterator(_extra.commands.end()));
+                buffer.Append(std::move(_extra));
             }
         }
         docking.EmitOverlay(buffer, tree);

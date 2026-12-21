@@ -1,6 +1,7 @@
 #include "SceneFixtures.h"
 #include "VulkanViewport.h"
 #include "EditorHost.h"
+#include "WorkspaceFile.h"
 #include "Win32Renderer.h"
 #include "Infrastructure/IO/TextFile.h"
 #include <iostream>
@@ -131,11 +132,72 @@ static int CheckPlayback()
             return 8;
         }
     }
+    const auto _view = Parse("button#test \"Toggle\"");
+    const auto _click = [&]()
+    {
+        _game.Sync(_bounds, _scene, _playback, _view);
+        const auto _frames = _game.Frames();
+        SendMessageW(_game.Handle(), WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(20, 20));
+        SendMessageW(_game.Handle(), WM_LBUTTONUP, 0, MAKELPARAM(20, 20));
+        return _game.Frames() > _frames;
+    };
+    if (_click())
+    {
+        return 24;
+    }
+    for (auto command : { PlaybackCommand::Play, PlaybackCommand::Pause, PlaybackCommand::Step,
+                          PlaybackCommand::Resume, PlaybackCommand::Stop })
+    {
+        _playback.Command(command, _scene);
+        const bool _interactive = command == PlaybackCommand::Play || command == PlaybackCommand::Resume;
+        if (_click() != _interactive || _failed)
+        {
+            return 25;
+        }
+    }
     DestroyWindow(_parent);
     return 0;
 }
 
 // Run in a fresh process so synchronous scene rendering cannot stall the test window's message queue.
+static int CheckUIProject()
+{
+    EditorHost _host;
+    const auto _project = Path::FromUTF8(UTF8Text(PROJECT_ROOT "UIShowcase/UIShowcase.flint"));
+    if (!_host.InitializeProjects(_project.Native().c_str()))
+    {
+        return 21;
+    }
+    const auto _editor = _host.CreateWindowHandle(GetModuleHandleW(nullptr));
+    if (!_editor)
+    {
+        return 22;
+    }
+    SetWindowPos(_editor, nullptr, GetSystemMetrics(SM_XVIRTUALSCREEN) - 1500, 0, 1280, 800,
+                 SWP_NOACTIVATE | SWP_NOZORDER | SWP_SHOWWINDOW);
+    for (si4 pass = 0; pass < 2; ++pass)
+    {
+        SendMessageW(_editor, WM_PAINT, 0, 0);
+        const auto _game = FindWindowExW(_editor, nullptr, L"FlintVulkanViewport", L"Game");
+        RECT _bounds{};
+        if (!IsWindowVisible(_game) || !GetClientRect(_game, &_bounds) || !_bounds.right || !_bounds.bottom)
+        {
+            std::cerr << "Game view unavailable on pass " << pass << ", handle " << _game << std::endl;
+            DestroyWindow(_editor);
+            return 23;
+        }
+        const auto _point = MAKELPARAM(_bounds.right / 8, _bounds.bottom * 59 / 100);
+        SendMessageW(_game, WM_LBUTTONDOWN, MK_LBUTTON, _point);
+        SendMessageW(_game, WM_LBUTTONUP, 0, _point);
+        if (!pass)
+        {
+            SendMessageW(_editor, WM_KEYDOWN, VK_F5, 0);
+        }
+    }
+    SendMessageW(_editor, WM_CLOSE, 0, 0);
+    return 0;
+}
+
 static int CheckDocking()
 {
     // NOTE: Exercise the real toolbar and docking callbacks with the window outside the desktop.
@@ -205,6 +267,10 @@ static int CheckDocking()
 
 int main(int argc, char** argv)
 {
+    if (argc == 2 && std::string_view(argv[1]) == "--ui-project")
+    {
+        return CheckUIProject();
+    }
     const auto _result = argc == 2 && std::string_view(argv[1]) == "--docking" ? CheckDocking() : CheckPlayback();
     if (_result)
     {

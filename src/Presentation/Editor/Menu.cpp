@@ -359,7 +359,7 @@ namespace FlintEngine::Editor
         return {};
     }
 
-    static Style PopupStyle(const Tree& tree, bool enabled)
+    static PaintStyle PopupStyle(const Tree& tree, bool enabled)
     {
         auto _style = tree.StyleOf("popupItem");
         if (!enabled)
@@ -509,7 +509,7 @@ namespace FlintEngine::Editor
 
     void TabMenu::Emit(DrawCommandBuffer& buffer, const Tree& tree, bool child) const
     {
-        buffer.commands.clear();
+        buffer.Clear();
         const auto _width = child ? submenu.width : root.width;
         const auto _count = child ? submenu.height / m_height : static_cast<si4>(m_rows.size());
         for (si4 i = 0; i < _count; ++i)
@@ -536,7 +536,7 @@ namespace FlintEngine::Editor
 
     void MenuBar::EmitPopup(DrawCommandBuffer& buffer, const Tree& tree, const Shortcuts& shortcuts)
     {
-        buffer.commands.clear();
+        buffer.Clear();
         const auto* _menu = Current();
         if (!_menu)
         {

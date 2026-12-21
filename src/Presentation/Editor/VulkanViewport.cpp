@@ -1,4 +1,6 @@
 #include "VulkanViewport.h"
+#include "ViewCanvas.h"
+#include <windowsx.h>
 #include <algorithm>
 #include <stdexcept>
 
@@ -79,6 +81,7 @@ namespace FlintEngine::Editor
     void VulkanViewport::Fail(const std::exception& error)
     {
         m_failed = true;
+        m_canvas.reset();
         m_runtime.reset();
         KillTimer(m_window, 1);
         ShowWindow(m_window, SW_HIDE);
@@ -88,6 +91,19 @@ namespace FlintEngine::Editor
 
     void VulkanViewport::Draw(float seconds)
     {
+        if (m_canvas && m_visible)
+        {
+            m_dirty = !m_canvas->Draw(m_window, m_bounds.width, m_bounds.height);
+            if (!m_dirty)
+            {
+                ++m_frames;
+            }
+            else
+            {
+                SetTimer(m_window, 1, 16, nullptr);
+            }
+            return;
+        }
         if (m_runtime && m_visible && !IsIconic(GetAncestor(m_window, GA_ROOT)))
         {
             m_dirty = !m_runtime->Frame(seconds, m_game && m_playing && !m_paused);
@@ -155,8 +171,20 @@ namespace FlintEngine::Editor
         }
     }
 
-    void VulkanViewport::Sync(UI::Rect bounds, const SceneSession& scene, GamePlayback& playback)
+    void VulkanViewport::Sync(UI::Rect bounds, const SceneSession& scene, GamePlayback& playback,
+                              std::shared_ptr<const UI::Definition> view)
     {
+        const bool _newView = m_view != view;
+        if (_newView)
+        {
+            KillTimer(m_window, 1);
+            m_view = std::move(view);
+            m_runtime.reset();
+            m_canvas.reset();
+            m_playing = false;
+            m_dirty = true;
+            m_failed = false;
+        }
         m_playback = &playback;
         const bool _playing = playback.scene.Active();
         const auto& _source = _playing ? playback.scene : scene;
@@ -197,6 +225,19 @@ namespace FlintEngine::Editor
                 m_bounds = bounds;
                 SetWindowPos(m_window, HWND_TOP, bounds.x, bounds.y, bounds.width, bounds.height,
                              SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            }
+            if (m_view)
+            {
+                m_visible = true;
+                if (!m_canvas)
+                {
+                    m_canvas = std::make_unique<ViewCanvas>(m_view);
+                }
+                if (_resize || m_dirty)
+                {
+                    Draw(0);
+                }
+                return;
             }
             if (_restart || (_changed && m_runtime && !m_runtime->Update(_source.Source())))
             {
@@ -255,6 +296,7 @@ namespace FlintEngine::Editor
         }
         if (message == WM_DESTROY)
         {
+            _view->m_canvas.reset();
             _view->m_runtime.reset();
             _view->m_window = nullptr;
         }
@@ -271,6 +313,20 @@ namespace FlintEngine::Editor
         }
         try
         {
+            if (_view->m_canvas && _view->m_visible)
+            {
+                const auto& _playback = *_view->m_playback;
+                const bool _interactive = _playback.scene.Active() && !_playback.paused &&
+                                          _playback.generation == _view->m_generation;
+                if (message == WM_TIMER ||
+                    (message == WM_LBUTTONUP && _interactive &&
+                     _view->m_canvas->Toggle(GET_X_LPARAM(data), GET_Y_LPARAM(data))))
+                {
+                    KillTimer(window, 1);
+                    _view->Draw(0);
+                    return 0;
+                }
+            }
             if (message == WM_TIMER && _view->m_runtime && _view->m_visible)
             {
                 const auto _now = GetTickCount64();

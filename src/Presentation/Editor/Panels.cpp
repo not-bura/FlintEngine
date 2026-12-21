@@ -10,7 +10,7 @@ namespace FlintEngine::Editor
         struct List
         {
             UI::Rect bounds;
-            UI::Style style;
+            UI::PaintStyle style;
             si4 height;
             size capacity;
 

@@ -1167,7 +1167,7 @@ namespace FlintEngine::Editor
                 const auto _d = _sign * (2 - std::abs(j));
                 const auto _x = _cx + (node.horizontal ? _d : j);
                 const auto _y = _cy + (node.horizontal ? j : _d);
-                buffer.commands.emplace_back(DrawRectangle{ { _x - 1, _y - 1, 2, 2 }, _accent });
+                buffer.rectangles.emplace_back(DrawRectangle{ { _x - 1, _y - 1, 2, 2 }, _accent });
             }
             const auto _px = _fold.pin.x + _fold.pin.width / 2;
             const auto _py = _fold.pin.y + _fold.pin.height / 2;
@@ -1175,7 +1175,7 @@ namespace FlintEngine::Editor
             const auto _stroke = [&](si4 x, si4 y, si4 w, si4 h)
             {
                 const Rect _r = _fold.pinned ? Rect{ _px + x, _py + y, w, h } : Rect{ _px - y - h + 1, _py + x, h, w };
-                buffer.commands.emplace_back(DrawRectangle{ _r, _ink });
+                buffer.rectangles.emplace_back(DrawRectangle{ _r, _ink });
             };
             _stroke(-3, -5, 7, 1);
             _stroke(-2, -4, 1, 4);
@@ -1204,7 +1204,7 @@ namespace FlintEngine::Editor
             for (si4 i = -3; i <= 3; ++i)
             {
                 const auto _x = _r.x + _r.width / 2 + button.direction * (2 - std::abs(i));
-                buffer.commands.emplace_back(DrawRectangle{ { _x - 1, _r.y + _r.height / 2 + i - 1, 2, 2 }, _ink });
+                buffer.rectangles.emplace_back(DrawRectangle{ { _x - 1, _r.y + _r.height / 2 + i - 1, 2, 2 }, _ink });
             }
         }
         for (const auto& tab : m_headers)
@@ -1218,12 +1218,12 @@ namespace FlintEngine::Editor
                 _label.y += AccentHeight;
                 _label.height -= AccentHeight;
             }
-            buffer.commands.emplace_back(TextCommand{
-                _label, _tab.color, buffer.source->elements[TypeOf(tab.panel).value].text, tab.vertical, _r });
+            buffer.AddLabel(TextCommand{
+                _label, _tab.color, buffer.source->elements[TypeOf(tab.panel).value].text }, _r, tab.vertical);
             if (tab.active && _r.height >= AccentHeight)
             {
                 _r.height = AccentHeight;
-                buffer.commands.emplace_back(DrawRectangle{ _r, _accent });
+                buffer.rectangles.emplace_back(DrawRectangle{ _r, _accent });
             }
         }
     }
@@ -1239,11 +1239,11 @@ namespace FlintEngine::Editor
             const auto _h = std::min(PreviewBorder, _r.height);
             for (si4 offset : { 0, _r.width - _w })
             {
-                buffer.commands.emplace_back(DrawRectangle{ { _r.x + offset, _r.y, _w, _r.height }, _accent });
+                buffer.rectangles.emplace_back(DrawRectangle{ { _r.x + offset, _r.y, _w, _r.height }, _accent });
             }
             for (si4 offset : { 0, _r.height - _h })
             {
-                buffer.commands.emplace_back(DrawRectangle{ { _r.x, _r.y + offset, _r.width, _h }, _accent });
+                buffer.rectangles.emplace_back(DrawRectangle{ { _r.x, _r.y + offset, _r.width, _h }, _accent });
             }
         }
     }

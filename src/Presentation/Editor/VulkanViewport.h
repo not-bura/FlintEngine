@@ -5,6 +5,8 @@
 
 namespace FlintEngine::Editor
 {
+    class ViewCanvas;
+
     struct GamePlayback
     {
         SceneSession scene = SceneSession::Empty();
@@ -26,6 +28,8 @@ namespace FlintEngine::Editor
     private:
         HWND m_window = nullptr;
         std::unique_ptr<Runtime::Viewport> m_runtime;
+        std::shared_ptr<const UI::Definition> m_view;
+        std::unique_ptr<ViewCanvas> m_canvas;
         UI::Rect m_bounds{};
         RECT m_outline{};
         UTF8Text m_snapshot;
@@ -53,7 +57,8 @@ namespace FlintEngine::Editor
         ~VulkanViewport();
         VulkanViewport(const VulkanViewport&) = delete;
         VulkanViewport& operator=(const VulkanViewport&) = delete;
-        void Sync(UI::Rect bounds, const SceneSession& scene, GamePlayback& playback);
+        void Sync(UI::Rect bounds, const SceneSession& scene, GamePlayback& playback,
+                  std::shared_ptr<const UI::Definition> view = {});
         void Tick(float seconds);
         void RevealDropOutline(UI::Rect preview);
         ui8 Frames() const

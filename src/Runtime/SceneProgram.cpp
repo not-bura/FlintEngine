@@ -88,6 +88,10 @@ namespace FlintEngine::Runtime
             return {};
         }
 #ifdef FLINT_SCRIPT_JIT
+        if (_fn->Native())
+        {
+            return [_code = *_fn](sf4 x, Script::Context context) { return Checked(Script::Execute(_code, x, context)); };
+        }
         try
         {
             return [_code = Script::JitFunction(*_fn)](sf4 x, Script::Context context)

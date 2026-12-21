@@ -20,6 +20,10 @@ if ($GraphicsAPI -in 'OpenGL','DirectX') { $build += "-$GraphicsAPI" }
 [IO.Directory]::CreateDirectory("$PWD/out/build") | Out-Null
 $lock = [IO.File]::Open("$PWD/$build.lock", 'OpenOrCreate', 'ReadWrite', 'None')
 try {
+    $scriptSource = Join-Path (Split-Path -Parent $Scene) 'Game.fscript'
+    if ($Mode -eq 'AOT' -and !(Test-Path -LiteralPath $scriptSource -PathType Leaf)) {
+        throw 'AOT requires Game.fscript next to the project.'
+    }
     if ($PlayerProfile -eq 'Android') {
         if ($Mode -notin 'Interpreter','AOT','Off') { throw 'Android supports Interpreter, AOT or Off.' }
         $env:FLINT_ANDROID_MODE = $Mode
@@ -50,13 +54,13 @@ try {
         exit 0
     }
 
-    $scriptSource = Join-Path (Split-Path -Parent $Scene) 'Game.fscript'
     $scriptEnabled = $PlayerProfile -eq '2D' -and $Mode -ne 'Off'
     if ($scriptEnabled -and !(Test-Path -LiteralPath $scriptSource)) {
         throw '2D scripting requires Game.fscript next to the project.'
     }
-    if ($PlayerProfile -eq 'Scene' -and $Mode -in 'Off','AOT') {
-        throw 'Scene supports Interpreter and JIT.'
+    $sceneAot = $PlayerProfile -eq 'Scene' -and $Mode -eq 'AOT'
+    if ($PlayerProfile -eq 'Scene' -and $Mode -eq 'Off') {
+        throw 'Scene supports Interpreter, JIT and AOT.'
     }
     $options = @(
         '-DFLINT_BUILD_EDITOR=OFF', '-DBUILD_TESTING=OFF', '-DFLINT_BUILD_PLAYER=ON',
@@ -64,12 +68,28 @@ try {
         "-DFLINT_SCRIPT=$scriptEnabled",
         "-DFLINT_SCRIPT_JIT=$($Mode -eq 'JIT')", "-DFLINT_SCRIPT_AOT=$($Mode -eq 'AOT')"
     )
-    if ($scriptEnabled) {
+    if ($scriptEnabled -or $sceneAot) {
         $packages = Join-Path (Split-Path -Parent $Scene) 'Packages'
         if (Test-Path -LiteralPath $packages -PathType Container) {
             $scripts = @(Get-ChildItem -LiteralPath $packages -File -Filter '*.fscript' |
                 Where-Object { $_.Extension -eq '.fscript' -and !($_.Attributes -band [IO.FileAttributes]::ReparsePoint) } |
                 Sort-Object Name)
+            $manifest = Join-Path $packages 'manifest.json'
+            if (Test-Path -LiteralPath $manifest) {
+                $lockData = [IO.File]::ReadAllText($manifest) | ConvertFrom-Json
+                if ($null -eq $lockData.resolved) { throw 'Missing resolved packages in manifest.json' }
+                foreach ($entry in ($lockData.resolved.PSObject.Properties | Sort-Object Name)) {
+                    if ($entry.Name -cnotmatch '\A[a-z0-9_-][a-z0-9._-]*\z' -or $entry.Value -notmatch '\A[0-9]+\.[0-9]+\.[0-9]+\z') {
+                        throw 'Invalid package identifier or version'
+                    }
+                    $folder = Join-Path $packages "Cache/$($entry.Name)@$($entry.Value)"
+                    if (!(Test-Path -LiteralPath "$folder/package.json" -PathType Leaf)) { throw "Missing package $folder" }
+                    if (Test-Path -LiteralPath "$folder/Runtime" -PathType Container) {
+                        $scripts += @(Get-ChildItem -LiteralPath "$folder/Runtime" -File -Recurse -Filter '*.fscript' |
+                            Where-Object { !($_.Attributes -band [IO.FileAttributes]::ReparsePoint) } | Sort-Object FullName)
+                    }
+                }
+            }
             if ($scripts.Count) {
                 $sources = @([IO.File]::ReadAllText($scriptSource))
                 foreach ($file in $scripts) {
@@ -80,7 +100,8 @@ try {
                 [IO.File]::WriteAllText($scriptSource, ($sources -join "`n"))
             }
         }
-        $options += "-DFLINT_SCRIPT_SOURCE:FILEPATH=$scriptSource"
+        if ($sceneAot) { $options += "-DFLINT_SCENE_SOURCE:FILEPATH=$scriptSource" }
+        else { $options += "-DFLINT_SCRIPT_SOURCE:FILEPATH=$scriptSource" }
     }
     # Native warnings on stderr are nonfatal. Check each CMake exit code.
     $ErrorActionPreference = 'Continue'

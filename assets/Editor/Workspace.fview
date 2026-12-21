@@ -1,7 +1,6 @@
+style "Workspace.fstyle"
 div#workspace
     row#menubar
-        @ background #0f1217
-        @ height 24px
         menu "File"
             @ width 44px
             menuitem "New Project..."
@@ -101,32 +100,32 @@ div#workspace
                     @ ratio 0.23
                     tabs
                         panel#hierarchy "Hierarchy"
-                            include "Panels/Hierarchy.ui"
+                            include "Panels/Hierarchy.fview"
                     tabs
                         panel#scene "Scene"
-                            include "Panels/Scene.ui"
+                            include "Panels/Scene.fview"
                         panel#game "Game"
-                            include "Panels/Game.ui"
+                            include "Panels/Game.fview"
                 tabs
                     panel#project "Project"
-                        include "Panels/Project.ui"
+                        include "Panels/Project.fview"
                     panel#console "Console"
-                        include "Panels/Console.ui"
+                        include "Panels/Console.fview"
                     panel#terminal "Terminal"
-                        include "Panels/Terminal.ui"
+                        include "Panels/Terminal.fview"
                     panel#history "History"
-                        include "Panels/History.ui"
+                        include "Panels/History.fview"
                     panel#shortcuts "Shortcuts"
-                        include "Panels/Shortcuts.ui"
+                        include "Panels/Shortcuts.fview"
                     panel#layout "Layout"
-                        include "Panels/Layout.ui"
+                        include "Panels/Layout.fview"
                     panel#package "Package"
-                        include "Panels/Package.ui"
+                        include "Panels/Package.fview"
                     panel#build "Build"
-                        include "Panels/Build.ui"
+                        include "Panels/Build.fview"
             tabs
                 panel#inspector "Inspector"
-                    include "Panels/Inspector.ui"
+                    include "Panels/Inspector.fview"
     label#status "Transform    Click +    Right click −    Shift+click to type    Enter to apply    Esc to cancel"
         @ height 23px
         @ background #16191e

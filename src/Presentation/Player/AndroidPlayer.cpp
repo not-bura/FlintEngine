@@ -9,11 +9,6 @@ using namespace FlintEngine;
 using namespace FlintEngine::Runtime;
 using namespace FlintEngine::Presentation;
 
-extern "C" float FLINT_SCRIPT_EXPORT(ColorRed)(float) __attribute__((weak));
-extern "C" float FLINT_SCRIPT_EXPORT(ColorGreen)(float) __attribute__((weak));
-extern "C" float FLINT_SCRIPT_EXPORT(ColorBlue)(float) __attribute__((weak));
-extern "C" float FLINT_SCRIPT_EXPORT(BackgroundBlue)(float) __attribute__((weak));
-
 namespace
 {
     std::string Asset(Window& window, const char* name)
@@ -38,19 +33,18 @@ si4 FlintEngine::RunApplication(Window& window)
     try
     {
         SceneObjects _objects(SceneData::Read(UTF8Text(Asset(window, "main.flint"))).objects);
+#ifdef FLINT_SCENE_AOT
+        const SceneProgram _program(Script::Assembly::AotGame());
+#else
         auto _bytes = Asset(window, "Game.fassembly");
         const auto _program = _bytes.empty() ? SceneProgram{} : SceneProgram(Script::Assembly::FromBytes(std::move(_bytes)));
+#endif
         const auto _update = _program.BindContext("UpdateEntity");
         SceneView _scene{ _objects };
         _scene.Sync(_program);
         Scene2D _shapes(_objects.Read());
         const auto _palette = [&](Shape shape, ui4 slot)
         {
-            if (FLINT_SCRIPT_EXPORT(ColorRed) && FLINT_SCRIPT_EXPORT(ColorGreen) && FLINT_SCRIPT_EXPORT(ColorBlue))
-            {
-                return Vector3{ FLINT_SCRIPT_EXPORT(ColorRed)(slot), FLINT_SCRIPT_EXPORT(ColorGreen)(slot),
-                                FLINT_SCRIPT_EXPORT(ColorBlue)(slot) };
-            }
             const auto _fallback = shape == Shape::Circle ? Vector3{ 0.16f, 0.9f, 0.72f } :
                                    shape == Shape::Triangle ? Vector3{ 1, 0.45f, 0.25f } : Vector3{ 0.23f, 0.45f, 1 };
             return Vector3{ _program.Value("ColorRed", _fallback.X, slot), _program.Value("ColorGreen", _fallback.Y, slot),
@@ -76,8 +70,7 @@ si4 FlintEngine::RunApplication(Window& window)
                 _shapes.Sync(_scene.Objects(), _scene.transforms);
             }
             _last = _seconds;
-            const auto _blue = FLINT_SCRIPT_EXPORT(BackgroundBlue) ? FLINT_SCRIPT_EXPORT(BackgroundBlue)(_seconds)
-                                                                 : _program.Value("BackgroundBlue", 0.14f, _seconds);
+            const auto _blue = _program.Value("BackgroundBlue", 0.14f, _seconds);
             if (!_renderer->Render(_scene, _shapes, _blue, _palette))
             {
                 _renderer.reset();

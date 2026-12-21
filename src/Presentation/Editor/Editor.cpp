@@ -110,7 +110,7 @@ namespace FlintEngine::Editor
                 }
                 else if (id == "buildMode")
                 {
-                    mode = (mode + 1) % (simple ? 4 : 2);
+                    mode = (mode + 1) % (simple ? 4 : 3);
                 }
                 else
                 {
@@ -215,6 +215,33 @@ namespace FlintEngine::Editor
             }
         }
 
+        std::shared_ptr<const Definition> projectView;
+
+        void LoadProjectView(bool switching)
+        {
+            if (switching)
+            {
+                projectView.reset();
+            }
+            if (!project || project->File().Empty())
+            {
+                return;
+            }
+            try
+            {
+                const auto _path = project->File().Parent().Join(UTF8Text("Main.fview"));
+                projectView = files.Exists(_path) ? LoadLayout(_path) : nullptr;
+            }
+            catch (const std::exception& error)
+            {
+                panels->Log(UTF8Text(std::string("Main.fview: ") + error.what()), true);
+            }
+            if (projectView)
+            {
+                ShowGame();
+            }
+        }
+
         void ShowGame()
         {
             const auto _select = [this](Workspace& view)
@@ -285,7 +312,7 @@ namespace FlintEngine::Editor
                 }
                 if (_viewport)
                 {
-                    _viewport->Sync(_bounds, session, playback);
+                    _viewport->Sync(_bounds, session, playback, _game ? projectView : nullptr);
                     _viewport->RevealDropOutline(view.docking.DropPreview());
                 }
             }
@@ -327,9 +354,9 @@ namespace FlintEngine::Editor
                 }
                 else if (_id == "buildHint")
                 {
-                    _set(build.android ? "Android 2D + 3D / Interpreter for scene scripts, AOT for scalar scripts"
+                    _set(build.android ? "Android: Interpreter / AOT / Off (trusted Game.fscript only)"
                                        : build.simple ? "2D: Off / Interpreter / JIT / AOT (trusted Game.fscript only)"
-                                                      : "Click to switch platform, player or mode (Interpreter / JIT).");
+                                                      : "Scene: Interpreter / JIT / AOT (trusted Game.fscript only)");
                 }
                 else if (_id == "buildOutput")
                 {
@@ -659,6 +686,7 @@ namespace FlintEngine::Editor
                 }
                 SetLayeredWindowAttributes(ghost, 0, 162, LWA_ALPHA);
                 auto& _buffer = ghostCaption.commands;
+                _buffer.Clear();
                 _buffer.source = definition;
                 const auto _w = static_cast<si4>(bounds.right - bounds.left);
                 const auto _h = static_cast<si4>(bounds.bottom - bounds.top);
@@ -893,6 +921,7 @@ namespace FlintEngine::Editor
                 CloseAll();
                 definition = _def;
                 workspace = std::move(_next);
+                LoadProjectView(false);
                 shortcutPanel.Refresh(workspace->menu, *definition);
                 HideTools();
                 UpdateViews();
@@ -901,7 +930,7 @@ namespace FlintEngine::Editor
             catch (const std::exception& error)
             {
                 panels->Log(UTF8Text("Layout reload failed"), true);
-                MessageBoxA(window, error.what(), "Workspace.ui", MB_ICONERROR);
+                MessageBoxA(window, error.what(), "Workspace.fview", MB_ICONERROR);
                 return false;
             }
         }
@@ -1316,6 +1345,7 @@ namespace FlintEngine::Editor
                     if (project && _previous != project->File())
                     {
                         workspace->StopPlayback();
+                        LoadProjectView(true);
                         try
                         {
                             shortcuts.SetProject(project->File());
@@ -1448,7 +1478,7 @@ namespace FlintEngine::Editor
             GetClientRect(window, &_client);
             const auto& _caption = workspace->tree.StyleOf("caption");
             const auto _icon = _caption.color;
-            auto& _commands = item.commands.commands;
+            auto& _commands = item.commands.rectangles;
             const auto _stroke = [&](si4 x, si4 y, si4 width, si4 height)
             { _commands.emplace_back(DrawRectangle{ { x, y, width, height }, _icon }); };
             for (auto button : { CaptionButton::Minimize, CaptionButton::Maximize, CaptionButton::Close })
@@ -1545,20 +1575,46 @@ namespace FlintEngine::Editor
             auto* _float = reinterpret_cast<Floating*>(GetWindowLongPtrW(window, 0));
             auto* _view = _float ? &_float->view : workspace.get();
             auto& _caption = _float ? _float->caption : mainCaption;
+            if (packages.removal.owner == window)
+            {
+                if (message == WM_KILLFOCUS || message == WM_CANCELMODE || message == WM_CLOSE ||
+                    message == WM_DESTROY || message == WM_NCLBUTTONDOWN)
+                {
+                    packages.removal = {};
+                    InvalidateRect(window, nullptr, FALSE);
+                }
+                else if ((message >= WM_MOUSEFIRST && message <= WM_MOUSELAST) ||
+                         (message >= WM_KEYFIRST && message <= WM_KEYLAST && message != WM_SYSKEYDOWN) ||
+                         message == WM_CONTEXTMENU)
+                {
+                    packages.Sync(project ? project->File() : Path{});
+                    packages.removal.Handle(packages.store, _view->tree.BoundsOf("pkgRows"), message, key,
+                                            GET_X_LPARAM(data), GET_Y_LPARAM(data), packages.status);
+                    InvalidateRect(window, nullptr, FALSE);
+                    return 0;
+                }
+            }
             const auto _scrollRows = [this](Workspace& view, si4 x, si4 y, si4 delta)
             {
                 auto& _content = view.ContentAt(x, y);
-                return _content.panels->Scroll(_content.tree, x, y, delta, playback.Current(session)) ||
+                return packages.Scroll(_content.tree, x, y, delta) ||
+                       _content.panels->Scroll(_content.tree, x, y, delta, playback.Current(session)) ||
                        shortcutPanel.Scroll(_content.tree, x, y, delta) || _content.history.Scroll(x, y, delta);
             };
             if (message == WM_LBUTTONDOWN || message == WM_RBUTTONDOWN || message == WM_KILLFOCUS ||
                 message == WM_NCLBUTTONDOWN || message == WM_CANCELMODE)
             {
                 _caption.terminal.reset();
+                packages.typing = nullptr;
                 _caption.highSurrogate = 0;
             }
             if (message == WM_KEYDOWN || message == WM_CHAR)
             {
+                if (packages.Input(window, message, key))
+                {
+                    InvalidateRect(window, nullptr, FALSE);
+                    return 0;
+                }
                 if (auto _shell = _caption.terminal.lock(); _shell && _shell->Running() &&
                     _shell == panels->Shells().Current())
                 {
@@ -2249,14 +2305,7 @@ namespace FlintEngine::Editor
                 if (message == WM_LBUTTONDOWN && _control.starts_with("pkg"))
                 {
                     packages.Sync(project ? project->File() : Path{});
-                    if (_control == "pkgRows")
-                    {
-                        packages.Select(_content.tree.BoundsOf("pkgRows"), _y);
-                    }
-                    else
-                    {
-                        packages.Press(window, _control);
-                    }
+                    packages.Press(window, _control, _x, _y);
                     UpdateViews();
                     return 0;
                 }
@@ -2316,6 +2365,10 @@ namespace FlintEngine::Editor
                         {
                             packages.Sync(project ? project->File() : Path{});
                             packages.Emit(_caption.commands, _view->tree);
+                            if (packages.removal.owner == window)
+                            {
+                                packages.removal.Emit(_caption.commands, _view->tree.BoundsOf("pkgRows"));
+                            }
                         }
                         if (!_float)
                         {
@@ -2342,6 +2395,11 @@ namespace FlintEngine::Editor
                 return 0;
             }
             case WM_TIMER:
+                if (window == mainWindow && key == 5 && packages.Poll(window))
+                {
+                    UpdateViews();
+                    return 0;
+                }
                 if (window == mainWindow && key == 4 && build.process)
                 {
                     if (WaitForSingleObject(build.process, 0) == WAIT_OBJECT_0)
@@ -2438,12 +2496,16 @@ namespace FlintEngine::Editor
             return DefWindowProcW(window, message, key, data);
         }
 
-        bool InitializeProjects()
+        bool InitializeProjects(const wchar_t* path)
         {
             try
             {
                 project = std::make_unique<ProjectSession>(session, files,
                                                            FlintEngine::IO::ProjectFiles::RecoveryDirectory());
+                if (path)
+                {
+                    project->Open(Path::FromNative(std::filesystem::absolute(path)));
+                }
                 return true;
             }
             catch (const std::exception& error)
@@ -2463,6 +2525,10 @@ namespace FlintEngine::Editor
             {
                 const auto _settings = FlintEngine::IO::ExecutableDirectory().Join(UTF8Text("Settings"));
                 shortcuts.Initialize(PersonalShortcutPath(_settings), _settings.Join(UTF8Text("Shortcuts.cfg")));
+                if (project && !project->File().Empty())
+                {
+                    shortcuts.SetProject(project->File());
+                }
             }
             catch (const std::exception& error)
             {
@@ -2523,9 +2589,9 @@ namespace FlintEngine::Editor
         m_impl->onPlayback = std::move(handler);
     }
 
-    bool EditorHost::InitializeProjects()
+    bool EditorHost::InitializeProjects(const wchar_t* path)
     {
-        return m_impl->InitializeProjects();
+        return m_impl->InitializeProjects(path);
     }
 
     HWND EditorHost::CreateWindowHandle(HINSTANCE instance)

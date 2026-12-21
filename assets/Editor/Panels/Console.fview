@@ -1,6 +1,7 @@
 row
     @ height 26px
     button#clearLog "Clear"
+        @ border-radius 4px
         @ width 76px
     button#filterLog
         @ width 110px

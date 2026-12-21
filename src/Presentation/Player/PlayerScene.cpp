@@ -1,5 +1,8 @@
 #include "Player.h"
 #include "Runtime/Viewport.h"
+#ifdef FLINT_SCENE_AOT
+#include "Presentation/Scene/SceneViewport.h"
+#endif
 #include <algorithm>
 #include <stdexcept>
 
@@ -8,7 +11,12 @@ namespace FlintEngine
     int Play(Window& window, Runtime::SceneData scene, bool smoke)
     {
         const Runtime::SceneObjects _source(std::move(scene.objects));
+#ifdef FLINT_SCENE_AOT
+        Runtime::SceneProgram _program(Script::Assembly::AotGame(), Runtime::SceneProgram::Module(_source));
+        auto _runtime = std::make_unique<Presentation::SceneViewport>(window.NativeHandle(), _source, std::move(_program));
+#else
         auto _runtime = Runtime::CreateViewport(window.NativeHandle(), _source, false, nullptr);
+#endif
         if (smoke)
         {
             for (ui4 i = 0; i < 3; ++i)

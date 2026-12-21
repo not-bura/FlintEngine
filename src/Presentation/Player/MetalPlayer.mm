@@ -73,7 +73,9 @@ namespace
     std::ifstream _file(_resources / "main.flint", std::ios::binary);
     UTF8Text _text{ std::string(std::istreambuf_iterator<char>(_file), std::istreambuf_iterator<char>()) };
     Runtime::SceneProgram _program;
-#ifdef FLINT_PLAYER_ASSEMBLY
+#ifdef FLINT_SCENE_AOT
+    _program = Runtime::SceneProgram(Script::Assembly::AotGame());
+#elif defined(FLINT_PLAYER_ASSEMBLY)
     _program = Runtime::SceneProgram(Script::Assembly::Load(_resources / "Game.fassembly"));
 #endif
     m_scene = std::make_unique<PlayerScene>(Runtime::SceneData::Read(_text), std::move(_program));
