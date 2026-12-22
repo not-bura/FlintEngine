@@ -1,4 +1,8 @@
 #pragma once
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Memory.h"
+#include "Domain/Std/Values.h"
+
 #include "Layout.h"
 #include "Runtime/Viewport.h"
 #include <map>
@@ -27,9 +31,9 @@ namespace FlintEngine::Editor
     {
     private:
         HWND m_window = nullptr;
-        std::unique_ptr<Runtime::Viewport> m_runtime;
-        std::shared_ptr<const UI::Definition> m_view;
-        std::unique_ptr<ViewCanvas> m_canvas;
+        FlintStd::unique_ptr<Runtime::Viewport> m_runtime;
+        FlintStd::shared_ptr<const UI::Definition> m_view;
+        FlintStd::unique_ptr<ViewCanvas> m_canvas;
         UI::Rect m_bounds{};
         RECT m_outline{};
         UTF8Text m_snapshot;
@@ -44,21 +48,21 @@ namespace FlintEngine::Editor
         bool m_dirty = true;
         bool m_visible = false;
         bool m_failed = false;
-        std::function<void(size)> m_select;
-        std::function<void(const UTF8Text&)> m_error;
+        FlintStd::function<void(size)> m_select;
+        FlintStd::function<void(const UTF8Text&)> m_error;
 
         static LRESULT CALLBACK Procedure(HWND window, UINT message, WPARAM key, LPARAM data);
         void Draw(float seconds);
-        void Fail(const std::exception& error);
+        void Fail(const FlintStd::exception& error);
 
     public:
-        VulkanViewport(HWND parent, bool game, std::function<void(size)> select,
-                       std::function<void(const UTF8Text&)> error);
+        VulkanViewport(HWND parent, bool game, FlintStd::function<void(size)> select,
+                       FlintStd::function<void(const UTF8Text&)> error);
         ~VulkanViewport();
         VulkanViewport(const VulkanViewport&) = delete;
         VulkanViewport& operator=(const VulkanViewport&) = delete;
         void Sync(UI::Rect bounds, const SceneSession& scene, GamePlayback& playback,
-                  std::shared_ptr<const UI::Definition> view = {});
+                  FlintStd::shared_ptr<const UI::Definition> view = {});
         void Tick(float seconds);
         void RevealDropOutline(UI::Rect preview);
         ui8 Frames() const

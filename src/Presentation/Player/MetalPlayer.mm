@@ -1,3 +1,11 @@
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Filesystem.h"
+#include "Domain/Std/Memory.h"
+#include "Domain/Std/Streams.h"
+#include "Domain/Std/Text.h"
+#include "Domain/Std/Time.h"
+
 #import <Cocoa/Cocoa.h>
 #import <MetalKit/MetalKit.h>
 #include "PlayerScene.h"
@@ -29,7 +37,7 @@ namespace
         auto _pipeline = [view.device newRenderPipelineStateWithDescriptor:_desc error:&_error];
         if (!_pipeline)
         {
-            throw std::runtime_error(_error.localizedDescription.UTF8String);
+            throw FlintStd::runtime_error(_error.localizedDescription.UTF8String);
         }
         return _pipeline;
     }
@@ -63,29 +71,29 @@ namespace
     id<MTLCommandQueue> m_queue;
     id<MTLRenderPipelineState> m_flat, m_mesh;
     id<MTLDepthStencilState> m_depth;
-    std::unique_ptr<PlayerScene> m_scene;
-    std::chrono::steady_clock::time_point m_start;
+    FlintStd::unique_ptr<PlayerScene> m_scene;
+    FlintStd::chrono::steady_clock::time_point m_start;
 }
 
 - (void)prepare:(MTKView*)view
 {
-    const auto _resources = std::filesystem::path(NSBundle.mainBundle.resourcePath.fileSystemRepresentation);
-    std::ifstream _file(_resources / "main.flint", std::ios::binary);
-    UTF8Text _text{ std::string(std::istreambuf_iterator<char>(_file), std::istreambuf_iterator<char>()) };
+    const auto _resources = FlintStd::filesystem::path(NSBundle.mainBundle.resourcePath.fileSystemRepresentation);
+    FlintStd::ifstream _file(_resources / "main.flint", FlintStd::ios::binary);
+    UTF8Text _text{ FlintStd::string(FlintStd::istreambuf_iterator<char>(_file), FlintStd::istreambuf_iterator<char>()) };
     Runtime::SceneProgram _program;
 #ifdef FLINT_SCENE_AOT
     _program = Runtime::SceneProgram(Script::Assembly::AotGame());
 #elif defined(FLINT_PLAYER_ASSEMBLY)
     _program = Runtime::SceneProgram(Script::Assembly::Load(_resources / "Game.fassembly"));
 #endif
-    m_scene = std::make_unique<PlayerScene>(Runtime::SceneData::Read(_text), std::move(_program));
+    m_scene = FlintStd::make_unique<PlayerScene>(Runtime::SceneData::Read(_text), FlintStd::move(_program));
     m_queue = [view.device newCommandQueue];
     NSError* _error = nil;
     auto _url = [NSBundle.mainBundle URLForResource:@"Flint" withExtension:@"metallib"];
     auto _library = [view.device newLibraryWithURL:_url error:&_error];
     if (!_library || !m_queue)
     {
-        throw std::runtime_error("Cannot initialize Metal or load Flint.metallib");
+        throw FlintStd::runtime_error("Cannot initialize Metal or load Flint.metallib");
     }
     view.depthStencilPixelFormat = MTLPixelFormatDepth32Float;
     MTLDepthStencilDescriptor* _depth = [MTLDepthStencilDescriptor new];
@@ -94,7 +102,7 @@ namespace
     m_depth = [view.device newDepthStencilStateWithDescriptor:_depth];
     m_flat = Pipeline(view, _library, @"flint_flat", false);
     m_mesh = Pipeline(view, _library, @"flint_mesh", true);
-    m_start = std::chrono::steady_clock::now();
+    m_start = FlintStd::chrono::steady_clock::now();
 }
 
 - (void)drawInMTKView:(MTKView*)view
@@ -106,7 +114,7 @@ namespace
     }
     try
     {
-        const std::chrono::duration<sf4> _time = std::chrono::steady_clock::now() - m_start;
+        const FlintStd::chrono::duration<sf4> _time = FlintStd::chrono::steady_clock::now() - m_start;
         const auto& _frame = m_scene->Frame(static_cast<si4>(_size.width), static_cast<si4>(_size.height), _time.count());
         view.clearColor = MTLClearColorMake(0.06, 0.08, _frame.blue, 1);
         auto _pass = view.currentRenderPassDescriptor;
@@ -124,7 +132,7 @@ namespace
         [_command presentDrawable:_drawable];
         [_command commit];
     }
-    catch (const std::exception& error)
+    catch (const FlintStd::exception& error)
     {
         NSLog(@"Flint Player: %s", error.what());
         [NSApp terminate:nil];
@@ -170,7 +178,7 @@ int main()
             [_app run];
             return 0;
         }
-        catch (const std::exception& error)
+        catch (const FlintStd::exception& error)
         {
             NSLog(@"Flint Player: %s", error.what());
             return 1;

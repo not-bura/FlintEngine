@@ -1,4 +1,6 @@
 #pragma once
+#include "Domain/Std/Containers.h"
+
 #include "Runtime/SceneObjects.h"
 #include "Domain/UTF8/UTF8Text.h"
 #include <span>
@@ -28,13 +30,13 @@ namespace FlintEngine::Editor
             Operation operation;
             UTF8Text name;
             UTF8Text newName;
-            std::vector<SceneObject> branch;
+            FlintEngine::List<SceneObject> branch;
             size previous = 0;
         };
 
     private:
         Runtime::SceneObjects m_objects;
-        std::vector<Edit> m_history;
+        FlintEngine::List<Edit> m_history;
         size m_cursor = 0;
         size m_nextId = 0;
         size m_selected = 0;
@@ -59,7 +61,7 @@ namespace FlintEngine::Editor
         const UTF8Text& CachedSnapshot() const&& = delete;
         UTF8Text Snapshot() const;
         static SceneSession Restore(const UTF8Text& data);
-        const std::vector<SceneObject>& Objects() const;
+        const FlintEngine::List<SceneObject>& Objects() const;
         const Runtime::SceneObjects& Source() const
         {
             return m_objects;
@@ -75,14 +77,14 @@ namespace FlintEngine::Editor
         }
         void Select(size index);
         bool Select(const EntityId& id);
-        bool SetComponent(const UTF8Text& type, bool present, std::span<const ComponentValue> defaults = {});
+        bool SetComponent(const UTF8Text& type, bool present, FlintStd::span<const ComponentValue> defaults = {});
         bool SetValue(const ComponentValue& field);
         void Create(bool child = false);
         void Duplicate();
         void Remove();
         void Rename(const UTF8Text& name);
         void Change(const Transform& transform, Operation operation = Operation::Transform);
-        std::span<const Edit> History() const
+        FlintStd::span<const Edit> History() const
         {
             return m_history;
         }

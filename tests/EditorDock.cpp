@@ -1,3 +1,7 @@
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Text.h"
+
 #include "Layout.h"
 #include "WorkspaceFile.h"
 #include <fstream>
@@ -15,7 +19,7 @@ int main()
     auto& _tree = _editor.tree;
     auto& _menu = _editor.menu;
     const auto _layout = [&]() { _editor.Arrange({ 0, 0, 1280, 800 }); };
-    const auto _rect = [&](std::string_view id)
+    const auto _rect = [&](FlintStd::string_view id)
     {
         for (ui4 i = 0; i < _source->elements.size(); ++i)
         {
@@ -25,7 +29,7 @@ int main()
                 return _tree.Bounds({ i });
             }
         }
-        throw std::runtime_error("Missing element");
+        throw FlintStd::runtime_error("Missing element");
     };
     _layout();
     const auto _scene = _rect("scene");
@@ -110,7 +114,7 @@ int main()
     {
         if (!_dock.Begin(x, y))
         {
-            throw std::runtime_error("Missing divider");
+            throw FlintStd::runtime_error("Missing divider");
         }
         _dock.Move(endX, endY);
         _dock.End(false);
@@ -273,7 +277,7 @@ int main()
         return 82;
     }
     _context.Open(_tree, { 0, 0, 500, 110 }, 10, 10, { FlintEngine::UTF8Text("Add item") }, true, false, 0, 2,
-                  std::vector<FlintEngine::UTF8Text>(10, FlintEngine::UTF8Text("Tab")));
+                  FlintEngine::List<FlintEngine::UTF8Text>(10, FlintEngine::UTF8Text("Tab")));
     _context.Navigate(0, -1);
     _context.Navigate(0, -1);
     if (!_context.Listing() || _context.submenu.height != 110)
@@ -294,7 +298,7 @@ int main()
     _dock.End(false);
     _layout();
     if (_dock.TabAt(_scene.x + 12, _scene.y - 12) != _gameId || !_rect("scene").height ||
-        _dock.Tabs(_sceneId) != std::vector<Index>{ _gameId, _sceneId })
+        _dock.Tabs(_sceneId) != FlintEngine::List<Index>{ _gameId, _sceneId })
     {
         return 70;
     }
@@ -352,7 +356,7 @@ int main()
         }
         if (!_dock.Begin(_tabX, _tabY))
         {
-            throw std::runtime_error("Missing History tab");
+            throw FlintStd::runtime_error("Missing History tab");
         }
         _dock.Move(x, y);
         _dock.End(false);
@@ -420,7 +424,7 @@ int main()
     {
         if (!_dock.Begin(_left.x + 15, _left.y - 12))
         {
-            throw std::runtime_error("Missing hierarchy tab");
+            throw FlintStd::runtime_error("Missing hierarchy tab");
         }
         _dock.Move(x, y);
         _dock.End(cancel);
@@ -438,7 +442,7 @@ int main()
     }
 
     Command _command;
-    const auto _press = [&](std::string_view name, si4 row)
+    const auto _press = [&](FlintStd::string_view name, si4 row)
     {
         const auto _header = _rect(name);
         _command = {};
@@ -446,7 +450,7 @@ int main()
             !_menu.Press(_tree, _header.x + 10,
                          _header.y + _header.height + row * FlintEngine::Editor::MenuBar::ItemHeight + 8, _command))
         {
-            throw std::runtime_error("Menu did not consume click");
+            throw FlintStd::runtime_error("Menu did not consume click");
         }
         _editor.Execute(_command);
         _layout();
@@ -544,7 +548,7 @@ int main()
     {
         return 13;
     }
-    std::vector<Index> _panels;
+    FlintEngine::List<Index> _panels;
     for (ui4 i = 0; i < _source->elements.size(); ++i)
     {
         const auto& _element = _source->elements[i];

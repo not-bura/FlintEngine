@@ -1,3 +1,6 @@
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Text.h"
+
 #include "GraphicsControls.h"
 #include <algorithm>
 #include <cstdio>
@@ -38,7 +41,7 @@ namespace FlintEngine::Presentation
             break;
         case VK_PRIOR:
         case VK_NEXT:
-            _settings.exposureEV = std::clamp(_settings.exposureEV + (key == VK_PRIOR ? 0.5f : -0.5f), -10.f, 10.f);
+            _settings.exposureEV = FlintStd::clamp(_settings.exposureEV + (key == VK_PRIOR ? 0.5f : -0.5f), -10.f, 10.f);
             break;
         case VK_F1:
             _settings.renderScale = _settings.renderScale == 1.f    ? 0.5f
@@ -104,7 +107,7 @@ namespace FlintEngine::Presentation
         char _title[320];
         if (settings.gpuTiming && _gpu.valid)
         {
-            std::snprintf(
+            FlintStd::snprintf(
                 _title, sizeof(_title),
                 "FlintEngine Window | %s | %s | GPU %.3f ms | Upload %.3f | Cull %.3f | Shadow %.3f | Scene %.3f "
                 "| Light %.3f | Post %.3f | Bloom %.3f | Composite %.3f | %llu / %llu visible",
@@ -113,7 +116,7 @@ namespace FlintEngine::Presentation
         }
         else
         {
-            std::snprintf(_title, sizeof(_title), "FlintEngine Window | %s | %s%s", _path, _view,
+            FlintStd::snprintf(_title, sizeof(_title), "FlintEngine Window | %s | %s%s", _path, _view,
                           settings.gpuTiming ? " | GPU timing unavailable" : "");
         }
         SetWindowTextA(window, _title);
@@ -133,7 +136,7 @@ namespace FlintEngine::Presentation
                             : _settings.toneMapping == ToneMapping::Reinhard ? "Reinhard"
                                                                              : "ACES Fit";
         char _title[256];
-        std::snprintf(_title, sizeof(_title),
+        FlintStd::snprintf(_title, sizeof(_title),
                       "FlintEngine Window | %s | %s | %+.1f EV | Bloom %.1f | Shadow %u | %u PSOs | cache %u B | Scene "
                       "%ux%u -> %ux%u | MSAA %ux%s | %s | %s%s | "
                       "Brightness %.0f%% | AF %.0fx",

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Domain/Std/Containers.h"
+
 #include "SceneView.h"
 #include "Runtime/SceneProgram.h"
 #include <vector>
@@ -14,7 +16,7 @@ namespace FlintEngine::Presentation
         RenderContext& m_context;
         const Camera3D& m_camera;
         const SceneView& m_scene;
-        std::vector<Color01> m_colors;
+        FlintEngine::List<Color01> m_colors;
         sf4 m_softbox, m_sun[2], m_extent, m_focusDepth;
         MeshHandle m_shapes[3]{};
         Material m_finish;
@@ -41,6 +43,6 @@ namespace FlintEngine::Presentation
         SurfacePass(const SurfacePass&) = delete;
         SurfacePass& operator=(const SurfacePass&) = delete;
 
-        void Configure(std::span<const sf4> values);
+        void Configure(FlintStd::span<const sf4> values);
     };
 }

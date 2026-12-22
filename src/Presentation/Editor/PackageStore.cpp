@@ -1,3 +1,12 @@
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Filesystem.h"
+#include "Domain/Std/Streams.h"
+#include "Domain/Std/Text.h"
+#include "Domain/Std/Values.h"
+
 #include "PackageStore.h"
 #include <windows.h>
 #include <winrt/Windows.Data.Json.h>
@@ -12,23 +21,33 @@ namespace FlintEngine::Editor
 {
     namespace
     {
-        namespace fs = std::filesystem;
+        namespace fs = FlintStd::filesystem;
         using namespace winrt::Windows::Data::Json;
         using File = PackageStore::File;
         using Package = PackageStore::Package;
         using Versions = PackageStore::Versions;
 
-        void Require(bool valid, const std::string& reason)
+        void Require(bool valid, const FlintStd::string& reason)
         {
             if (!valid)
             {
-                throw std::runtime_error(reason);
+                throw FlintStd::runtime_error(reason.c_str());
             }
         }
 
-        std::string Utf8(const File& path)
+        FlintStd::string FromWide(FlintStd::wstring_view value)
         {
-            return winrt::to_string(path.wstring());
+            return FlintStd::FromNativeString(winrt::to_string(value));
+        }
+
+        winrt::hstring ToHString(FlintStd::string_view value)
+        {
+            return winrt::to_hstring(FlintStd::NativeString(value));
+        }
+
+        FlintStd::string Utf8(const File& path)
+        {
+            return FromWide(path.wstring());
         }
 
         bool Linked(const File& file)
@@ -36,19 +55,19 @@ namespace FlintEngine::Editor
             return (GetFileAttributesW(file.c_str()) & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
         }
 
-        std::array<ui4, 3> Validate(const std::string& id, std::string_view version)
+        FlintEngine::Array<ui4, 3> Validate(const FlintStd::string& id, FlintStd::string_view version)
         {
             Require(!id.empty() && id.size() <= 128 && id.front() != '.' && id.back() != '.' &&
-                    id.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789._-") == std::string::npos,
+                    id.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789._-") == FlintStd::string::npos,
                     "Invalid package name: " + id);
-            std::array<ui4, 3> _parts{};
+            FlintEngine::Array<ui4, 3> _parts{};
             for (size i = 0; i < 3; ++i)
             {
                 const auto _end = version.find('.');
                 const auto _field = version.substr(0, _end);
-                const auto _result = std::from_chars(_field.data(), _field.data() + _field.size(), _parts[i]);
-                Require((_end == version.npos) == (i == 2) && _result.ec == std::errc{} &&
-                        _result.ptr == _field.data() + _field.size() && std::to_string(_parts[i]) == _field,
+                const auto _result = FlintStd::from_chars(_field.data(), _field.data() + _field.size(), _parts[i]);
+                Require((_end == version.npos) == (i == 2) && _result.ec == FlintStd::errc{} &&
+                        _result.ptr == _field.data() + _field.size() && FlintStd::to_string(_parts[i]) == _field,
                         "Expected major.minor.patch for " + id);
                 if (i < 2)
                 {
@@ -65,8 +84,8 @@ namespace FlintEngine::Editor
             {
                 for (const auto& item : data.GetNamedObject(field))
                 {
-                    const auto _id = winrt::to_string(item.Key());
-                    const auto _version = winrt::to_string(item.Value().GetString());
+                    const FlintStd::string _id = FromWide(item.Key());
+                    const FlintStd::string _version = FromWide(item.Value().GetString());
                     Validate(_id, _version);
                     _items.emplace(_id, _version);
                 }
@@ -89,16 +108,16 @@ namespace FlintEngine::Editor
             }
 
             Require(file.filename() == L"package.json", "Select package.json or a .fscript file");
-            const auto _json = JsonObject::Parse(winrt::to_hstring(PackageStore::Read(file)));
-            _p.id = winrt::to_string(_json.GetNamedString(L"name"));
-            _p.version = winrt::to_string(_json.GetNamedString(L"version"));
+            const auto _json = JsonObject::Parse(ToHString(PackageStore::Read(file)));
+            _p.id = FromWide(_json.GetNamedString(L"name"));
+            _p.version = FromWide(_json.GetNamedString(L"version"));
             _p.number = Validate(_p.id, _p.version);
-            _p.title = winrt::to_string(_json.GetNamedString(L"displayName", winrt::to_hstring(_p.id)));
-            _p.description = winrt::to_string(_json.GetNamedString(L"description", L""));
+            _p.title = FromWide(_json.GetNamedString(L"displayName", ToHString(_p.id)));
+            _p.description = FromWide(_json.GetNamedString(L"description", L""));
             if (_json.HasKey(L"author"))
             {
                 const auto _author = _json.GetNamedValue(L"author");
-                _p.author = winrt::to_string(_author.ValueType() == JsonValueType::Object ?
+                _p.author = FromWide(_author.ValueType() == JsonValueType::Object ?
                     _author.GetObject().GetNamedString(L"name", L"") : _author.GetString());
             }
             _p.dependencies = Dependencies(_json, L"dependencies");
@@ -114,7 +133,7 @@ namespace FlintEngine::Editor
                 fs::copy_file(package.source, destination / package.source.filename());
                 return;
             }
-            const auto _target = destination / (package.id + "@" + package.version);
+            const auto _target = destination / FlintStd::NativeString(package.id + "@" + package.version);
             for (auto dir = fs::canonical(destination); ; dir = dir.parent_path())
             {
                 Require(!fs::equivalent(dir, package.source.parent_path()), "Choose a separate package folder");
@@ -124,7 +143,7 @@ namespace FlintEngine::Editor
                 }
             }
             Require(!fs::exists(_target), "Version already exists");
-            const auto _stage = destination / (L".import-" + std::to_wstring(GetCurrentProcessId()));
+            const auto _stage = destination / (L".import-" + FlintStd::to_wstring(GetCurrentProcessId()));
             Require(fs::create_directory(_stage), "Import in progress or stale staging folder");
             try
             {
@@ -158,19 +177,19 @@ namespace FlintEngine::Editor
             JsonObject _json;
             for (const auto& [id, version] : versions)
             {
-                _json.SetNamedValue(winrt::to_hstring(id), JsonValue::CreateStringValue(winrt::to_hstring(version)));
+                _json.SetNamedValue(ToHString(id), JsonValue::CreateStringValue(ToHString(version)));
             }
             return _json;
         }
     }
 
-    std::string PackageStore::Read(const File& file)
+    FlintStd::string PackageStore::Read(const File& file)
     {
-        std::ifstream _in(file, std::ios::binary | std::ios::ate);
+        FlintStd::ifstream _in(file, FlintStd::ios::binary | FlintStd::ios::ate);
         const auto _length = _in.tellg();
         Require(_length >= 0 && _length <= 1024 * 1024, "Missing or oversized document");
-        std::string _text(static_cast<size>(_length), '\0');
-        Require(static_cast<bool>(_in.seekg(0).read(_text.data(), _length)), "Read failed");
+        FlintStd::string _text(static_cast<size>(_length), '\0');
+        Require(static_cast<bool>(_in.seekg(0).read(_text.Bytes(), _length)), "Read failed");
         if (_text.starts_with("\xef\xbb\xbf"))
         {
             _text.erase(0, 3);
@@ -178,7 +197,7 @@ namespace FlintEngine::Editor
         return _text;
     }
 
-    const PackageStore::Package* PackageStore::Find(const std::string& id, const std::string& version) const
+    const PackageStore::Package* PackageStore::Find(const FlintStd::string& id, const FlintStd::string& version) const
     {
         for (const auto& item : catalog)
         {
@@ -202,7 +221,7 @@ namespace FlintEngine::Editor
             const auto _manifest = root / L"manifest.json";
             if (!root.empty() && fs::exists(_manifest))
             {
-                const auto _data = JsonObject::Parse(winrt::to_hstring(Read(_manifest)));
+                const auto _data = JsonObject::Parse(ToHString(Read(_manifest)));
                 Require(_data.HasKey(L"resolved") && _data.HasKey(L"dependencies"), "Unknown manifest format");
                 direct = Dependencies(_data, L"dependencies");
                 resolved = Dependencies(_data, L"resolved");
@@ -240,7 +259,7 @@ namespace FlintEngine::Editor
                         }
                         if (!Find(_p.id, _p.version))
                         {
-                            catalog.push_back(std::move(_p));
+                            catalog.push_back(FlintStd::move(_p));
                         }
                     }
                     catch (...)
@@ -260,7 +279,7 @@ namespace FlintEngine::Editor
             {
                 _scan(bundled, false, false);
             }
-            std::sort(catalog.begin(), catalog.end(), [](const auto& a, const auto& b)
+            FlintStd::sort(catalog.begin(), catalog.end(), [](const auto& a, const auto& b)
             {
                 return a.id == b.id ? a.number > b.number : a.id < b.id;
             });
@@ -322,8 +341,8 @@ namespace FlintEngine::Editor
         {
             _requested[package.id] = package.version;
         }
-        std::set<std::string> _visiting;
-        std::function<void(const std::string&, const std::string&)> _visit;
+        FlintStd::set<FlintStd::string> _visiting;
+        FlintStd::function<void(const FlintStd::string&, const FlintStd::string&)> _visit;
         _visit = [&](const auto& id, const auto& version)
         {
             Require(!_visiting.contains(id), "Dependency cycle: " + id);
@@ -360,13 +379,13 @@ namespace FlintEngine::Editor
         _manifest.SetNamedValue(L"resolved", Encode(_resolved));
         const auto _temp = root / L"manifest.json.tmp";
         Require(!fs::exists(_temp), "Manifest write already in progress");
-        std::ofstream _out(_temp, std::ios::binary);
+        FlintStd::ofstream _out(_temp, FlintStd::ios::binary);
         _out << winrt::to_string(_manifest.Stringify()) << '\n';
         _out.close();
         if (!_out || !MoveFileExW(_temp.c_str(), (root / "manifest.json").c_str(), MOVEFILE_REPLACE_EXISTING))
         {
             fs::remove(_temp);
-            throw std::runtime_error("Cannot save manifest");
+            throw FlintStd::runtime_error("Cannot save manifest");
         }
         Load();
     }

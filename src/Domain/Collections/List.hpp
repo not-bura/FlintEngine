@@ -1,125 +1,398 @@
 #pragma once
 
-#include "Domain/Type.h"
-#include "Infrastructure/Allocator/OSAllocator.h"
+#include "Infrastructure/Allocator/AllocatorTraits.h"
+#include <algorithm>
+#include <concepts>
+#include <cstdint>
+#include <initializer_list>
+#include <iterator>
+#include <memory>
+#include <stdexcept>
+#include <type_traits>
+#include <utility>
 
 namespace FlintEngine
 {
-	template<typename T>
-	class List
-	{
-	private:
-		T* m_pointer;
-		ui4 m_capacity;
-		ui4 m_count;
+    template <class T, class A = OSAllocator> class List
+    {
+        using Traits = AllocatorTraits<A>;
+#ifdef _MSC_VER
+        [[msvc::no_unique_address]]
+#else
+        [[no_unique_address]]
+#endif
+        Traits m_allocator;
+        T* m_data = nullptr;
+        ::size m_size = 0;
+        ::size m_capacity = 0;
 
-	public:
-		List(T* pointer, ui4 capacity, ui4 count) noexcept
-			: m_pointer(pointer)
-			, m_capacity(capacity)
-			, m_count(count)
-		{
-		}
+        static constexpr ::size Limit() noexcept
+        {
+            return static_cast<::size>(PTRDIFF_MAX) / sizeof(T);
+        }
 
-		List(ui4 capacity) noexcept
-			: m_pointer(static_cast<T*>(OSAllocator::Alloc(sizeof(T) * capacity)))
-			, m_capacity(capacity)
-			, m_count(0)
-		{
-		}
+        ::size Growth(::size extra) const
+        {
+            if (extra > Limit() - m_size)
+            {
+                throw std::length_error("List capacity");
+            }
+            return (std::max)(m_size + extra, m_capacity > Limit() / 2 ? Limit() : m_capacity * 2);
+        }
 
-		List(const List&) = delete;
+        void Relocate(List& target)
+        {
+            for (auto& _item : *this)
+            {
+                target.emplace_back(std::move_if_noexcept(_item));
+            }
+        }
 
-		List(List&& other) noexcept
-			: m_pointer(other.m_pointer)
-			, m_capacity(other.m_capacity)
-			, m_count(other.m_count)
-		{
-			other.m_pointer = nullptr;
-		}
+    public:
+        using value_type = T;
+        List() noexcept = default;
+        explicit List(Traits allocator) noexcept
+            : m_allocator(allocator)
+        {
+        }
+        explicit List(::size capacity, Traits allocator = {})
+            : List(allocator)
+        {
+            reserve(capacity);
+        }
+        static List WithSize(::size count, Traits allocator = {})
+        {
+            List _result(allocator);
+            _result.resize(count);
+            return _result;
+        }
+        static List Empty(Traits allocator = {}) noexcept
+        {
+            return List(allocator);
+        }
+        T* Pointer() noexcept
+        {
+            return data();
+        }
+        const T* Pointer() const noexcept
+        {
+            return data();
+        }
+        ::size Count() const noexcept
+        {
+            return size();
+        }
+        ::size Capacity() const noexcept
+        {
+            return capacity();
+        }
+        void Add(const T& value)
+        {
+            push_back(value);
+        }
+        void Add(T&& value)
+        {
+            push_back(std::move(value));
+        }
 
-		~List() noexcept
-		{
-			if (m_pointer != nullptr)
-			{
-				OSAllocator::Free(m_pointer);
-				m_pointer = nullptr;
-			}
-		}
+        List(::size count, const T& value, Traits allocator = {})
+            : List(allocator)
+        {
+            reserve(count);
+            std::uninitialized_fill_n(m_data, count, value);
+            m_size = count;
+        }
+        template <std::input_iterator I>
+        List(I first, I last, Traits allocator = {})
+            : List(allocator)
+        {
+            insert(end(), first, last);
+        }
+        List(std::initializer_list<T> values, Traits allocator = {})
+            : List(values.begin(), values.end(), allocator)
+        {
+        }
+        List(const List& other)
+            : List(other.begin(), other.end(), other.m_allocator)
+        {
+        }
+        List(List&& other) noexcept
+            : m_allocator(other.m_allocator)
+        {
+            swap(other);
+        }
+        List& operator=(const List& other)
+        {
+            if (this != &other)
+            {
+                List(other.begin(), other.end(), m_allocator).swap(*this);
+            }
+            return *this;
+        }
+        List& operator=(List&& other) noexcept
+        {
+            List(std::move(other)).swap(*this);
+            return *this;
+        }
+        List& operator=(std::initializer_list<T> values)
+        {
+            List other(values.begin(), values.end(), m_allocator);
+            swap(other);
+            return *this;
+        }
+        ~List()
+        {
+            clear();
+            if (m_data)
+            {
+                m_allocator.Free(m_data, m_capacity * sizeof(T), alignof(T));
+            }
+        }
 
-		constexpr static List<T> Empty() noexcept
-		{
-			return { nullptr, 0, 0 };
-		}
+        void swap(List& other) noexcept
+        {
+            std::swap(m_allocator, other.m_allocator);
+            std::swap(m_data, other.m_data);
+            std::swap(m_size, other.m_size);
+            std::swap(m_capacity, other.m_capacity);
+        }
+        T* data() noexcept
+        {
+            return m_data;
+        }
+        const T* data() const noexcept
+        {
+            return m_data;
+        }
+        T* begin() noexcept
+        {
+            return m_data;
+        }
+        const T* begin() const noexcept
+        {
+            return m_data;
+        }
+        T* end() noexcept
+        {
+            return m_data + m_size;
+        }
+        const T* end() const noexcept
+        {
+            return m_data + m_size;
+        }
+        auto rbegin() const noexcept
+        {
+            return std::make_reverse_iterator(end());
+        }
+        auto rend() const noexcept
+        {
+            return std::make_reverse_iterator(begin());
+        }
+        ::size size() const noexcept
+        {
+            return m_size;
+        }
+        ::size capacity() const noexcept
+        {
+            return m_capacity;
+        }
+        bool empty() const noexcept
+        {
+            return !m_size;
+        }
+        T& operator[](::size index) noexcept
+        {
+            return m_data[index];
+        }
+        const T& operator[](::size index) const noexcept
+        {
+            return m_data[index];
+        }
+        const T& at(::size index) const
+        {
+            if (index >= m_size)
+            {
+                throw std::out_of_range("List index");
+            }
+            return m_data[index];
+        }
+        T& at(::size index)
+        {
+            return const_cast<T&>(std::as_const(*this).at(index));
+        }
+        T& front() noexcept
+        {
+            return *m_data;
+        }
+        const T& front() const noexcept
+        {
+            return *m_data;
+        }
+        T& back() noexcept
+        {
+            return m_data[m_size - 1];
+        }
+        const T& back() const noexcept
+        {
+            return m_data[m_size - 1];
+        }
+        bool operator==(const List& other) const
+        {
+            return size() == other.size() && std::equal(begin(), end(), other.begin());
+        }
 
-		constexpr T* Pointer() noexcept
-		{
-			return m_pointer;
-		}
+        void clear() noexcept
+        {
+            std::destroy_n(m_data, m_size);
+            m_size = 0;
+        }
+        void pop_back() noexcept
+        {
+            std::destroy_at(m_data + --m_size);
+        }
+        void reserve(::size count)
+        {
+            if (count <= m_capacity)
+            {
+                return;
+            }
+            if (count > Limit())
+            {
+                throw std::length_error("List capacity");
+            }
+            List _next(m_allocator);
+            _next.m_data = static_cast<T*>(m_allocator.Allocate(count * sizeof(T), alignof(T)));
+            if (!_next.m_data)
+            {
+                throw std::bad_alloc();
+            }
+            _next.m_capacity = count;
+            Relocate(_next);
+            swap(_next);
+        }
+        void resize(::size count)
+        {
+            if (count < m_size)
+            {
+                std::destroy(begin() + count, end());
+            }
+            else if (count > m_size)
+            {
+                if (count > m_capacity)
+                {
+                    reserve(Growth(count - m_size));
+                }
+                std::uninitialized_value_construct_n(end(), count - m_size);
+            }
+            m_size = count;
+        }
+        void assign(::size count, const T& value)
+        {
+            if (count > m_capacity)
+            {
+                List(count, value, m_allocator).swap(*this);
+                return;
+            }
+            std::fill_n(m_data, (std::min)(m_size, count), value);
+            if (count > m_size)
+            {
+                std::uninitialized_fill_n(end(), count - m_size, value);
+            }
+            else
+            {
+                std::destroy(begin() + count, end());
+            }
+            m_size = count;
+        }
 
-		constexpr const T* Pointer() const noexcept
-		{
-			return m_pointer;
-		}
+        template <class... Args> T& emplace_back(Args&&... args)
+        {
+            if (m_size == m_capacity)
+            {
+                // NOTE: Arguments may reference elements in the old storage.
+                List _next(m_allocator);
+                _next.reserve(Growth(1));
+                T _item(std::forward<Args>(args)...);
+                Relocate(_next);
+                _next.emplace_back(std::move_if_noexcept(_item));
+                swap(_next);
+                return back();
+            }
+            std::construct_at(end(), std::forward<Args>(args)...);
+            ++m_size;
+            return back();
+        }
+        void push_back(const T& value)
+        {
+            emplace_back(value);
+        }
+        void push_back(T&& value)
+        {
+            emplace_back(std::move(value));
+        }
 
-		constexpr ui4 Capacity() const noexcept
-		{
-			return m_capacity;
-		}
+        T* erase(T* first, T* last)
+        {
+            if (first != last)
+            {
+                auto* _end = std::move(last, end(), first);
+                std::destroy(_end, end());
+                m_size -= last - first;
+            }
+            return first;
+        }
+        T* erase(T* pos)
+        {
+            return erase(pos, pos + 1);
+        }
+        T* insert(T* pos, T value)
+        {
+            const auto _offset = pos - begin();
+            push_back(std::move(value));
+            std::rotate(begin() + _offset, end() - 1, end());
+            return begin() + _offset;
+        }
+        template <std::input_iterator I> T* insert(T* pos, I first, I last)
+        {
+            const auto _offset = pos - begin();
+            const auto _old = size();
+            if constexpr (std::forward_iterator<I>)
+            {
+                const auto _count = static_cast<::size>(std::distance(first, last));
+                if (_count > m_capacity - m_size)
+                {
+                    reserve(Growth(_count));
+                }
+            }
+            for (; first != last; ++first)
+            {
+                emplace_back(*first);
+            }
+            if (static_cast<::size>(_offset) != _old)
+            {
+                std::rotate(begin() + _offset, begin() + _old, end());
+            }
+            return begin() + _offset;
+        }
+        T* insert(T* pos, std::initializer_list<T> values)
+        {
+            return insert(pos, values.begin(), values.end());
+        }
+    };
 
-		constexpr ui4 Count() const noexcept
-		{
-			return m_count;
-		}
+}
 
-		template<typename TCast>
-		constexpr List<TCast> Move() noexcept
-		{
-			auto _result = List<TCast>{ reinterpret_cast<TCast*>(m_pointer), m_capacity, m_count };
-			m_pointer = nullptr;
-			return _result;
-		}
-
-		constexpr T& operator [] (ui4 index)
-		{
-			return m_pointer[index];
-		}
-
-		constexpr const T& operator [] (ui4 index) const
-		{
-			return m_pointer[index];
-		}
-
-		constexpr T* begin() noexcept
-		{
-			return m_pointer;
-		}
-
-		constexpr T* end() noexcept
-		{
-			return m_pointer + m_count;
-		}
-
-		constexpr const T* begin() const noexcept
-		{
-			return m_pointer;
-		}
-
-		constexpr const T* end() const noexcept
-		{
-			return m_pointer + m_count;
-		}
-
-		void Add(const T& value)
-		{
-			m_pointer[m_count] = value;
-			++m_count;
-		}
-
-		void Add(T&& value)
-		{
-			m_pointer[m_count] = static_cast<T&&>(value);
-			++m_count;
-		}
-	};
+namespace FlintStd
+{
+    template <class T, class A, class Predicate> ::size erase_if(FlintEngine::List<T, A>& values, Predicate predicate)
+    {
+        auto* _first = std::remove_if(values.begin(), values.end(), predicate);
+        const auto _count = values.end() - _first;
+        values.erase(_first, values.end());
+        return _count;
+    }
+    template <class T, class A, class U> ::size erase(FlintEngine::List<T, A>& values, const U& value)
+    {
+        return erase_if(values, [&](const T& item) { return item == value; });
+    }
 }

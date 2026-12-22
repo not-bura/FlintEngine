@@ -1,4 +1,8 @@
 #pragma once
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Memory.h"
+#include "Domain/Std/Values.h"
+
 #include "Renderer3D.h"
 #include "GraphicsSettings.h"
 #include <functional>
@@ -10,8 +14,8 @@ namespace FlintEngine
 
     struct GeometryPage
     {
-        std::vector<Vertex3D> vertices;
-        std::vector<ui4> indices;
+        FlintEngine::List<Vertex3D> vertices;
+        FlintEngine::List<ui4> indices;
     };
 
     struct GeometryLevel
@@ -33,16 +37,16 @@ namespace FlintEngine
         float radius;
         MeshHandle proxy;
         // NOTE: Levels run from coarse to fine. Positions are relative to the bounding sphere center.
-        std::vector<GeometryLevel> geometry;
-        std::vector<TextureLevel> texture;
+        FlintEngine::List<GeometryLevel> geometry;
+        FlintEngine::List<TextureLevel> texture;
     };
 
     struct StreamSource
     {
-        std::vector<StreamCluster> clusters;
+        FlintEngine::List<StreamCluster> clusters;
         // NOTE: Loaders may run concurrently. They must own their inputs and never touch Vulkan.
-        std::function<GeometryPage(ui4, ui4)> loadGeometry;
-        std::function<std::vector<Color32>(ui4, ui4)> loadTexture;
+        FlintStd::function<GeometryPage(ui4, ui4)> loadGeometry;
+        FlintStd::function<FlintEngine::List<Color32>(ui4, ui4)> loadTexture;
     };
 
     struct StreamingStats
@@ -64,7 +68,7 @@ namespace FlintEngine
     {
     private:
         struct State;
-        std::unique_ptr<State> m_state;
+        FlintStd::unique_ptr<State> m_state;
 
     public:
         StreamingScene(RenderContext& context, StreamSource source);

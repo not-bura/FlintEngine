@@ -1,3 +1,6 @@
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Text.h"
+
 #include <windows.h>
 #include "SurfacePass.h"
 #include "MeshPass.h"
@@ -116,7 +119,7 @@ void SurfacePass::RecordFocus()
                                 });
 
             auto _source = Target::Scene;
-            const auto _filter = [&](std::string_view name, float x, float y)
+            const auto _filter = [&](FlintStd::string_view name, float x, float y)
             {
                 const auto _output = graph.CreateTexture({ { .divisor = 2 } });
                 graph.AddComputePass(name, m_blur,
@@ -163,7 +166,7 @@ void SurfacePass::RecordFocus()
         });
 }
 
-void SurfacePass::Configure(std::span<const sf4> values)
+void SurfacePass::Configure(FlintStd::span<const sf4> values)
 {
     m_finish.shading = values[0] ? ShadingModel::Toon : ShadingModel::PBR;
     m_finish.metallic = values[1];

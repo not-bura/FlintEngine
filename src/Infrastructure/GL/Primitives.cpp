@@ -1,3 +1,6 @@
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Math.h"
+
 #include "Primitives.h"
 #include <numbers>
 
@@ -5,14 +8,14 @@ namespace FlintEngine
 {
     namespace
     {
-        constexpr float tau = 2.f * std::numbers::pi_v<float>;
+        constexpr float tau = 2.f * FlintStd::numbers::pi_v<float>;
         constexpr Color01 white{ 1.f, 1.f, 1.f, 1.f };
 
         void CheckSegments(ui4 count)
         {
             if (count < 3 || count > 1024)
             {
-                throw std::invalid_argument("Expected 3 to 1024 segments");
+                throw FlintStd::invalid_argument("Expected 3 to 1024 segments");
             }
         }
 
@@ -33,12 +36,12 @@ namespace FlintEngine
         for (ui4 i = 0; i <= rings; ++i)
         {
             const float _a = Angle(i, rings);
-            const float _x = std::cos(_a);
-            const float _z = std::sin(_a);
+            const float _x = FlintStd::cos(_a);
+            const float _z = FlintStd::sin(_a);
             for (ui4 j = 0; j <= sides; ++j)
             {
                 const float _b = Angle(j, sides);
-                const Vector3 _n{ _x * std::cos(_b), std::sin(_b), _z * std::cos(_b) };
+                const Vector3 _n{ _x * FlintStd::cos(_b), FlintStd::sin(_b), _z * FlintStd::cos(_b) };
                 const Vector3 _p = Vector3{ _x, 0, _z } + _n * 0.38f;
                 _mesh.vertices.push_back({ _p, white, float(i) / rings, float(j) / sides, _n });
                 if (i < rings && j < sides)
@@ -70,7 +73,7 @@ namespace FlintEngine
         for (ui4 i = 0; i <= sides; ++i)
         {
             const float _a = Angle(i, sides);
-            const Vector3 _n{ std::cos(_a), 0, std::sin(_a) };
+            const Vector3 _n{ FlintStd::cos(_a), 0, FlintStd::sin(_a) };
             const float _u = 0.5f + 0.5f * _n.X;
             const float _vCoord = 0.5f + 0.5f * _n.Z;
             _v.push_back({ _n + _up, white, float(i) / sides, 0, _n });

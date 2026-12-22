@@ -1,3 +1,9 @@
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Format.h"
+#include "Domain/Std/Text.h"
+
 #include "Win32Shortcuts.h"
 #include "Domain/Type.h"
 #include <vector>
@@ -12,12 +18,12 @@ namespace FlintEngine::Editor
     {
         DWORD _bytes{};
         GetTokenInformation(GetCurrentProcessToken(), TokenUser, nullptr, 0, &_bytes);
-        std::vector<ui1> _info(_bytes);
+        auto _info = FlintEngine::List<ui1>::WithSize(_bytes);
         LPWSTR _sid{};
         if (!GetTokenInformation(GetCurrentProcessToken(), TokenUser, _info.data(), _bytes, &_bytes) ||
             !ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(_info.data())->User.Sid, &_sid))
         {
-            throw std::runtime_error("Cannot identify the Windows user");
+            throw FlintStd::runtime_error("Cannot identify the Windows user");
         }
         const auto _name = Path::FromNative(_sid).ToUTF8();
         LocalFree(_sid);
@@ -36,7 +42,7 @@ namespace FlintEngine::Editor
         {
             return {};
         }
-        std::string _value;
+        FlintStd::string _value;
         if (ctrl)
         {
             _value += "Ctrl+";
@@ -55,7 +61,7 @@ namespace FlintEngine::Editor
         }
         else if (key >= VK_F1 && key <= VK_F12)
         {
-            _value += std::format("F{}", key - VK_F1 + 1);
+            _value += FlintStd::format("F{}", key - VK_F1 + 1);
         }
         else if ((key >= 'A' && key <= 'Z') || (key >= '0' && key <= '9'))
         {
@@ -65,6 +71,6 @@ namespace FlintEngine::Editor
         {
             return {};
         }
-        return UTF8Text(std::move(_value));
+        return UTF8Text(FlintStd::move(_value));
     }
 }

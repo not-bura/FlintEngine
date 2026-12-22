@@ -1,3 +1,11 @@
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Format.h"
+#include "Domain/Std/Memory.h"
+#include "Domain/Std/Text.h"
+#include "Domain/Std/Thread.h"
+
 #include "Terminal.h"
 #include <algorithm>
 #include <array>
@@ -17,7 +25,7 @@ namespace FlintEngine::Editor
 {
     namespace
     {
-        constexpr std::array names{ "PowerShell", "cmd", "WSL", "Git Bash" };
+        constexpr FlintEngine::Array names{ "PowerShell", "cmd", "WSL", "Git Bash" };
     }
 
     struct Terminal::Process
@@ -36,10 +44,10 @@ namespace FlintEngine::Editor
         };
         Handle input, output, child, job;
         HPCON console = nullptr;
-        std::mutex mutex;
-        std::condition_variable_any ready;
-        std::string received, queued;
-        std::jthread reader, writer;
+        FlintStd::mutex mutex;
+        FlintStd::condition_variable_any ready;
+        FlintStd::string received, queued;
+        FlintStd::jthread reader, writer;
         COORD dimensions{ 100, 24 };
 
         ~Process()
@@ -63,10 +71,10 @@ namespace FlintEngine::Editor
             {
                 return false;
             }
-            const std::wstring _base(_system);
-            const std::array _paths{ _base + L"\\WindowsPowerShell\\v1.0\\powershell.exe", _base + L"\\cmd.exe",
-                                     _base + L"\\wsl.exe", std::wstring(L"C:\\Program Files\\Git\\bin\\bash.exe") };
-            const std::array _flags{ L" -NoLogo -NoProfile", L" /D", L"", L" --noprofile --norc -i" };
+            const FlintStd::wstring _base(_system);
+            const FlintEngine::Array _paths{ _base + L"\\WindowsPowerShell\\v1.0\\powershell.exe", _base + L"\\cmd.exe",
+                                     _base + L"\\wsl.exe", FlintStd::wstring(L"C:\\Program Files\\Git\\bin\\bash.exe") };
+            const FlintEngine::Array _flags{ L" -NoLogo -NoProfile", L" /D", L"", L" --noprofile --norc -i" };
             const auto& _path = _paths.at(kind);
             auto _command = L"\"" + _path + L"\"" + _flags[kind];
             {
@@ -79,14 +87,14 @@ namespace FlintEngine::Editor
                 }
             }
 
-            reader = std::jthread(
+            reader = FlintStd::jthread(
                 [this]
                 {
                     char _data[8192];
                     DWORD _count;
                     while (ReadFile(output.value, _data, sizeof(_data), &_count, nullptr) && _count)
                     {
-                        std::lock_guard _lock(mutex);
+                        FlintStd::lock_guard _lock(mutex);
                         received.append(_data, _count);
                         if (received.size() > 1048576)
                         {
@@ -105,7 +113,7 @@ namespace FlintEngine::Editor
             }
             SIZE_T _bytes = 0;
             InitializeProcThreadAttributeList(nullptr, 1, 0, &_bytes);
-            std::vector<BYTE> _storage(_bytes);
+            auto _storage = FlintEngine::List<BYTE>::WithSize(_bytes);
             STARTUPINFOEXW _startup{};
             _startup.StartupInfo.cb = sizeof(_startup);
             // NOTE: Leave all three streams null so redirected editor handles do not override ConPTY.
@@ -135,14 +143,14 @@ namespace FlintEngine::Editor
                 TerminateProcess(child.value, 1);
                 return false;
             }
-            writer = std::jthread(
-                [this](std::stop_token stop)
+            writer = FlintStd::jthread(
+                [this](FlintStd::stop_token stop)
                 {
                     while (!stop.stop_requested())
                     {
-                        std::string _data;
+                        FlintStd::string _data;
                         {
-                            std::unique_lock _lock(mutex);
+                            FlintStd::unique_lock _lock(mutex);
                             if (!ready.wait(_lock, stop, [this] { return !queued.empty(); }))
                             {
                                 break;
@@ -167,10 +175,10 @@ namespace FlintEngine::Editor
     bool Terminal::Start(size kind, const Path& directory)
     {
 #ifdef _WIN32
-        auto _process = std::make_unique<Process>();
+        auto _process = FlintStd::make_unique<Process>();
         if (kind < names.size() && _process->Launch(kind, directory))
         {
-            m_process = std::move(_process);
+            m_process = FlintStd::move(_process);
             return true;
         }
 #endif
@@ -182,13 +190,13 @@ namespace FlintEngine::Editor
         return m_process != nullptr;
     }
 
-    void Terminal::Send(std::string_view bytes)
+    void Terminal::Send(FlintStd::string_view bytes)
     {
 #ifdef _WIN32
         if (m_process)
         {
             scroll = 0;
-            std::lock_guard _lock(m_process->mutex);
+            FlintStd::lock_guard _lock(m_process->mutex);
             if (m_process->queued.size() + bytes.size() <= 65536)
             {
                 m_process->queued.append(bytes);
@@ -210,9 +218,9 @@ namespace FlintEngine::Editor
                 m_process->console = nullptr;
                 m_process->reader.join();
             }
-            std::string _data;
+            FlintStd::string _data;
             {
-                std::lock_guard _lock(m_process->mutex);
+                FlintStd::lock_guard _lock(m_process->mutex);
                 _data.swap(m_process->received);
             }
             Feed(_data);
@@ -230,8 +238,8 @@ namespace FlintEngine::Editor
     void Terminal::Resize(si4 columns, si4 rows)
     {
 #ifdef _WIN32
-        const COORD _size{ static_cast<SHORT>(std::clamp(columns, 10, 400)),
-                           static_cast<SHORT>(std::clamp(rows, 2, 150)) };
+        const COORD _size{ static_cast<SHORT>(FlintStd::clamp(columns, 10, 400)),
+                           static_cast<SHORT>(FlintStd::clamp(rows, 2, 150)) };
         if (m_process && (m_process->dimensions.X != _size.X || m_process->dimensions.Y != _size.Y) &&
             SUCCEEDED(ResizePseudoConsole(m_process->console, _size)))
         {
@@ -244,13 +252,13 @@ namespace FlintEngine::Editor
 
     namespace
     {
-        size Offset(std::string_view line, size column)
+        size Offset(FlintStd::string_view line, size column)
         {
             size _i = 0;
             while (_i < line.size() && column)
             {
                 ++_i;
-                while (_i < line.size() && (line[_i] & 0xc0) == 0x80)
+                while (_i < line.size() && (line.ByteAt(_i) & 0xc0) == 0x80)
                 {
                     ++_i;
                 }
@@ -281,7 +289,7 @@ namespace FlintEngine::Editor
 
     void Terminal::Control(char code)
     {
-        std::string_view _args(m_sequence);
+        FlintStd::string_view _args(m_sequence);
         _args.remove_prefix(2);
         if (_args.starts_with('?'))
         {
@@ -291,14 +299,14 @@ namespace FlintEngine::Editor
             }
             return;
         }
-        const auto _number = [](std::string_view value)
+        const auto _number = [](FlintStd::string_view value)
         {
             size _value = 0;
-            std::from_chars(value.data(), value.data() + value.size(), _value);
-            return std::min<size>(_value, 512);
+            FlintStd::from_chars(value.data(), value.data() + value.size(), _value);
+            return FlintStd::min<size>(_value, 512);
         };
         const auto _value = _number(_args);
-        const auto _n = std::max<size>(1, _value);
+        const auto _n = FlintStd::max<size>(1, _value);
         const auto _sep = _args.find(';');
         auto& _line = m_lines[m_row];
         const auto _at = Offset(_line, m_column);
@@ -306,20 +314,20 @@ namespace FlintEngine::Editor
         {
         case 'H':
         case 'f':
-            Move(m_top + std::min(_n, m_height) - 1);
-            m_column = _sep == _args.npos ? 0 : std::max<size>(1, _number(_args.substr(_sep + 1))) - 1;
+            Move(m_top + FlintStd::min(_n, m_height) - 1);
+            m_column = _sep == _args.npos ? 0 : FlintStd::max<size>(1, _number(_args.substr(_sep + 1))) - 1;
             break;
         case 'A':
-            Move(m_row - std::min(_n, m_row - m_top));
+            Move(m_row - FlintStd::min(_n, m_row - m_top));
             break;
         case 'B':
-            Move(std::min(m_row + _n, m_top + m_height - 1));
+            Move(FlintStd::min(m_row + _n, m_top + m_height - 1));
             break;
         case 'C':
-            m_column = std::min<size>(512, m_column + _n);
+            m_column = FlintStd::min<size>(512, m_column + _n);
             break;
         case 'D':
-            m_column -= std::min(_n, m_column);
+            m_column -= FlintStd::min(_n, m_column);
             break;
         case 'G':
             m_column = _n - 1;
@@ -334,7 +342,7 @@ namespace FlintEngine::Editor
             m_lines.resize(m_row + 1);
             [[fallthrough]];
         case 'K':
-            _line.resize(_value == 2 ? 0 : std::min(_at, _line.size()));
+            _line.resize(_value == 2 ? 0 : FlintStd::min(_at, _line.size()));
             break;
         case 'X':
             if (_at < _line.size())
@@ -345,13 +353,13 @@ namespace FlintEngine::Editor
         case 'n':
             if (_value == 6)
             {
-                Send(std::format("\x1b[{};{}R", m_row - m_top + 1, m_column + 1));
+                Send(FlintStd::format("\x1b[{};{}R", m_row - m_top + 1, m_column + 1));
             }
             break;
         }
     }
 
-    void Terminal::Feed(std::string_view bytes)
+    void Terminal::Feed(FlintStd::string_view bytes)
     {
         if (bytes.empty())
         {
@@ -361,19 +369,19 @@ namespace FlintEngine::Editor
         size _i = 0;
         while (_i < m_pending.size())
         {
-            const auto _c = static_cast<ui1>(m_pending[_i++]);
+            const auto _c = static_cast<ui1>(m_pending.ByteAt(_i++));
             if (!m_sequence.empty())
             {
                 if (m_sequence.size() == 1 && (_c == '[' || _c == ']'))
                 {
-                    m_sequence += _c;
+                    m_sequence.AppendByte(static_cast<UTF8Byte>(_c));
                     continue;
                 }
                 if (m_sequence.starts_with("\x1b]"))
                 {
-                    if (_c != 7 && !(_c == '\\' && m_sequence.back() == 27) && m_sequence.size() < 4096)
+                    if (_c != 7 && !(_c == '\\' && m_sequence.ByteAt(m_sequence.size() - 1) == 27) && m_sequence.size() < 4096)
                     {
-                        m_sequence += _c;
+                        m_sequence.AppendByte(static_cast<UTF8Byte>(_c));
                         continue;
                     }
                 }
@@ -385,7 +393,7 @@ namespace FlintEngine::Editor
                     }
                     else if (m_sequence.size() < 128)
                     {
-                        m_sequence += _c;
+                        m_sequence.AppendByte(static_cast<UTF8Byte>(_c));
                         continue;
                     }
                 }
@@ -394,7 +402,7 @@ namespace FlintEngine::Editor
             }
             if (_c == 27)
             {
-                m_sequence += _c;
+                m_sequence.AppendByte(static_cast<UTF8Byte>(_c));
             }
             else if (_c == '\r')
             {
@@ -447,10 +455,10 @@ namespace FlintEngine::Editor
         if (cursor && m_cursor && row == m_row)
         {
             const auto _at = Offset(_line, m_column);
-            _line.resize(std::max(_at, _line.size()), ' ');
+            _line.resize(FlintStd::max(_at, _line.size()), ' ');
             _line.insert(_at, "|");
         }
-        return UTF8Text(std::move(_line));
+        return UTF8Text(FlintStd::move(_line));
     }
 
     size Terminal::Count() const
@@ -458,16 +466,16 @@ namespace FlintEngine::Editor
         return m_lines.size();
     }
 
-    std::shared_ptr<Terminal> Terminals::Current() const
+    FlintStd::shared_ptr<Terminal> Terminals::Current() const
     {
         return m_sessions.empty() ? nullptr : m_sessions[m_current].terminal;
     }
 
-    bool Terminals::Action(std::string_view id, const Path& project)
+    bool Terminals::Action(FlintStd::string_view id, const Path& project)
     {
         if (id == "shellNew")
         {
-            auto _session = std::make_shared<Terminal>();
+            auto _session = FlintStd::make_shared<Terminal>();
             m_failed = !_session->Start(m_kind, project.Empty() ? Path{} : project.Parent());
             if (!m_failed)
             {
@@ -502,7 +510,7 @@ namespace FlintEngine::Editor
         return true;
     }
 
-    UTF8Text Terminals::Label(std::string_view id) const
+    UTF8Text Terminals::Label(FlintStd::string_view id) const
     {
         if (id == "shellKind")
         {
@@ -516,7 +524,7 @@ namespace FlintEngine::Editor
         {
             return UTF8Text("Select shell, then New");
         }
-        return UTF8Text(std::format("{}/{}  {}  {}", m_current + 1, m_sessions.size(),
+        return UTF8Text(FlintStd::format("{}/{}  {}  {}", m_current + 1, m_sessions.size(),
                                     names[m_sessions[m_current].kind], Current()->Running() ? "" : "Exited"));
     }
 

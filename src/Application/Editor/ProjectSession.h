@@ -1,4 +1,6 @@
 #pragma once
+#include "Domain/Std/Containers.h"
+
 #include "SceneSession.h"
 #include "Domain/IO/Path.h"
 
@@ -27,7 +29,7 @@ namespace FlintEngine::Editor
             SceneSession suspended = SceneSession::Empty();
         };
         Path m_folder;
-        std::vector<Tab> m_tabs;
+        FlintEngine::List<Tab> m_tabs;
         size m_active = 0;
         void AddTab(Path path, SceneSession scene, UTF8Text saved);
         Path Recovery(const Path& path) const;

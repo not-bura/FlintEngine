@@ -9,6 +9,8 @@ endfunction()
 add_executable(EditorBenchmark EXCLUDE_FROM_ALL EditorBenchmark.cpp)
 target_link_libraries(EditorBenchmark PRIVATE FlintWorkspace)
 
+flint_test(Allocator FlintCore)
+flint_test(Sequence FlintDomain)
 flint_test(TextPath FlintDomain)
 flint_test(VersionTest FlintDomain)
 flint_test(EntityComponents FlintApplication)
@@ -36,7 +38,10 @@ target_compile_definitions(EditorLayout PRIVATE ${editor_layout})
 target_compile_definitions(EditorDock PRIVATE ${editor_layout})
 
 flint_test(PipelineChecks FlintDomain)
-target_sources(PipelineChecks PRIVATE ../src/Infrastructure/GL/Primitives.cpp ../src/Infrastructure/GL/Renderer2D.cpp)
+target_sources(PipelineChecks PRIVATE
+    ../src/Infrastructure/GL/DynamicGraph.cpp
+    ../src/Infrastructure/GL/Primitives.cpp
+    ../src/Infrastructure/GL/Renderer2D.cpp)
 if(MSVC)
     target_compile_options(PipelineChecks PRIVATE /UNDEBUG)
 endif()
@@ -54,6 +59,7 @@ if(TARGET Editor)
     set_tests_properties(EditorQuery PROPERTIES PASS_REGULAR_EXPRESSION "objects" TIMEOUT 10)
 endif()
 add_executable(ConsoleLaunch ConsoleLaunch.cpp)
+target_link_libraries(ConsoleLaunch PRIVATE FlintCore)
 add_dependencies(ConsoleLaunch CLI)
 add_test(NAME ConsoleLaunch COMMAND ConsoleLaunch "$<TARGET_FILE:CLI>")
 set_tests_properties(ConsoleLaunch PROPERTIES TIMEOUT 12)

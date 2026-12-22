@@ -1,3 +1,7 @@
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Math.h"
+
 #include "Renderer2D.h"
 #include <algorithm>
 #include <cmath>
@@ -16,9 +20,9 @@ namespace FlintEngine
     void Renderer2D::SetTransform(const Matrix3x3& transform)
     {
         if (!transform.IsAffine() ||
-            !std::ranges::all_of(transform.values, [](float value) { return std::isfinite(value); }))
+            !FlintStd::ranges::all_of(transform.values, [](float value) { return FlintStd::isfinite(value); }))
         {
-            throw std::invalid_argument("Expected an affine 2D transform");
+            throw FlintStd::invalid_argument("Expected an affine 2D transform");
         }
         m_transform = transform;
         m_transformed = true;
@@ -51,7 +55,7 @@ namespace FlintEngine
     {
         float _dx = b.x - a.x, _dy = b.y - a.y;
 
-        float _length = std::hypot(_dx, _dy);
+        float _length = FlintStd::hypot(_dx, _dy);
         if (!_length || width <= 0)
         {
             return;
@@ -76,8 +80,8 @@ namespace FlintEngine
 
         for (unsigned i = 0; i < segments; ++i)
         {
-            float _angle = 2 * std::numbers::pi_v<float> * i / segments;
-            const Point2D _point{ center.x + radius * std::cos(_angle), center.y + radius * std::sin(_angle) };
+            float _angle = 2 * FlintStd::numbers::pi_v<float> * i / segments;
+            const Point2D _point{ center.x + radius * FlintStd::cos(_angle), center.y + radius * FlintStd::sin(_angle) };
             m_vertices.push_back({ Position(_point), color });
 
             // NOTE: Close the fan by reusing the first rim vertex.

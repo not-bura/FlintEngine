@@ -1,3 +1,6 @@
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Memory.h"
+
 #include "Win32Renderer.h"
 #include "Infrastructure/GL/Material.h"
 #include "Infrastructure/GL/RenderContext.h"
@@ -16,7 +19,7 @@ namespace FlintEngine::Editor
         {
         }
 
-        void UpdateAtlas(si4 width, si4 height, std::span<const Color32> pixels) override
+        void UpdateAtlas(si4 width, si4 height, FlintStd::span<const Color32> pixels) override
         {
             const auto _next = m_context.CreateTexture(width, height, pixels);
             if (m_atlas != TextureHandle::None)
@@ -26,7 +29,7 @@ namespace FlintEngine::Editor
             m_atlas = _next;
         }
 
-        bool Present(std::span<const MaskVertex> vertices, std::span<const ui4> indices) override
+        bool Present(FlintStd::span<const MaskVertex> vertices, FlintStd::span<const ui4> indices) override
         {
             const MaskBatch _batch{ m_atlas, vertices, indices };
             return m_context.Render(Color01(Color32{ 15, 18, 23, 255 }), {}, CompositeEffect::Copy, {}, nullptr,
@@ -34,8 +37,8 @@ namespace FlintEngine::Editor
         }
     };
 
-    std::unique_ptr<Surface> CreateVulkanSurface(HWND window)
+    FlintStd::unique_ptr<Surface> CreateVulkanSurface(HWND window)
     {
-        return std::make_unique<VulkanSurface>(window);
+        return FlintStd::make_unique<VulkanSurface>(window);
     }
 }

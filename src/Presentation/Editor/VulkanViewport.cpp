@@ -1,3 +1,9 @@
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Memory.h"
+#include "Domain/Std/Values.h"
+
 #include "VulkanViewport.h"
 #include "ViewCanvas.h"
 #include <windowsx.h>
@@ -47,11 +53,11 @@ namespace FlintEngine::Editor
         }
     }
 
-    VulkanViewport::VulkanViewport(HWND parent, bool game, std::function<void(size)> select,
-                                   std::function<void(const UTF8Text&)> error)
+    VulkanViewport::VulkanViewport(HWND parent, bool game, FlintStd::function<void(size)> select,
+                                   FlintStd::function<void(const UTF8Text&)> error)
         : m_game(game)
-        , m_select(std::move(select))
-        , m_error(std::move(error))
+        , m_select(FlintStd::move(select))
+        , m_error(FlintStd::move(error))
     {
         WNDCLASSW _type{};
         _type.hInstance = GetModuleHandleW(nullptr);
@@ -60,13 +66,13 @@ namespace FlintEngine::Editor
         _type.hCursor = LoadCursorW(nullptr, IDC_ARROW);
         if (!RegisterClassW(&_type) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
         {
-            throw std::runtime_error("Cannot register Vulkan viewport");
+            throw FlintStd::runtime_error("Cannot register Vulkan viewport");
         }
         m_window = CreateWindowW(_type.lpszClassName, game ? L"Game" : L"Scene", WS_CHILD | WS_CLIPSIBLINGS, 0, 0, 1, 1,
                                  parent, nullptr, _type.hInstance, this);
         if (!m_window)
         {
-            throw std::runtime_error("Cannot create Vulkan viewport");
+            throw FlintStd::runtime_error("Cannot create Vulkan viewport");
         }
     }
 
@@ -78,7 +84,7 @@ namespace FlintEngine::Editor
         }
     }
 
-    void VulkanViewport::Fail(const std::exception& error)
+    void VulkanViewport::Fail(const FlintStd::exception& error)
     {
         m_failed = true;
         m_canvas.reset();
@@ -164,7 +170,7 @@ namespace FlintEngine::Editor
             {
                 Draw(seconds);
             }
-            catch (const std::exception& error)
+            catch (const FlintStd::exception& error)
             {
                 Fail(error);
             }
@@ -172,13 +178,13 @@ namespace FlintEngine::Editor
     }
 
     void VulkanViewport::Sync(UI::Rect bounds, const SceneSession& scene, GamePlayback& playback,
-                              std::shared_ptr<const UI::Definition> view)
+                              FlintStd::shared_ptr<const UI::Definition> view)
     {
         const bool _newView = m_view != view;
         if (_newView)
         {
             KillTimer(m_window, 1);
-            m_view = std::move(view);
+            m_view = FlintStd::move(view);
             m_runtime.reset();
             m_canvas.reset();
             m_playing = false;
@@ -231,7 +237,7 @@ namespace FlintEngine::Editor
                 m_visible = true;
                 if (!m_canvas)
                 {
-                    m_canvas = std::make_unique<ViewCanvas>(m_view);
+                    m_canvas = FlintStd::make_unique<ViewCanvas>(m_view);
                 }
                 if (_resize || m_dirty)
                 {
@@ -276,7 +282,7 @@ namespace FlintEngine::Editor
                 KillTimer(m_window, 1);
             }
         }
-        catch (const std::exception& error)
+        catch (const FlintStd::exception& error)
         {
             Fail(error);
         }
@@ -331,7 +337,7 @@ namespace FlintEngine::Editor
             {
                 const auto _now = GetTickCount64();
                 const bool _navigate = !_view->m_game && GetCapture() == window;
-                const float _seconds = std::min(0.1f, float(_now - _view->m_last) * 0.001f);
+                const float _seconds = FlintStd::min(0.1f, float(_now - _view->m_last) * 0.001f);
                 if (_navigate)
                 {
                     _view->m_runtime->Navigate(_seconds);
@@ -403,7 +409,7 @@ namespace FlintEngine::Editor
                 }
             }
         }
-        catch (const std::exception& error)
+        catch (const FlintStd::exception& error)
         {
             _view->Fail(error);
         }

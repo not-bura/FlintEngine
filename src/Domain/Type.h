@@ -13,13 +13,7 @@ using ui8 = unsigned long long;
 using sf4 = float;
 using sf8 = double;
 
-using size =
-#ifdef _WIN64
-	unsigned long long
-#else
-	unsigned int
-#endif
-	;
+using size = decltype(sizeof(0));
 
 using intptr =
 #ifdef _WIN64

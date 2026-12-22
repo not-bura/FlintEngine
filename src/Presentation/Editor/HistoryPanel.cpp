@@ -1,3 +1,8 @@
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Format.h"
+#include "Domain/Std/Memory.h"
+
 #include "Application/Editor/ComponentSchema.h"
 #include "HistoryPanel.h"
 #include <algorithm>
@@ -22,28 +27,28 @@ namespace FlintEngine::Editor
             using Op = SceneSession::Operation;
             if (_edit.operation == Op::Property)
             {
-                return UTF8Text(std::format("{}    Set {}    ·    {}", index, _edit.newName.View(), _name));
+                return UTF8Text(FlintStd::format("{}    Set {}    ·    {}", index, _edit.newName.View(), _name));
             }
             if (_edit.operation == Op::Components)
             {
                 const auto _type = _edit.newName.View();
                 const auto _verb = _edit.branch.back().Has(_type) ? "Add" : "Remove";
-                return UTF8Text(std::format("{}    {} {}    ·    {}", index, _verb, _type, _name));
+                return UTF8Text(FlintStd::format("{}    {} {}    ·    {}", index, _verb, _type, _name));
             }
             if (_edit.operation == Op::Rename)
             {
-                return UTF8Text(std::format("{}    Rename    {} → {}", index, _name, _edit.newName.View()));
+                return UTF8Text(FlintStd::format("{}    Rename    {} → {}", index, _name, _edit.newName.View()));
             }
             if (_edit.operation == Op::Create || _edit.operation == Op::Duplicate || _edit.operation == Op::Delete)
             {
                 const auto _action = _edit.operation == Op::Create   ? "Create"
                                      : _edit.operation == Op::Delete ? "Delete"
                                                                      : "Duplicate";
-                return UTF8Text(std::format("{}    {}    ·    {}", index, _action, _name));
+                return UTF8Text(FlintStd::format("{}    {}    ·    {}", index, _action, _name));
             }
             if (_edit.operation == SceneSession::Operation::ResetTransform)
             {
-                return UTF8Text(std::format("{}    Reset Transform    ·    {}", index, _name));
+                return UTF8Text(FlintStd::format("{}    Reset Transform    ·    {}", index, _name));
             }
             for (const auto& group : TransformProperties)
             {
@@ -53,12 +58,12 @@ namespace FlintEngine::Editor
                     const auto _after = (_edit.after.*group.member).*Axes[i];
                     if (_before != _after)
                     {
-                        return UTF8Text(std::format("{}    {} {}    ·    {}      {:.1f} → {:.1f}", index, group.label,
+                        return UTF8Text(FlintStd::format("{}    {} {}    ·    {}      {:.1f} → {:.1f}", index, group.label,
                                                     AxisNames[i], _name, _before, _after));
                     }
                 }
             }
-            return UTF8Text(std::format("{}    Transform    ·    {}", index, _name));
+            return UTF8Text(FlintStd::format("{}    Transform    ·    {}", index, _name));
         }
     }
 
@@ -84,7 +89,7 @@ namespace FlintEngine::Editor
             {
                 m_first = session.Cursor() + 1 - _rows;
             }
-            m_first = std::min(m_first, _total > _rows ? _total - _rows : 0);
+            m_first = FlintStd::min(m_first, _total > _rows ? _total - _rows : 0);
         }
         m_total = _total;
         m_rows = _rows;
@@ -97,7 +102,7 @@ namespace FlintEngine::Editor
         {
             return false;
         }
-        m_first = static_cast<size>(std::clamp<si8>(static_cast<si8>(m_first) + rows, 0, m_total - m_rows));
+        m_first = static_cast<size>(FlintStd::clamp<si8>(static_cast<si8>(m_first) + rows, 0, m_total - m_rows));
         return true;
     }
 
@@ -117,14 +122,14 @@ namespace FlintEngine::Editor
     }
 
     void HistoryPanel::Emit(UI::DrawCommandBuffer& buffer, const UI::Tree& tree, const SceneSession& session,
-                            std::vector<ScrollBar>* bars) const
+                            FlintEngine::List<ScrollBar>* bars) const
     {
         if (!m_rows || !m_bounds.width)
         {
             return;
         }
         const auto _bar = ScrollBar::Emit(buffer, tree, bars, m_bounds, m_rows, m_total, m_first);
-        const auto _end = std::min(m_first + m_rows, session.History().size() + 1);
+        const auto _end = FlintStd::min(m_first + m_rows, session.History().size() + 1);
         for (size i = m_first; i < _end; ++i)
         {
             const UI::Rect _row{ m_bounds.x, m_bounds.y + static_cast<si4>(i - m_first) * m_rowHeight,
@@ -135,7 +140,7 @@ namespace FlintEngine::Editor
             {
                 _style.color = tree.StyleOf("historyFuture").color;
             }
-            buffer.Add(_row, _style, std::make_shared<const UTF8Text>(Describe(session, i)), _current);
+            buffer.Add(_row, _style, FlintStd::make_shared<const UTF8Text>(Describe(session, i)), _current);
         }
     }
 }

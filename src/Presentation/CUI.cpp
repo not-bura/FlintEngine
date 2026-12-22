@@ -1,8 +1,8 @@
+#include "Domain/Std/Streams.h"
+
 #include <windows.h>
 #include <iostream>
 #include "CUI.h"
-
-using namespace std;
 
 using namespace FlintEngine;
 
@@ -14,10 +14,10 @@ CUI::CUI()
     freopen_s(&file, "CONOUT$", "w", stderr);
     freopen_s(&file, "CONIN$",  "r", stdin);
 
-    // C++のストリーム（std::coutなど）を同期させる
-    ios_base::sync_with_stdio();
+    // C++のストリーム（coutなど）を同期させる
+    FlintStd::ios_base::sync_with_stdio();
 
-    cout << endl;
+    FlintStd::cout << FlintStd::endl;
 }
 
 CUI::~CUI()
@@ -43,10 +43,10 @@ bool CUI::Start(CUI* out)
 
 void CUI::WriteLine(const char* source) const
 {
-    cout << source << endl;
+    FlintStd::cout << source << FlintStd::endl;
 }
 
 void CUI::Pause() const
 {
-    cout << system("pause");
+    FlintStd::cout << system("pause");
 }

@@ -1,4 +1,6 @@
 #pragma once
+#include "Domain/Std/Values.h"
+
 #include "Presentation/GUI.h"
 #include "Runtime/SceneData.h"
 
@@ -9,7 +11,7 @@ namespace FlintEngine
         struct PlayerFrame;
     }
 
-    using PlayerRenderer = std::function<void(const Presentation::PlayerFrame&, si4, si4)>;
+    using PlayerRenderer = FlintStd::function<void(const Presentation::PlayerFrame&, si4, si4)>;
     PlayerRenderer CreatePlayerRenderer(HWND handle);
     int Play(Window& window, Runtime::SceneData scene, bool smoke);
 }

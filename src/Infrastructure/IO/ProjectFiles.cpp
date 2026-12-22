@@ -1,3 +1,10 @@
+#include "Domain/Type.h"
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Filesystem.h"
+#include "Domain/Std/Streams.h"
+#include "Domain/Std/Text.h"
+
 #include "ProjectFiles.h"
 #include "TextFile.h"
 #include <windows.h>
@@ -13,49 +20,49 @@ namespace FlintEngine::IO
 
     UTF8Text ProjectFiles::Read(const Path& path)
     {
-        std::ifstream _input(path.Native(), std::ios::binary | std::ios::ate);
+        FlintStd::ifstream _input(path.Native(), FlintStd::ios::binary | FlintStd::ios::ate);
         const auto _length = _input.tellg();
         if (_length <= 0 || _length > 16 * 1024 * 1024)
         {
-            throw std::runtime_error("Cannot read project or recovery file");
+            throw FlintStd::runtime_error("Cannot read project or recovery file");
         }
-        std::string _data(static_cast<size_t>(_length), '\0');
+        FlintStd::string _data(static_cast<::size>(_length), '\0');
         _input.seekg(0);
-        if (!_input.read(_data.data(), _length))
+        if (!_input.read(_data.Bytes(), _length))
         {
-            throw std::runtime_error("Incomplete project file");
+            throw FlintStd::runtime_error("Incomplete project file");
         }
-        return UTF8Text(std::move(_data));
+        return UTF8Text(FlintStd::move(_data));
     }
 
     bool ProjectFiles::Exists(const Path& path)
     {
-        return std::filesystem::exists(path.Native());
+        return FlintStd::filesystem::exists(path.Native());
     }
 
     void ProjectFiles::Archive(const Path& path)
     {
         auto _backup = path.Native();
-        _backup += L"." + std::to_wstring(GetTickCount64()) + L".bak";
-        std::filesystem::rename(path.Native(), _backup);
+        _backup += L"." + FlintStd::to_wstring(GetTickCount64()) + L".bak";
+        FlintStd::filesystem::rename(path.Native(), _backup);
     }
 
     void ProjectFiles::Clear(const Path& path)
     {
-        std::error_code _error;
-        std::filesystem::remove(path.Native(), _error);
+        FlintStd::error_code _error;
+        FlintStd::filesystem::remove(path.Native(), _error);
     }
 
     void ProjectFiles::Write(const Path& path, const UTF8Text& data, bool replace)
     {
-        std::filesystem::create_directories(path.Native().parent_path());
+        FlintStd::filesystem::create_directories(path.Native().parent_path());
         auto _temp = path.Native();
-        _temp += L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp";
+        _temp += L"." + FlintStd::to_wstring(GetCurrentProcessId()) + L".tmp";
         const auto _file =
             CreateFileW(_temp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
         if (_file == INVALID_HANDLE_VALUE)
         {
-            throw std::runtime_error("Cannot create temporary project file");
+            throw FlintStd::runtime_error("Cannot create temporary project file");
         }
         DWORD _written{};
         const bool _complete =
@@ -65,7 +72,7 @@ namespace FlintEngine::IO
         if (!_complete || !MoveFileExW(_temp.c_str(), path.Native().c_str(), replace ? MOVEFILE_REPLACE_EXISTING : 0))
         {
             DeleteFileW(_temp.c_str());
-            throw std::runtime_error("Cannot save project. Check the filename and write permissions.");
+            throw FlintStd::runtime_error("Cannot save project. Check the filename and write permissions.");
         }
     }
 }

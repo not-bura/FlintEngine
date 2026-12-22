@@ -1,3 +1,6 @@
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Text.h"
+
 #include "Layout.h"
 #include "SceneFixtures.h"
 #include <algorithm>
@@ -12,11 +15,11 @@ int main()
     const auto _source = LoadLayout(DefaultLayout());
     for (size i = 0; i < Samples::SampleComponents.size(); ++i)
     {
-        const std::string _name(Samples::SampleComponents[i].substr(7));
+        const FlintStd::string _name(Samples::SampleComponents[i].substr(7));
         const auto _file = Path::FromUTF8(UTF8Text(PROJECT_ROOT + _name + "/" + _name + ".flint"));
         const auto _loaded = SceneSession::Restore(IO::ReadText(_file));
         auto _copy = SceneSession::Restore(_loaded.Snapshot());
-        if (!std::ranges::any_of(_copy.Objects(),
+        if (!FlintStd::ranges::any_of(_copy.Objects(),
                                  [&](const auto& object) { return object.Has(Samples::SampleComponents[i]); }) ||
             _copy.Snapshot() != _loaded.Snapshot())
         {

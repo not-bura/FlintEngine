@@ -1,4 +1,8 @@
 #pragma once
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Filesystem.h"
+#include "Domain/Std/Text.h"
+
 #include "Domain/Type.h"
 #include <array>
 #include <filesystem>
@@ -9,28 +13,28 @@ namespace FlintEngine::Editor
 {
     struct PackageStore
     {
-        using File = std::filesystem::path;
-        using Versions = std::map<std::string, std::string>;
+        using File = FlintStd::filesystem::path;
+        using Versions = FlintStd::map<FlintStd::string, FlintStd::string>;
         struct Package
         {
             File source;
-            std::string id, title, version, author, description;
+            FlintStd::string id, title, version, author, description;
             Versions dependencies;
-            std::array<ui4, 3> number{};
+            FlintEngine::Array<ui4, 3> number{};
             bool legacy = false;
             bool local = false;
         };
 
         File root, registry, bundled;
-        std::vector<Package> catalog;
+        FlintEngine::List<Package> catalog;
         Versions direct, resolved;
-        std::string warning;
+        FlintStd::string warning;
         bool blocked = false;
 
         void Load();
         Package Import(const File& source);
         void Change(const Package& package, bool remove);
-        const Package* Find(const std::string& id, const std::string& version = {}) const;
-        static std::string Read(const File& file);
+        const Package* Find(const FlintStd::string& id, const FlintStd::string& version = {}) const;
+        static FlintStd::string Read(const File& file);
     };
 }

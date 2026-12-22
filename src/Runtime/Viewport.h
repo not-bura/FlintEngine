@@ -1,4 +1,7 @@
 #pragma once
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Memory.h"
+
 #include "SceneObjects.h"
 #include <vector>
 #include <memory>
@@ -12,7 +15,7 @@ namespace FlintEngine::Runtime
         double distance = 0;
         bool aligned = false;
         // NOTE: Each Vulkan device applies the same material and sample changes, including late joiners.
-        std::vector<ui4> commands;
+        FlintEngine::List<ui4> commands;
 
         void Advance(float seconds)
         {
@@ -36,7 +39,7 @@ namespace FlintEngine::Runtime
         virtual bool ContinuousPreview() const = 0;
     };
 
-    std::unique_ptr<Viewport> CreateViewport(HWND window, const SceneObjects& source,
+    FlintStd::unique_ptr<Viewport> CreateViewport(HWND window, const SceneObjects& source,
                                              bool embedded, const Simulation* simulation);
     bool HandleInput(Simulation& world, const MSG& message);
 }

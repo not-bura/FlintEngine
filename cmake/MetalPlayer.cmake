@@ -7,8 +7,9 @@ set(FLINT_PLAYER_SCENE "${CMAKE_SOURCE_DIR}/projects/Shapes2D/Shapes2D.flint" CA
 get_filename_component(project_dir "${FLINT_PLAYER_SCENE}" DIRECTORY)
 find_program(FLINT_GLSLC glslc HINTS "$ENV{VULKAN_SDK}/bin" REQUIRED)
 find_program(FLINT_CROSS spirv-cross HINTS "$ENV{VULKAN_SDK}/bin" REQUIRED)
+include(cmake/FlintCore.cmake)
 add_executable(fshader tools/FShader.cpp)
-target_include_directories(fshader PRIVATE src)
+target_link_libraries(fshader PRIVATE FlintCore)
 target_compile_definitions(fshader PRIVATE FLINT_GLSLC="${FLINT_GLSLC}" FLINT_CROSS="${FLINT_CROSS}"
     FLINT_SHADER_PATH=L"${CMAKE_SOURCE_DIR}/shader")
 
@@ -18,9 +19,8 @@ add_executable(Player MACOSX_BUNDLE
     src/Runtime/SceneData.cpp src/Runtime/WorldTransforms.cpp src/Runtime/SceneProgram.cpp
     src/Runtime/Scene2D.cpp src/Runtime/DrawScene2D.cpp src/Presentation/Scene/SceneView.cpp
     src/Infrastructure/GL/Renderer2D.cpp src/Infrastructure/GL/Primitives.cpp src/Script/Assembly.cpp)
-target_include_directories(Player PRIVATE src)
 target_compile_options(Player PRIVATE "$<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>")
-target_link_libraries(Player PRIVATE "-framework Cocoa" "-framework Metal" "-framework MetalKit" "-framework QuartzCore")
+target_link_libraries(Player PRIVATE FlintCore "-framework Cocoa" "-framework Metal" "-framework MetalKit" "-framework QuartzCore")
 include(cmake/PlayerShaders.cmake)
 flint_player_shaders(Player Metal)
 
@@ -36,7 +36,7 @@ option(FLINT_SCRIPT_AOT "Compile trusted Player scripts to native code" OFF)
 include(cmake/FlintNative.cmake)
 if(game_script)
     add_executable(fscript src/Script/Compiler.cpp src/Script/Graph.cpp src/Script/Native.cpp src/Script/Assembly.cpp)
-    target_include_directories(fscript PRIVATE src)
+    target_link_libraries(fscript PRIVATE FlintCore)
 endif()
 if(FLINT_SCRIPT_AOT)
     flint_scene_aot(Player "${game_script}")

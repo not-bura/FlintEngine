@@ -1,3 +1,8 @@
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Math.h"
+
 #include "TerrainPass.h"
 #include "MeshPass.h"
 #include "Infrastructure/GL/RenderContext.h"
@@ -60,13 +65,13 @@ namespace FlintEngine::Presentation
                     // NOTE: Share the coarsest edge profile across neighboring LODs to avoid cracks.
                     if (i == 0 || i == _cells)
                     {
-                        const float _a = std::floor(_wz * 2.f) * 0.5f;
-                        _h = std::lerp(heights.Evaluate(_wx, _a), heights.Evaluate(_wx, _a + 0.5f), (_wz - _a) * 2.f);
+                        const float _a = FlintStd::floor(_wz * 2.f) * 0.5f;
+                        _h = FlintStd::lerp(heights.Evaluate(_wx, _a), heights.Evaluate(_wx, _a + 0.5f), (_wz - _a) * 2.f);
                     }
                     else if (j == 0 || j == _cells)
                     {
-                        const float _a = std::floor(_wx * 2.f) * 0.5f;
-                        _h = std::lerp(heights.Evaluate(_a, _wz), heights.Evaluate(_a + 0.5f, _wz), (_wx - _a) * 2.f);
+                        const float _a = FlintStd::floor(_wx * 2.f) * 0.5f;
+                        _h = FlintStd::lerp(heights.Evaluate(_a, _wz), heights.Evaluate(_a + 0.5f, _wz), (_wx - _a) * 2.f);
                     }
 
                     const float _dx = heights.Evaluate(_wx + 0.05f, _wz) - heights.Evaluate(_wx - 0.05f, _wz);
@@ -86,11 +91,11 @@ namespace FlintEngine::Presentation
             return _page;
         }
 
-        std::vector<Color32> LoadTexture(ui4 id, ui4 level, const Runtime::SceneProgram::Callback& shade)
+        FlintEngine::List<Color32> LoadTexture(ui4 id, ui4 level, const Runtime::SceneProgram::Callback& shade)
         {
             const ui4 _side = 32u << level;
             const auto _center = Center(id);
-            std::vector<Color32> _pixels;
+            FlintEngine::List<Color32> _pixels;
             _pixels.reserve(_side * _side);
 
             for (ui4 y = 0; y < _side; ++y)
@@ -101,7 +106,7 @@ namespace FlintEngine::Presentation
                     const float _z = _center.Z + ((y + 0.5f) / _side - 0.5f) * width;
                     const sf4 _inputs[]{ _z, static_cast<sf4>(level) };
                     const auto _value = shade ? shade(_x, { _inputs }) : 255.f;
-                    const auto _shade = static_cast<ui1>(std::clamp(_value, 0.f, 255.f));
+                    const auto _shade = static_cast<ui1>(FlintStd::clamp(_value, 0.f, 255.f));
                     _pixels.emplace_back(_shade, _shade, _shade, 255);
                 }
             }
@@ -137,7 +142,7 @@ namespace FlintEngine::Presentation
                 _cluster.texture.push_back({ 32u << level, 32u << level });
             }
 
-            _source.clusters.push_back(std::move(_cluster));
+            _source.clusters.push_back(FlintStd::move(_cluster));
         }
 
         return _source;

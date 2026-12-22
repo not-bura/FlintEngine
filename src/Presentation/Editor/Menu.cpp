@@ -1,3 +1,11 @@
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Memory.h"
+#include "Domain/Std/Text.h"
+#include "Domain/Std/Values.h"
+
 #include "Menu.h"
 #include <algorithm>
 #include <stdexcept>
@@ -16,7 +24,7 @@ namespace FlintEngine::Editor
                 {
                     continue;
                 }
-                const auto* _id = std::get_if<StringId>(&_property.value);
+                const auto* _id = FlintStd::get_if<StringId>(&_property.value);
                 if (!_id)
                 {
                     break;
@@ -40,9 +48,9 @@ namespace FlintEngine::Editor
                         }
                     }
                 }
-                throw std::runtime_error("Unknown menu command: " + std::string(_name));
+                throw FlintStd::runtime_error(("Unknown menu command: " + FlintStd::string(_name)).c_str());
             }
-            throw std::runtime_error("Expected command string on menuitem");
+            throw FlintStd::runtime_error("Expected command string on menuitem");
         }
 
         bool IsBranch(Action action)
@@ -70,12 +78,12 @@ namespace FlintEngine::Editor
             {
                 if (m_menus.empty() || m_menus.back().index != _node.parent || !_node.text.value)
                 {
-                    throw std::runtime_error("Expected titled menuitem under menu");
+                    throw FlintStd::runtime_error("Expected titled menuitem under menu");
                 }
                 auto& _items = m_menus.back().items;
                 UTF8Text _id;
                 const auto _command = ResolveCommand(commands, source, _node, _id);
-                _items.push_back({ { i }, _node.text, _command, std::move(_id) });
+                _items.push_back({ { i }, _node.text, _command, FlintStd::move(_id) });
                 // NOTE: Popup items belong to a separate window.
                 tree.Resolve(tree.Handle({ i }))->placement = Rect{};
             }
@@ -84,28 +92,28 @@ namespace FlintEngine::Editor
                 m_panelKeys.push_back({ { i },
                                         _node.text,
                                         { Action::ShowPanel, { i } },
-                                        UTF8Text("show-" + std::string(source.Get(_node.id))) });
+                                        UTF8Text("show-" + FlintStd::string(source.Get(_node.id))) });
             }
         }
         // NOTE: Preserve existing show-* shortcut bindings when panels move into the dynamic Window menu.
-        std::erase_if(m_panelKeys,
+        FlintStd::erase_if(m_panelKeys,
                       [&](const MenuItem& panel)
                       {
-                          return std::ranges::any_of(
+                          return FlintStd::ranges::any_of(
                               m_menus, [&](const Menu& menu)
-                              { return std::ranges::find(menu.items, panel.id, &MenuItem::id) != menu.items.end(); });
+                              { return FlintStd::ranges::find(menu.items, panel.id, &MenuItem::id) != menu.items.end(); });
                       });
     }
 
     void MenuBar::Arrange(Tree& tree, Rect bounds, bool undo, bool redo)
     {
         m_itemHeight = tree.StyleOf("popupItem").PixelHeight(ItemHeight);
-        const auto _width = std::min(278, bounds.width);
+        const auto _width = FlintStd::min(278, bounds.width);
         for (auto& menu : m_menus)
         {
             const auto _header = tree.Bounds(menu.index);
             auto _y = _header.y + _header.height;
-            const auto _x = std::min(_header.x, bounds.x + bounds.width - _width);
+            const auto _x = FlintStd::min(_header.x, bounds.x + bounds.width - _width);
             for (auto& item : menu.items)
             {
                 item.bounds = { _x, _y, _width, m_itemHeight };
@@ -131,7 +139,7 @@ namespace FlintEngine::Editor
 
     bool MenuBar::HeaderAt(const Tree& tree, si4 x, si4 y) const
     {
-        return std::any_of(m_menus.begin(), m_menus.end(),
+        return FlintStd::any_of(m_menus.begin(), m_menus.end(),
                            [&](const Menu& menu) { return Inside(tree.Bounds(menu.index), x, y); });
     }
 
@@ -315,9 +323,9 @@ namespace FlintEngine::Editor
         }
     }
 
-    std::vector<MenuBar::Entry> MenuBar::Entries(const Definition& source) const
+    FlintEngine::List<MenuBar::Entry> MenuBar::Entries(const Definition& source) const
     {
-        std::vector<Entry> _entries;
+        FlintEngine::List<Entry> _entries;
         for (const auto& menu : m_menus)
         {
             for (const auto& item : menu.items)
@@ -342,7 +350,7 @@ namespace FlintEngine::Editor
             for (const auto& item : menu.items)
             {
                 const auto _keys = shortcuts.ActiveKeys(item.id);
-                if (!IsBranch(item.command.action) && item.enabled && std::ranges::find(_keys, key) != _keys.end())
+                if (!IsBranch(item.command.action) && item.enabled && FlintStd::ranges::find(_keys, key) != _keys.end())
                 {
                     return item.command;
                 }
@@ -351,7 +359,7 @@ namespace FlintEngine::Editor
         for (const auto& panel : m_panelKeys)
         {
             const auto _keys = shortcuts.ActiveKeys(panel.id);
-            if (std::ranges::find(_keys, key) != _keys.end())
+            if (FlintStd::ranges::find(_keys, key) != _keys.end())
             {
                 return panel.command;
             }
@@ -369,12 +377,12 @@ namespace FlintEngine::Editor
         return _style;
     }
 
-    void TabMenu::Open(const Tree& tree, Rect work, si4 x, si4 y, std::vector<UTF8Text> names, bool close, bool fold,
-                       si4 position, si4 count, std::vector<UTF8Text> list)
+    void TabMenu::Open(const Tree& tree, Rect work, si4 x, si4 y, FlintEngine::List<UTF8Text> names, bool close, bool fold,
+                       si4 position, si4 count, FlintEngine::List<UTF8Text> list)
     {
         m_row = m_child = -1;
-        m_names = std::move(names);
-        m_list = std::move(list);
+        m_names = FlintStd::move(names);
+        m_list = FlintStd::move(list);
         m_work = work;
         m_offset = 0;
         m_rows.clear();
@@ -410,18 +418,18 @@ namespace FlintEngine::Editor
         {
             m_rows.push_back({ UTF8Text("Add"), 0 });
         }
-        m_height = std::max(1, tree.StyleOf("popupItem").PixelHeight(MenuBar::ItemHeight));
-        const auto _width = std::min(190, work.width / 2);
+        m_height = FlintStd::max(1, tree.StyleOf("popupItem").PixelHeight(MenuBar::ItemHeight));
+        const auto _width = FlintStd::min(190, work.width / 2);
         const auto _right = work.x + work.width;
         const auto _bottom = work.y + work.height;
         const auto _rootHeight = static_cast<si4>(m_rows.size()) * m_height;
-        root = { std::clamp(x, work.x, _right - _width), std::clamp(y, work.y, std::max(work.y, _bottom - _rootHeight)),
+        root = { FlintStd::clamp(x, work.x, _right - _width), FlintStd::clamp(y, work.y, FlintStd::max(work.y, _bottom - _rootHeight)),
                  _width, _rootHeight };
         const auto _left = root.x + 2 * _width <= _right ? root.x + _width : root.x - _width;
-        submenu = { std::max(work.x, _left), root.y, _width, 0 };
+        submenu = { FlintStd::max(work.x, _left), root.y, _width, 0 };
     }
 
-    const std::vector<UTF8Text>& TabMenu::Children() const
+    const FlintEngine::List<UTF8Text>& TabMenu::Children() const
     {
         return Listing() ? m_list : m_names;
     }
@@ -434,19 +442,19 @@ namespace FlintEngine::Editor
         }
         m_row = row;
         m_offset = 0;
-        const auto _count = std::min(static_cast<si4>(Children().size()), std::max(1, m_work.height / m_height));
+        const auto _count = FlintStd::min(static_cast<si4>(Children().size()), FlintStd::max(1, m_work.height / m_height));
         submenu.height = _count * m_height;
-        submenu.y = std::clamp(root.y + row * m_height, m_work.y,
-                               std::max(m_work.y, m_work.y + m_work.height - submenu.height));
+        submenu.y = FlintStd::clamp(root.y + row * m_height, m_work.y,
+                               FlintStd::max(m_work.y, m_work.y + m_work.height - submenu.height));
     }
 
-    void TabMenu::OpenChild(const Tree& tree, Rect work, Rect parent, std::vector<UTF8Text> names)
+    void TabMenu::OpenChild(const Tree& tree, Rect work, Rect parent, FlintEngine::List<UTF8Text> names)
     {
-        Open(tree, work, parent.x, parent.y, std::move(names), false);
+        Open(tree, work, parent.x, parent.y, FlintStd::move(names), false);
         root = parent;
         submenu.x = parent.x + parent.width + submenu.width <= work.x + work.width
                         ? parent.x + parent.width
-                        : std::max(work.x, parent.x - submenu.width);
+                        : FlintStd::max(work.x, parent.x - submenu.width);
         FocusRow(0);
     }
 
@@ -455,7 +463,7 @@ namespace FlintEngine::Editor
         if (Expanded())
         {
             const auto _limit = static_cast<si4>(Children().size()) - submenu.height / m_height;
-            m_offset = std::clamp(m_offset + delta, 0, _limit);
+            m_offset = FlintStd::clamp(m_offset + delta, 0, _limit);
         }
     }
 
@@ -489,7 +497,7 @@ namespace FlintEngine::Editor
         {
             const auto _count = static_cast<si4>(Children().size());
             m_child = (m_child + _count + vertical) % _count;
-            m_offset = std::clamp(m_offset, m_child - submenu.height / m_height + 1, m_child);
+            m_offset = FlintStd::clamp(m_offset, m_child - submenu.height / m_height + 1, m_child);
         }
         else if (vertical && !m_rows.empty())
         {
@@ -518,17 +526,17 @@ namespace FlintEngine::Editor
             const bool _hover = child ? i + m_offset == m_child : i == m_row;
             const auto& _label = child ? Children()[i + m_offset] : m_rows[i].label;
             const Rect _row{ 0, i * m_height, _width, m_height };
-            buffer.Add(_row, _style, std::make_shared<const UTF8Text>(_label), _hover);
+            buffer.Add(_row, _style, FlintStd::make_shared<const UTF8Text>(_label), _hover);
             if (!child && (m_rows[i].command == 0 || m_rows[i].command == List))
             {
-                buffer.Add({ _width - 32, _row.y, 32, m_height }, _style, std::make_shared<const UTF8Text>("▶"),
+                buffer.Add({ _width - 32, _row.y, 32, m_height }, _style, FlintStd::make_shared<const UTF8Text>("▶"),
                            _hover);
             }
         }
         if (child && static_cast<si4>(Children().size()) > _count)
         {
             const auto _total = static_cast<si4>(Children().size());
-            const auto _height = std::max(8, submenu.height * _count / _total);
+            const auto _height = FlintStd::max(8, submenu.height * _count / _total);
             const auto _y = (submenu.height - _height) * m_offset / (_total - _count);
             buffer.Add({ _width - 3, _y, 3, _height }, tree.StyleOf("dockAccent"));
         }
@@ -553,19 +561,19 @@ namespace FlintEngine::Editor
             if (IsBranch(item.command.action))
             {
                 _label.width -= 36;
-                buffer.Add({ _label.width, _y, 36, m_itemHeight }, _style, std::make_shared<const UTF8Text>("▶"),
+                buffer.Add({ _label.width, _y, 36, m_itemHeight }, _style, FlintStd::make_shared<const UTF8Text>("▶"),
                            _hover);
             }
             else if (!_keys.empty())
             {
                 _label.width /= 2;
                 const Rect _key{ _label.width, _y, _row.width - _label.width, m_itemHeight };
-                auto _hint = std::string(_keys.front().View());
+                auto _hint = FlintStd::string(_keys.front().View());
                 if (_keys.size() > 1)
                 {
-                    _hint += "  +" + std::to_string(_keys.size() - 1);
+                    _hint += "  +" + FlintStd::to_string(_keys.size() - 1);
                 }
-                buffer.Add(_key, _style, std::make_shared<const UTF8Text>(std::move(_hint)), _hover);
+                buffer.Add(_key, _style, FlintStd::make_shared<const UTF8Text>(FlintStd::move(_hint)), _hover);
             }
             buffer.Add(_label, _style, item.title, _hover);
             _y += m_itemHeight;

@@ -1,3 +1,7 @@
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Memory.h"
+#include "Domain/Std/Text.h"
+
 #include "Player.h"
 #include "PlayerScene.h"
 #include "PlayerShaders.h"
@@ -15,7 +19,7 @@ namespace FlintEngine
             const auto _proc = wglGetProcAddress(name);
             if (!_proc || reinterpret_cast<uintptr_t>(_proc) <= 3 || reinterpret_cast<intptr_t>(_proc) == -1)
             {
-                throw std::runtime_error(std::string("OpenGL 4.5 required: ") + name);
+                throw FlintStd::runtime_error((FlintStd::string("OpenGL 4.5 required: ") + name).c_str());
             }
             return reinterpret_cast<Function*>(_proc);
         }
@@ -44,12 +48,12 @@ namespace FlintEngine
                 const auto _index = ChoosePixelFormat(dc, &_format);
                 if (!_index || !SetPixelFormat(dc, _index, &_format))
                 {
-                    throw std::runtime_error("No OpenGL window pixel format");
+                    throw FlintStd::runtime_error("No OpenGL window pixel format");
                 }
                 context = wglCreateContext(dc);
                 if (!context || !wglMakeCurrent(dc, context))
                 {
-                    throw std::runtime_error("Cannot initialize OpenGL");
+                    throw FlintStd::runtime_error("Cannot initialize OpenGL");
                 }
                 const auto _create = Load<HGLRC(HDC, HGLRC, const int*)>("wglCreateContextAttribsARB");
                 // WGL_CONTEXT_MAJOR_VERSION_ARB, MINOR_VERSION and CORE_PROFILE_BIT.
@@ -57,14 +61,14 @@ namespace FlintEngine
                 const auto _core = _create(dc, nullptr, _attributes);
                 if (!_core)
                 {
-                    throw std::runtime_error("OpenGL 4.5 core profile unavailable");
+                    throw FlintStd::runtime_error("OpenGL 4.5 core profile unavailable");
                 }
                 wglMakeCurrent(nullptr, nullptr);
                 wglDeleteContext(context);
                 context = _core;
                 if (!wglMakeCurrent(dc, context))
                 {
-                    throw std::runtime_error("Cannot activate OpenGL 4.5");
+                    throw FlintStd::runtime_error("Cannot activate OpenGL 4.5");
                 }
             }
 
@@ -90,7 +94,7 @@ namespace FlintEngine
             {
                 char _log[2048]{};
                 Load<void(GLuint, GLsizei, GLsizei*, char*)>("glGetShaderInfoLog")(_shader, sizeof(_log), nullptr, _log);
-                throw std::runtime_error(_log);
+                throw FlintStd::runtime_error(_log);
             }
             return _shader;
         }
@@ -108,7 +112,7 @@ namespace FlintEngine
             {
                 char _log[2048]{};
                 Load<void(GLuint, GLsizei, GLsizei*, char*)>("glGetProgramInfoLog")(_program, sizeof(_log), nullptr, _log);
-                throw std::runtime_error(_log);
+                throw FlintStd::runtime_error(_log);
             }
             return _program;
         }
@@ -171,7 +175,7 @@ namespace FlintEngine
                 Draw(m_mesh, frame.mesh);
                 if (glGetError() != GL_NO_ERROR || !SwapBuffers(m_surface.dc))
                 {
-                    throw std::runtime_error("OpenGL frame failed");
+                    throw FlintStd::runtime_error("OpenGL frame failed");
                 }
             }
         };
@@ -179,7 +183,7 @@ namespace FlintEngine
 
     PlayerRenderer CreatePlayerRenderer(HWND handle)
     {
-        return [_player = std::make_shared<OpenGLPlayer>(handle)](const PlayerFrame& frame, si4 width, si4 height)
+        return [_player = FlintStd::make_shared<OpenGLPlayer>(handle)](const PlayerFrame& frame, si4 width, si4 height)
         {
             _player->Present(frame, width, height);
         };

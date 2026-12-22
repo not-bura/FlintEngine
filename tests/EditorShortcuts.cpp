@@ -1,3 +1,8 @@
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Text.h"
+#include "Domain/Std/Values.h"
+
 #include "Layout.h"
 #include "WorkspaceFile.h"
 #include "ShortcutPanel.h"
@@ -11,7 +16,7 @@ namespace
     class MemoryFiles final : public ProjectStorage
     {
     private:
-        std::map<UTF8Text, UTF8Text> m_files;
+        FlintStd::map<UTF8Text, UTF8Text> m_files;
 
     public:
         bool readOnly = false;
@@ -30,19 +35,19 @@ namespace
         {
             if (readOnly)
             {
-                throw std::runtime_error("Read-only");
+                throw FlintStd::runtime_error("Read-only");
             }
             m_files.insert_or_assign(path.ToUTF8(), data);
         }
 
         void Archive(const Path&) override
         {
-            throw std::logic_error("Unexpected archive");
+            throw FlintStd::logic_error("Unexpected archive");
         }
 
         void Clear(const Path&) override
         {
-            throw std::logic_error("Unexpected removal");
+            throw FlintStd::logic_error("Unexpected removal");
         }
     };
 }
@@ -105,7 +110,7 @@ int main()
         return 7;
     }
     _next.Assign(Project, _open, UTF8Text("F2"));
-    _next.Assign(Project, _save, std::nullopt);
+    _next.Assign(Project, _save, FlintStd::nullopt);
     if (!_next.ActiveKeys(_save).empty() || _next.ActiveKeys(_open).empty())
     {
         return 8;
@@ -115,7 +120,7 @@ int main()
         _next.Assign(Project, _save, UTF8Text("F2"));
         return 9;
     }
-    catch (const std::runtime_error&)
+    catch (const FlintStd::runtime_error&)
     {
     }
     SceneSession _session;
@@ -148,7 +153,7 @@ int main()
             Shortcuts(_storage).Initialize(_bindings, _editor);
             return 33;
         }
-        catch (const std::runtime_error&)
+        catch (const FlintStd::runtime_error&)
         {
         }
     }
@@ -159,7 +164,7 @@ int main()
         Shortcuts(_storage).Initialize(_bindings, _editor);
         return 34;
     }
-    catch (const std::runtime_error&)
+    catch (const FlintStd::runtime_error&)
     {
     }
     _storage.Write(_stateFile, UTF8Text("FlintShortcutUser 0.1.0\n"), true);
@@ -168,8 +173,8 @@ int main()
     const UTF8Text _triple("Ctrl+Alt+Shift+K"), _original("Ctrl+S");
     _multi.EditKey(Personal, _save, 1, _triple);
     const auto _delta = _storage.Read(_bindings);
-    if (!_delta.View().starts_with("FlintShortcuts 0.1.0\n") || _delta.View().find("Ctrl+S") != std::string_view::npos ||
-        _delta.View().find("add save-project Ctrl+Alt+Shift+K") == std::string_view::npos)
+    if (!_delta.View().starts_with("FlintShortcuts 0.1.0\n") || _delta.View().find("Ctrl+S") != FlintStd::string_view::npos ||
+        _delta.View().find("add save-project Ctrl+Alt+Shift+K") == FlintStd::string_view::npos)
     {
         return 28;
     }
@@ -187,7 +192,7 @@ int main()
         return 16;
     }
     _restored.ToggleKey(Personal, _save, _original);
-    _restored.EditKey(Personal, _save, 1, std::nullopt);
+    _restored.EditKey(Personal, _save, 1, FlintStd::nullopt);
     if (_restored.ActiveKeys(_save) != Shortcuts::Keys{ _original })
     {
         return 17;
@@ -317,7 +322,7 @@ int main()
         _next.Toggle(Default);
         return 13;
     }
-    catch (const std::runtime_error&)
+    catch (const FlintStd::runtime_error&)
     {
     }
     return _next.Enabled(Default) ? 0 : 14;

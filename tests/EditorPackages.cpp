@@ -1,3 +1,8 @@
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Filesystem.h"
+#include "Domain/Std/Streams.h"
+#include "Domain/Std/Text.h"
+
 #include "PackageRemoval.h"
 #include <fstream>
 #include <iostream>
@@ -5,14 +10,14 @@
 
 namespace
 {
-    namespace fs = std::filesystem;
+    namespace fs = FlintStd::filesystem;
     using FlintEngine::Editor::PackageStore;
 
     void Check(bool value)
     {
         if (!value)
         {
-            throw std::runtime_error("Package assertion failed");
+            throw FlintStd::runtime_error("Package assertion failed");
         }
     }
 
@@ -25,8 +30,8 @@ namespace
         {
             const auto _dir = base / id / version;
             fs::create_directories(_dir / "Runtime");
-            std::ofstream(_dir / "Runtime" / "Tool.fscript") << "export fn Tool(n: float) -> float { return n; }";
-            std::ofstream(_dir / "package.json") << "{\"name\":\"" << id << "\",\"version\":\"" << version
+            FlintStd::ofstream(_dir / "Runtime" / "Tool.fscript") << "export fn Tool(n: float) -> float { return n; }";
+            FlintStd::ofstream(_dir / "package.json") << "{\"name\":\"" << id << "\",\"version\":\"" << version
                                                 << "\",\"dependencies\":{" << dependencies << "}}";
             _store.Import(_dir / "package.json");
         };
@@ -49,7 +54,7 @@ namespace
             {
                 _store.Change(*_store.Find(id), false);
             }
-            catch (const std::runtime_error&)
+            catch (const FlintStd::runtime_error&)
             {
                 _failed = true;
             }
@@ -64,7 +69,7 @@ namespace
         const auto _layout = PackageRemoval::Arrange(_area);
         const PackageRemoval _request{ HWND_MESSAGE, _store.root, "feature", "1.0.0" };
         auto _dialog = _request;
-        std::string _status;
+        FlintStd::string _status;
         FlintEngine::UI::DrawCommandBuffer _buffer;
         _dialog.Emit(_buffer, _area);
         Check(_buffer.Count() != 0);
@@ -86,13 +91,13 @@ namespace
         _dialog = _request;
         _dialog.Handle(_store, _area, WM_LBUTTONDOWN, 0, _layout.remove.x, _layout.remove.y, _status);
         Check(_store.resolved.empty() && _store.direct.empty());
-        std::ofstream(base / "old.fscript") << "legacy";
+        FlintStd::ofstream(base / "old.fscript") << "legacy";
         const auto _old = _store.Import(base / "old.fscript");
         _store.Change(_old, false);
         Check(_store.resolved.contains(_old.id));
         _store.Change(*_store.Find(_old.id), true);
         Check(!fs::exists(_store.root / "old.fscript"));
-        std::ofstream(_manifest) << "invalid";
+        FlintStd::ofstream(_manifest) << "invalid";
         _store.Load();
         Check(_store.blocked && PackageStore::Read(_manifest) == "invalid");
     }
@@ -100,7 +105,7 @@ namespace
 
 int main()
 {
-    const auto _base = fs::temp_directory_path() / ("flint-packages-" + std::to_string(GetCurrentProcessId()));
+    const auto _base = fs::temp_directory_path() / FlintStd::NativeString("flint-packages-" + FlintStd::to_string(GetCurrentProcessId()));
     if (!fs::create_directory(_base))
     {
         return 2;
@@ -111,9 +116,9 @@ int main()
         fs::remove_all(_base);
         return 0;
     }
-    catch (const std::exception& error)
+    catch (const FlintStd::exception& error)
     {
-        std::cerr << error.what() << '\n';
+        FlintStd::cerr << error.what() << '\n';
         return 1;
     }
     catch (...)

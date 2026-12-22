@@ -1,3 +1,12 @@
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Format.h"
+#include "Domain/Std/Memory.h"
+#include "Domain/Std/Text.h"
+#include "Domain/Std/Values.h"
+
 #include "ShortcutPanel.h"
 #include <algorithm>
 #include <format>
@@ -24,14 +33,14 @@ namespace FlintEngine::Editor
                 , switchWidth(tree.StyleOf("shortcutLayer").PixelWidth(42))
                 , checkWidth(tree.StyleOf("shortcutKey").PixelWidth(36))
                 , compact(rows.width < 800)
-                , left(std::min(tree.StyleOf("shortcutRow").PixelWidth(164), rows.width / (compact ? 3 : 5)))
-                , width(std::max(1, (rows.width - left) / (compact ? 1 : 4)))
-                , headerWidth(std::max(1, compact ? header.width / 4 : (header.width - left) / 4))
+                , left(FlintStd::min(tree.StyleOf("shortcutRow").PixelWidth(164), rows.width / (compact ? 3 : 5)))
+                , width(FlintStd::max(1, (rows.width - left) / (compact ? 1 : 4)))
+                , headerWidth(FlintStd::max(1, compact ? header.width / 4 : (header.width - left) / 4))
                 , capacity(rows.height / height)
             {
                 if (capacity && count > static_cast<size>(capacity) && rows.width > ScrollBar::Width)
                 {
-                    width = std::max(1, (rows.width - left - ScrollBar::Width) / (compact ? 1 : 4));
+                    width = FlintStd::max(1, (rows.width - left - ScrollBar::Width) / (compact ? 1 : 4));
                 }
             }
         };
@@ -75,7 +84,7 @@ namespace FlintEngine::Editor
             {
                 if (const auto* _keys = m_keys.Get(layer, m_entries[i].id))
                 {
-                    _count = std::max(_count, _keys->size());
+                    _count = FlintStd::max(_count, _keys->size());
                 }
             }
             for (size j = 0; j < _count; ++j)
@@ -104,8 +113,8 @@ namespace FlintEngine::Editor
             return false;
         }
         Cancel();
-        m_first = std::clamp(m_first + delta, 0,
-                             std::max(0, static_cast<si4>(m_rows.size()) - Grid(tree, m_rows.size()).capacity));
+        m_first = FlintStd::clamp(m_first + delta, 0,
+                             FlintStd::max(0, static_cast<si4>(m_rows.size()) - Grid(tree, m_rows.size()).capacity));
         return true;
     }
 
@@ -121,7 +130,7 @@ namespace FlintEngine::Editor
         {
             Click(tree, _bounds, x - _bounds.x, y - _bounds.y, right);
         }
-        catch (const std::exception& error)
+        catch (const FlintStd::exception& error)
         {
             m_status = UTF8Text(error.what());
         }
@@ -212,7 +221,7 @@ namespace FlintEngine::Editor
             }
             else if (remove)
             {
-                m_keys.EditKey(_cell.layer, _id, _cell.index, std::nullopt);
+                m_keys.EditKey(_cell.layer, _id, _cell.index, FlintStd::nullopt);
             }
             else if (!key.Empty())
             {
@@ -227,13 +236,13 @@ namespace FlintEngine::Editor
             Rebuild();
             m_status = UTF8Text("Saved");
         }
-        catch (const std::exception& error)
+        catch (const FlintStd::exception& error)
         {
             m_status = UTF8Text(error.what());
         }
     }
 
-    void ShortcutPanel::Emit(DrawCommandBuffer& buffer, const Tree& tree, std::vector<ScrollBar>* bars)
+    void ShortcutPanel::Emit(DrawCommandBuffer& buffer, const Tree& tree, FlintEngine::List<ScrollBar>* bars)
     {
         const auto _b = Bounds(tree);
         const Grid _grid(tree, m_rows.size());
@@ -247,7 +256,7 @@ namespace FlintEngine::Editor
         const auto _text = _rows.color, _dim = _rowStyle.color, _accent = _header.color;
         const auto _base = _rows.background, _bar = _header.background,
                    _active = tree.StyleOf("shortcutKey").background;
-        const auto _cell = [&](si4 x, si4 y, si4 w, si4 h, Color32 bg, Color32 fg, std::string label)
+        const auto _cell = [&](si4 x, si4 y, si4 w, si4 h, Color32 bg, Color32 fg, FlintStd::string label)
         {
             if (w <= 1 || h <= 1 || x < 0 || x + w > _b.width || y + h > _b.height)
             {
@@ -258,7 +267,7 @@ namespace FlintEngine::Editor
             _style.background = bg;
             _style.color = fg;
             buffer.Add(_rect, _style,
-                       label.empty() ? Text{} : Text{ std::make_shared<const UTF8Text>(std::move(label)) });
+                       label.empty() ? Text{} : Text{ FlintStd::make_shared<const UTF8Text>(FlintStd::move(label)) });
         };
         if (!_grid.compact)
         {
@@ -272,12 +281,12 @@ namespace FlintEngine::Editor
             const auto _state = !m_keys.Available(layer) ? "—" : m_keys.Enabled(layer) ? "On" : "Off";
             _cell(_x, _grid.header.y - _b.y, _grid.headerWidth, _grid.header.height,
                   _grid.compact && layer == m_column ? _active : _bar, m_keys.Enabled(layer) ? _accent : _dim,
-                  std::format("{}  {}", _names[_i], _state));
+                  FlintStd::format("{}  {}", _names[_i], _state));
         }
         const auto _count = static_cast<si4>(m_rows.size());
-        m_first = std::clamp(m_first, 0, std::max(0, _count - _grid.capacity));
+        m_first = FlintStd::clamp(m_first, 0, FlintStd::max(0, _count - _grid.capacity));
         ScrollBar::Emit(buffer, tree, bars, _grid.rows, _grid.capacity, m_rows.size(), m_first);
-        for (si4 i = m_first; i < std::min(_count, m_first + _grid.capacity); ++i)
+        for (si4 i = m_first; i < FlintStd::min(_count, m_first + _grid.capacity); ++i)
         {
             const auto& _row = m_rows[i];
             const auto& _entry = m_entries[_row.entry];
@@ -285,7 +294,7 @@ namespace FlintEngine::Editor
             const auto _y = _grid.rows.y - _b.y + (i - m_first) * _grid.height;
             const auto _bg = _row.entry % 2 ? _base : _rowStyle.background;
             _cell(0, _y, _grid.left, _grid.height, _bg, _text,
-                  !_row.index || i == m_first ? std::string(_entry.title.View()) : "");
+                  !_row.index || i == m_first ? FlintStd::string(_entry.title.View()) : "");
             const auto _effective = m_keys.ActiveLayer(_id);
             for (auto layer : Shortcuts::Layers)
             {
@@ -323,7 +332,7 @@ namespace FlintEngine::Editor
                     const auto _prefix = _conflict ? "!  " : "";
                     _cell(_x + _grid.checkWidth, _y, _width - _grid.checkWidth, _grid.height, _color,
                           _selected && !_muted ? _text : _dim,
-                          _editing ? "Press keys..." : _prefix + std::string(_key.View()));
+                          _editing ? "Press keys..." : _prefix + FlintStd::string(_key.View()));
                 }
                 else if (!_row.index)
                 {
@@ -349,7 +358,7 @@ namespace FlintEngine::Editor
                     ? (_grid.compact
                            ? "Select a layer   ·   Right-click to toggle"
                            : "First switch: command     ·     Second: key     ·     +  Add     ·     Click key to edit")
-                    : std::string(m_status.View()));
+                    : FlintStd::string(m_status.View()));
         }
     }
 }

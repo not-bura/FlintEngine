@@ -1,4 +1,6 @@
 #pragma once
+#include "Domain/Std/Containers.h"
+
 #include "Domain/Graphics/MaskVertex.h"
 #include "Domain/Math/Matrix3x3.h"
 #include "Domain/Type.h"
@@ -17,8 +19,8 @@ namespace FlintEngine
     {
     private:
         friend class RenderContext;
-        std::vector<Vertex2D> m_vertices;
-        std::vector<ui4> m_indices;
+        FlintEngine::List<Vertex2D> m_vertices;
+        FlintEngine::List<ui4> m_indices;
 
         Matrix3x3 m_transform;
         bool m_transformed = false;
@@ -31,11 +33,11 @@ namespace FlintEngine
         void Quad(Point2D a, Point2D b, Point2D c, Point2D d, Color01 color);
 
     public:
-        std::span<const Vertex2D> Vertices() const noexcept
+        FlintStd::span<const Vertex2D> Vertices() const noexcept
         {
             return m_vertices;
         }
-        std::span<const ui4> Indices() const noexcept
+        FlintStd::span<const ui4> Indices() const noexcept
         {
             return m_indices;
         }

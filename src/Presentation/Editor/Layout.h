@@ -1,4 +1,9 @@
 #pragma once
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Memory.h"
+#include "Domain/Std/Text.h"
+#include "Domain/Std/Values.h"
+
 #include "Docking.h"
 #include "HistoryPanel.h"
 #include "Domain/IO/Path.h"
@@ -23,7 +28,7 @@ namespace FlintEngine::Editor
             UI::ElementHandle button;
             Vector3 Transform::* group;
             sf4 Vector3::* axis;
-            char name;
+            UTF8Char name;
             sf4 step;
         };
         SceneSession* m_session;
@@ -31,7 +36,7 @@ namespace FlintEngine::Editor
         {
             return *m_session;
         }
-        std::shared_ptr<const UI::Definition> m_source;
+        FlintStd::shared_ptr<const UI::Definition> m_source;
         UI::ElementHandle m_createScene;
         enum class PlaybackState
         {
@@ -45,14 +50,14 @@ namespace FlintEngine::Editor
         void Playback(PlaybackCommand command);
         void EmitPlayback(UI::DrawCommandBuffer& buffer);
         bool m_dirty = false;
-        std::map<ui4, std::unique_ptr<Workspace>> m_copies;
+        FlintStd::map<ui4, FlintStd::unique_ptr<Workspace>> m_copies;
         void EmitContent(UI::DrawCommandBuffer& buffer, ShortcutPanel* shortcuts);
-        std::vector<Field> m_fields;
+        FlintEngine::List<Field> m_fields;
         UI::ElementHandle m_undo, m_redo, m_reset;
         UI::ElementHandle m_editing;
         UTF8Text m_input, m_draft;
         UI::ElementHandle m_command;
-        std::deque<UTF8Text> m_commands;
+        FlintStd::deque<UTF8Text> m_commands;
         size m_recall = 0;
         bool m_replace = false;
         UI::ElementHandle m_selection, m_component;
@@ -60,18 +65,18 @@ namespace FlintEngine::Editor
         const CustomProperty* m_property = nullptr;
         size m_propertyIndex = 0;
         void RefreshProperties();
-        void RunEdit(std::string_view line);
+        void RunEdit(FlintStd::string_view line);
 
     public:
-        std::function<void(PlaybackCommand)> onPlayback;
+        FlintStd::function<void(PlaybackCommand)> onPlayback;
         UI::ElementHandle playbackHover, playbackPressed;
         UI::ElementHandle PlaybackAt(si4 x, si4 y);
         void StopPlayback();
         void UseSession(SceneSession& scene);
         void SetProject(const Path& path, bool dirty);
         void Refresh();
-        std::shared_ptr<const Commands> catalog;
-        std::shared_ptr<Panels> panels;
+        FlintStd::shared_ptr<const Commands> catalog;
+        FlintStd::shared_ptr<Panels> panels;
         UI::Tree tree;
         bool Editing() const
         {
@@ -92,9 +97,9 @@ namespace FlintEngine::Editor
         void Execute(Command command);
         UI::Rect ViewportBounds(UI::Index panel, bool game) const;
         HistoryPanel history;
-        std::vector<ScrollBar> scrollBars;
-        explicit Workspace(std::shared_ptr<const UI::Definition> source, SceneSession& session,
-                           std::shared_ptr<Panels> shared = {}, std::shared_ptr<const Commands> commands = {});
+        FlintEngine::List<ScrollBar> scrollBars;
+        explicit Workspace(FlintStd::shared_ptr<const UI::Definition> source, SceneSession& session,
+                           FlintStd::shared_ptr<Panels> shared = {}, FlintStd::shared_ptr<const Commands> commands = {});
         void Activate(UI::ElementHandle handle, bool decrease = false);
         void Emit(UI::DrawCommandBuffer& buffer, ShortcutPanel* shortcuts = nullptr);
         void Undo();

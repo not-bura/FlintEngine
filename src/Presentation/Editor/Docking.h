@@ -1,4 +1,7 @@
 #pragma once
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Values.h"
+
 #include "Presentation/UI/UI.h"
 #include <optional>
 
@@ -17,8 +20,8 @@ namespace FlintEngine::Editor
         };
         struct Node
         {
-            std::vector<Node> children;
-            std::vector<UI::Index> tabs;
+            FlintEngine::List<Node> children;
+            FlintEngine::List<UI::Index> tabs;
             UI::Index active;
             UI::Index scrollAnchor;
             si4 scrollOffset = 0;
@@ -66,19 +69,19 @@ namespace FlintEngine::Editor
 
         UI::Index m_host, m_drag;
         bool m_floating = false;
-        std::vector<UI::Index> m_panels;
-        std::vector<UI::Index> m_detached;
-        std::vector<si4> m_titleWidths;
-        std::map<ui4, UI::Rect> m_copies;
+        FlintEngine::List<UI::Index> m_panels;
+        FlintEngine::List<UI::Index> m_detached;
+        FlintEngine::List<si4> m_titleWidths;
+        FlintStd::map<ui4, UI::Rect> m_copies;
         Node m_root, m_initial;
-        std::vector<Tab> m_headers;
-        std::vector<ScrollButton> m_scrollButtons;
-        std::vector<UI::Rect> m_backgrounds;
+        FlintEngine::List<Tab> m_headers;
+        FlintEngine::List<ScrollButton> m_scrollButtons;
+        FlintEngine::List<UI::Rect> m_backgrounds;
         Node* m_resize = nullptr;
         sf4 m_original = 0;
         si4 m_originalSide = -1;
         si4 m_x = 0, m_y = 0;
-        std::optional<Drop> m_drop;
+        FlintStd::optional<Drop> m_drop;
 
         Node Build(const UI::Definition& source, UI::Tree& tree, UI::Index index, ui4 depth);
         bool Detached(UI::Index panel) const;
@@ -123,16 +126,16 @@ namespace FlintEngine::Editor
         UI::Index TypeOf(UI::Index panel) const;
         UI::Index NextInstance(UI::Index panel) const;
         UI::Rect ContentBounds(const UI::Tree& tree, UI::Index panel) const;
-        std::vector<UI::Index> Tabs(UI::Index panel);
+        FlintEngine::List<UI::Index> Tabs(UI::Index panel);
         void MoveTab(UI::Index panel, si4 position);
         bool CanDisableFold(UI::Index panel);
         void DisableFold(UI::Index panel, si4 x, si4 y);
-        const std::vector<UI::Index>& AllPanels() const
+        const FlintEngine::List<UI::Index>& AllPanels() const
         {
             return m_panels;
         }
-        std::vector<UI::Index> AttachedCopies() const;
-        std::vector<UI::Index> Panels() const;
+        FlintEngine::List<UI::Index> AttachedCopies() const;
+        FlintEngine::List<UI::Index> Panels() const;
         bool Begin(si4 x, si4 y);
         UI::Index Dragged() const;
         bool Detach(UI::Index panel);
@@ -148,7 +151,7 @@ namespace FlintEngine::Editor
         void Move(si4 x, si4 y);
         void End(bool cancel);
         bool Busy() const;
-        std::optional<bool> HorizontalDivider(si4 x, si4 y);
+        FlintStd::optional<bool> HorizontalDivider(si4 x, si4 y);
         void Reset();
     };
 }

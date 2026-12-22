@@ -1,4 +1,10 @@
 #pragma once
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Filesystem.h"
+#include "Domain/Std/Memory.h"
+#include "Domain/Std/Text.h"
+#include "Domain/Std/Values.h"
+
 #include "Domain/Type.h"
 #include "NativeApi.h"
 #include <filesystem>
@@ -43,18 +49,18 @@ namespace FlintEngine::Script
     };
     struct Context
     {
-        std::span<const sf4> inputs{};
-        std::span<sf4> outputs{};
-        std::span<const ui1> keys{};
-        std::string_view entity{};
-        std::span<const std::string_view> components{};
+        FlintStd::span<const sf4> inputs{};
+        FlintStd::span<sf4> outputs{};
+        FlintStd::span<const ui1> keys{};
+        FlintStd::string_view entity{};
+        FlintStd::span<const FlintStd::string_view> components{};
         struct Field
         {
-            std::string_view type, key;
+            FlintStd::string_view type, key;
             sf4 value;
         };
-        std::span<Field> fields{};
-        sf4 Named(Op op, std::string_view name, sf4 value) const;
+        FlintStd::span<Field> fields{};
+        sf4 Named(Op op, FlintStd::string_view name, sf4 value) const;
         sf4 Apply(Op op, sf4 index, sf4 value) const;
     };
     struct ContextSize
@@ -96,28 +102,28 @@ namespace FlintEngine::Script
     private:
         sf4 (*m_native)(sf4, const Context&, ui4&, ui4) = nullptr;
         ContextSize m_required;
-        std::vector<Instruction> m_body;
-        std::vector<std::string> m_names;
-        std::vector<std::shared_ptr<const Function>> m_calls;
+        FlintEngine::List<Instruction> m_body;
+        FlintEngine::List<FlintStd::string> m_names;
+        FlintEngine::List<FlintStd::shared_ptr<const Function>> m_calls;
     };
     inline constexpr ui4 EntityInputs = 21;
     inline constexpr ui4 EntityOutputs = 9;
     inline constexpr ui4 MaxBindings = 256 - EntityInputs;
     struct ComponentBinding
     {
-        std::string type, key;
+        FlintStd::string type, key;
     };
     class Assembly
     {
     public:
-        static void Package(const std::filesystem::path& path, const std::filesystem::path& destination);
+        static void Package(const FlintStd::filesystem::path& path, const FlintStd::filesystem::path& destination);
         // NOTE: Defined by the generated scene translation unit linked into the Player.
         static Assembly AotGame();
-        static Assembly FromBytes(std::string bytes);
-        static Assembly Load(const std::filesystem::path& path);
-        const Function* Lookup(std::string_view name) const;
-        const Function& Find(std::string_view name) const;
-        std::span<const ComponentBinding> Bindings() const
+        static Assembly FromBytes(FlintStd::string bytes);
+        static Assembly Load(const FlintStd::filesystem::path& path);
+        const Function* Lookup(FlintStd::string_view name) const;
+        const Function& Find(FlintStd::string_view name) const;
+        FlintStd::span<const ComponentBinding> Bindings() const
         {
             return m_bindings;
         }
@@ -125,9 +131,9 @@ namespace FlintEngine::Script
     private:
         friend class Loader;
         friend class NativeEmitter;
-        std::vector<ComponentBinding> m_bindings;
-        std::map<std::string, std::shared_ptr<const Function>, std::less<>> m_exports;
+        FlintEngine::List<ComponentBinding> m_bindings;
+        FlintStd::map<FlintStd::string, FlintStd::shared_ptr<const Function>, FlintStd::less<>> m_exports;
     };
-    void EmitNative(const Assembly& assembly, const std::filesystem::path& path, bool scene = false);
+    void EmitNative(const Assembly& assembly, const FlintStd::filesystem::path& path, bool scene = false);
     sf4 Execute(const Function& code, sf4 argument, Context context = {});
 }

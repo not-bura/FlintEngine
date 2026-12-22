@@ -1,3 +1,8 @@
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Memory.h"
+#include "Domain/Std/Text.h"
+
 #include "Player.h"
 #include "PlayerScene.h"
 #include "PlayerShaders.h"
@@ -13,12 +18,12 @@ namespace FlintEngine
 
     namespace
     {
-        void Check(HRESULT value, std::source_location location = std::source_location::current())
+        void Check(HRESULT value, FlintStd::source_location location = FlintStd::source_location::current())
         {
             if (FAILED(value))
             {
-                throw std::runtime_error("Direct3D 11 error " + std::to_string(value) +
-                                         " at line " + std::to_string(location.line()));
+                throw FlintStd::runtime_error(("Direct3D 11 error " + FlintStd::to_string(value) +
+                                         " at line " + FlintStd::to_string(location.line())).c_str());
             }
         }
 
@@ -29,7 +34,7 @@ namespace FlintEngine
             ComPtr<ID3D11PixelShader> pixel;
             ComPtr<ID3D11DepthStencilState> depth;
 
-            void Create(ID3D11Device* device, std::span<const ui1> vs, std::span<const ui1> ps, bool mesh)
+            void Create(ID3D11Device* device, FlintStd::span<const ui1> vs, FlintStd::span<const ui1> ps, bool mesh)
             {
                 Check(device->CreateVertexShader(vs.data(), vs.size(), nullptr, &vertex));
                 Check(device->CreatePixelShader(ps.data(), ps.size(), nullptr, &pixel));
@@ -95,7 +100,7 @@ namespace FlintEngine
                 {
                     if (_bytes > UINT_MAX)
                     {
-                        throw std::runtime_error("Vertex batch too large");
+                        throw FlintStd::runtime_error("Vertex batch too large");
                     }
                     D3D11_BUFFER_DESC _desc{};
                     _desc.ByteWidth = static_cast<UINT>(_bytes);
@@ -107,7 +112,7 @@ namespace FlintEngine
                 }
                 D3D11_MAPPED_SUBRESOURCE _mapped{};
                 Check(m_context->Map(m_vertices.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &_mapped));
-                std::memcpy(_mapped.pData, batch.vertices.data(), _bytes);
+                FlintStd::memcpy(_mapped.pData, batch.vertices.data(), _bytes);
                 m_context->Unmap(m_vertices.Get(), 0);
                 const UINT _stride = sizeof(BatchVertex), _offset = 0;
                 m_context->IASetInputLayout(pipeline.layout.Get());
@@ -176,7 +181,7 @@ namespace FlintEngine
 
     PlayerRenderer CreatePlayerRenderer(HWND handle)
     {
-        return [_player = std::make_shared<DirectPlayer>(handle)](const PlayerFrame& frame, si4 width, si4 height)
+        return [_player = FlintStd::make_shared<DirectPlayer>(handle)](const PlayerFrame& frame, si4 width, si4 height)
         {
             _player->Present(frame, width, height);
         };

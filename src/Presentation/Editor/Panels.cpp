@@ -1,3 +1,11 @@
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Format.h"
+#include "Domain/Std/Memory.h"
+#include "Domain/Std/Text.h"
+
 #include "Commands.h"
 #include "Panels.h"
 #include <algorithm>
@@ -14,7 +22,7 @@ namespace FlintEngine::Editor
             si4 height;
             size capacity;
 
-            List(const UI::Tree& tree, std::string_view id, std::string_view row)
+            List(const UI::Tree& tree, FlintStd::string_view id, FlintStd::string_view row)
                 : bounds(tree.BoundsOf(id))
                 , style(tree.StyleOf(row))
                 , height(style.PixelHeight(24))
@@ -30,7 +38,7 @@ namespace FlintEngine::Editor
             void Clamp(size& first, size count, si4 delta = 0) const
             {
                 first = static_cast<size>(
-                    std::clamp<si8>(static_cast<si8>(first) + delta, 0, count > capacity ? count - capacity : 0));
+                    FlintStd::clamp<si8>(static_cast<si8>(first) + delta, 0, count > capacity ? count - capacity : 0));
             }
 
             void Draw(UI::DrawCommandBuffer& buffer, size row, const UTF8Text& text, bool selected = false) const
@@ -38,7 +46,7 @@ namespace FlintEngine::Editor
                 auto _rect = bounds;
                 _rect.y += static_cast<si4>(row) * height;
                 _rect.height = height;
-                buffer.Add(_rect, style, std::make_shared<const UTF8Text>(text), selected);
+                buffer.Add(_rect, style, FlintStd::make_shared<const UTF8Text>(text), selected);
             }
         };
     }
@@ -47,10 +55,10 @@ namespace FlintEngine::Editor
     {
         if (m_primary)
         {
-            m_primary->Log(std::move(message), error);
+            m_primary->Log(FlintStd::move(message), error);
             return;
         }
-        m_messages.push_front({ std::move(message), error });
+        m_messages.push_front({ FlintStd::move(message), error });
         if (m_messages.size() > 512)
         {
             m_messages.pop_back();
@@ -96,7 +104,7 @@ namespace FlintEngine::Editor
             {
                 m_files = IO::ListDirectory(folder);
             }
-            catch (const std::exception&)
+            catch (const FlintStd::exception&)
             {
                 Log(UTF8Text("Cannot read directory: ") + folder.ToUTF8(), true);
             }
@@ -149,7 +157,7 @@ namespace FlintEngine::Editor
             }
             if (_cursor < m_cursor)
             {
-                Log(UTF8Text(std::format("History    {} → {}", m_cursor, _cursor)));
+                Log(UTF8Text(FlintStd::format("History    {} → {}", m_cursor, _cursor)));
             }
             else
             {
@@ -161,13 +169,13 @@ namespace FlintEngine::Editor
                                    : _edit.operation == Op::Rename         ? "Rename"
                                    : _edit.operation == Op::ResetTransform ? "Reset Transform"
                                                                            : "Transform";
-                Log(UTF8Text(std::format("{}    {}", _verb, _edit.name.View())));
+                Log(UTF8Text(FlintStd::format("{}    {}", _verb, _edit.name.View())));
             }
             m_cursor = _cursor;
         }
     }
 
-    bool Panels::Action(std::string_view id, SceneSession& session)
+    bool Panels::Action(FlintStd::string_view id, SceneSession& session)
     {
         if (id.starts_with("shell"))
         {
@@ -225,7 +233,7 @@ namespace FlintEngine::Editor
         return true;
     }
 
-    UTF8Text Panels::Label(std::string_view id, bool dirty) const
+    UTF8Text Panels::Label(FlintStd::string_view id, bool dirty) const
     {
         if (id.starts_with("shell"))
         {
@@ -241,7 +249,7 @@ namespace FlintEngine::Editor
         }
         if (id == "logCount")
         {
-            return UTF8Text(std::format("{} messages", Messages()));
+            return UTF8Text(FlintStd::format("{} messages", Messages()));
         }
         if (m_project.Empty())
         {
@@ -255,14 +263,14 @@ namespace FlintEngine::Editor
         if (m_file)
         {
             const auto& _item = m_files[*m_file];
-            return UTF8Text(std::format("{}    {} bytes", _item.name.View(), _item.bytes));
+            return UTF8Text(FlintStd::format("{}    {} bytes", _item.name.View(), _item.bytes));
         }
-        return UTF8Text(std::format("{} items    ·    {}", m_files.size(), dirty ? "Unsaved changes" : "Saved"));
+        return UTF8Text(FlintStd::format("{} items    ·    {}", m_files.size(), dirty ? "Unsaved changes" : "Saved"));
     }
 
-    std::vector<size> Panels::Visible(const SceneSession& session) const
+    FlintEngine::List<size> Panels::Visible(const SceneSession& session) const
     {
-        std::vector<size> _visible;
+        FlintEngine::List<size> _visible;
         const auto& _objects = session.Objects();
         _visible.reserve(_objects.size());
         for (size i = 0; i < _objects.size();)
@@ -293,7 +301,7 @@ namespace FlintEngine::Editor
                 const auto _index = _visible[m_objects + _row];
                 session.Select(_index);
                 const auto& _object = session.Selected();
-                const auto _indent = std::min(_objects.bounds.width / 2, static_cast<si4>(_object.depth) * 14);
+                const auto _indent = FlintStd::min(_objects.bounds.width / 2, static_cast<si4>(_object.depth) * 14);
                 if (_index + 1 < session.Objects().size() && session.Objects()[_index + 1].depth > _object.depth &&
                     x < _objects.bounds.x + _indent + 28)
                 {
@@ -356,7 +364,7 @@ namespace FlintEngine::Editor
     }
 
     void Panels::Emit(UI::DrawCommandBuffer& buffer, const UI::Tree& tree, const SceneSession& session,
-                      std::vector<ScrollBar>* bars)
+                      FlintEngine::List<ScrollBar>* bars)
     {
         List _objects(tree, "objectList", "objectRow");
         if (_objects.capacity && session.Active())
@@ -365,21 +373,21 @@ namespace FlintEngine::Editor
             if (m_selected != session.Selection())
             {
                 m_selected = session.Selection();
-                const size _index = std::ranges::lower_bound(_visible, *m_selected) - _visible.begin();
+                const size _index = FlintStd::ranges::lower_bound(_visible, *m_selected) - _visible.begin();
                 m_objects =
-                    std::clamp(m_objects, _index + 1 > _objects.capacity ? _index + 1 - _objects.capacity : 0, _index);
+                    FlintStd::clamp(m_objects, _index + 1 > _objects.capacity ? _index + 1 - _objects.capacity : 0, _index);
             }
             _objects.Clamp(m_objects, _visible.size());
             _objects.bounds.width -=
                 ScrollBar::Emit(buffer, tree, bars, _objects.bounds, _objects.capacity, _visible.size(), m_objects);
-            for (size i = m_objects; i < std::min(_visible.size(), m_objects + _objects.capacity); ++i)
+            for (size i = m_objects; i < FlintStd::min(_visible.size(), m_objects + _objects.capacity); ++i)
             {
                 const auto _index = _visible[i];
                 const auto& _object = session.Objects()[_index];
                 const bool _parent =
                     _index + 1 < session.Objects().size() && session.Objects()[_index + 1].depth > _object.depth;
                 auto _row = _objects;
-                const auto _indent = std::min(_row.bounds.width / 2, static_cast<si4>(_object.depth) * 14);
+                const auto _indent = FlintStd::min(_row.bounds.width / 2, static_cast<si4>(_object.depth) * 14);
                 _row.bounds.x += _indent;
                 _row.bounds.width -= _indent;
                 _row.Draw(buffer, i - m_objects,
@@ -394,7 +402,7 @@ namespace FlintEngine::Editor
             _assets.Clamp(m_assets, m_files.size());
             _assets.bounds.width -=
                 ScrollBar::Emit(buffer, tree, bars, _assets.bounds, _assets.capacity, m_files.size(), m_assets);
-            for (size i = m_assets; i < std::min(m_files.size(), m_assets + _assets.capacity); ++i)
+            for (size i = m_assets; i < FlintStd::min(m_files.size(), m_assets + _assets.capacity); ++i)
             {
                 const auto& _item = m_files[i];
                 _assets.style.color = tree.StyleOf(_item.folder ? "folderRow" : "assetRow").color;
@@ -408,7 +416,7 @@ namespace FlintEngine::Editor
             _shell->Resize((_terminal.bounds.width - 16) / 9, static_cast<si4>(_terminal.capacity));
             _terminal.Clamp(_shell->scroll, _shell->Count());
             const auto _end = _shell->Count() - _shell->scroll;
-            const auto _start = _end - std::min(_end, _terminal.capacity);
+            const auto _start = _end - FlintStd::min(_end, _terminal.capacity);
             for (size i = _start; i < _end; ++i)
             {
                 _terminal.Draw(buffer, i - _start, _shell->Line(i));
@@ -438,7 +446,7 @@ namespace FlintEngine::Editor
                 {
                     _log.style.color = tree.StyleOf(_entry.error ? "errorRow" : "logRow").color;
                     _log.Draw(buffer, _index - m_log, _count == 1 ? _entry.text :
-                              UTF8Text(std::format("({}) {}", _count, _entry.text.View())));
+                              UTF8Text(FlintStd::format("({}) {}", _count, _entry.text.View())));
                 }
                 ++_index;
             }

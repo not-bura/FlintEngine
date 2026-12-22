@@ -1,3 +1,13 @@
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Filesystem.h"
+#include "Domain/Std/Math.h"
+#include "Domain/Std/Memory.h"
+#include "Domain/Std/Text.h"
+#include "Domain/Std/Values.h"
+
 #include "Layout.h"
 #include "EditorHost.h"
 #include "VulkanViewport.h"
@@ -22,26 +32,26 @@ namespace FlintEngine::Editor
     struct EditorHost::Impl
     {
         void (*onClosed)() = nullptr;
-        std::function<void(PlaybackCommand)> onPlayback;
+        FlintStd::function<void(PlaybackCommand)> onPlayback;
         SceneSession session = SceneSession::Empty();
         GamePlayback playback;
         ULONGLONG lastFrame = 0;
-        std::shared_ptr<Panels> panels = std::make_shared<Panels>();
+        FlintStd::shared_ptr<Panels> panels = FlintStd::make_shared<Panels>();
         FlintEngine::IO::ProjectFiles files;
         Shortcuts shortcuts{ files };
         PackagePanel packages;
         ShortcutPanel shortcutPanel{ shortcuts };
-        std::unique_ptr<ProjectSession> project;
-        std::unique_ptr<FlintEngine::Editor::Workspace> workspace;
+        FlintStd::unique_ptr<ProjectSession> project;
+        FlintStd::unique_ptr<FlintEngine::Editor::Workspace> workspace;
 
         struct ProjectTab
         {
-            std::shared_ptr<const UTF8Text> title;
+            FlintStd::shared_ptr<const UTF8Text> title;
             si4 width = 0;
             Rect bounds{};
         };
-        std::vector<ProjectTab> projectTabs;
-        std::unique_ptr<TextRasterizer> tabText;
+        FlintEngine::List<ProjectTab> projectTabs;
+        FlintStd::unique_ptr<TextRasterizer> tabText;
 
         struct BuildSettings
         {
@@ -51,8 +61,8 @@ namespace FlintEngine::Editor
             ui4 androidMode = 0;
             ui4 mode = 0;
             HANDLE process = nullptr;
-            std::string status = "Ready";
-            std::string target;
+            FlintStd::string status = "Ready";
+            FlintStd::string target;
 
             ~BuildSettings()
             {
@@ -62,13 +72,13 @@ namespace FlintEngine::Editor
                 }
             }
 
-            std::string Graphics() const
+            FlintStd::string Graphics() const
             {
                 constexpr const char* _apis[]{ "Vulkan", "DirectX", "OpenGL" };
                 return android ? "GLES" : _apis[graphics];
             }
 
-            std::string Output() const
+            FlintStd::string Output() const
             {
                 auto _path = Profile() + "/" + Mode();
                 if (!android && graphics)
@@ -78,18 +88,18 @@ namespace FlintEngine::Editor
                 return _path;
             }
 
-            std::string Profile() const
+            FlintStd::string Profile() const
             {
                 return android ? "Android" : simple ? "2D" : "Scene";
             }
 
-            std::string Mode() const
+            FlintStd::string Mode() const
             {
                 constexpr const char* _modes[]{ "Interpreter", "JIT", "AOT", "Off" };
                 return _modes[android ? androidMode : mode];
             }
 
-            bool Change(std::string_view id)
+            bool Change(FlintStd::string_view id)
             {
                 if (id == "buildPlatform")
                 {
@@ -122,7 +132,7 @@ namespace FlintEngine::Editor
         } build;
 
         HWND mainWindow{};
-        std::shared_ptr<const Definition> definition;
+        FlintStd::shared_ptr<const Definition> definition;
         static constexpr UINT arrangeAfterPress = WM_APP + 1;
         static constexpr LONG captionButtonWidth = Docking::CaptionButtonWidth;
         enum class CaptionButton
@@ -135,11 +145,11 @@ namespace FlintEngine::Editor
 
         struct Caption
         {
-            std::map<ui4, std::unique_ptr<VulkanViewport>> viewports;
-            std::unique_ptr<EditorRenderer> renderer;
+            FlintStd::map<ui4, FlintStd::unique_ptr<VulkanViewport>> viewports;
+            FlintStd::unique_ptr<EditorRenderer> renderer;
             DrawCommandBuffer commands;
-            std::weak_ptr<Terminal> terminal;
-            std::optional<ScrollBar> scrollDrag;
+            FlintStd::weak_ptr<Terminal> terminal;
+            FlintStd::optional<ScrollBar> scrollDrag;
             si4 grabOffset = 0;
             bool failed = false;
             CaptionButton hover = CaptionButton::None;
@@ -153,7 +163,7 @@ namespace FlintEngine::Editor
             HWND window{};
             Workspace view;
             Caption caption;
-            std::vector<Index> titles;
+            FlintEngine::List<Index> titles;
 
             Floating(Index panel, Impl& host)
                 : view(host.definition, host.playback.Current(host.session), host.panels, host.workspace->catalog)
@@ -162,7 +172,7 @@ namespace FlintEngine::Editor
                 view.docking.Isolate(panel);
             }
         };
-        std::vector<std::unique_ptr<Floating>> floating;
+        FlintEngine::List<FlintStd::unique_ptr<Floating>> floating;
 
         void ArrangeProjects(const Tree& tree)
         {
@@ -182,7 +192,7 @@ namespace FlintEngine::Editor
                 }
                 if (!_tab.title || *_tab.title != _name)
                 {
-                    _tab.title = std::make_shared<const UTF8Text>(std::move(_name));
+                    _tab.title = FlintStd::make_shared<const UTF8Text>(FlintStd::move(_name));
                     _tab.width = tabText->Rasterize(_tab.title->View(), 1024).width + 24;
                 }
                 _total += _tab.width;
@@ -209,13 +219,13 @@ namespace FlintEngine::Editor
                 if (_active)
                 {
                     auto _line = _tab.bounds;
-                    _line.height = std::min(_line.height, Docking::AccentHeight);
+                    _line.height = FlintStd::min(_line.height, Docking::AccentHeight);
                     buffer.Add(_line, tree.StyleOf("dockAccent"));
                 }
             }
         }
 
-        std::shared_ptr<const Definition> projectView;
+        FlintStd::shared_ptr<const Definition> projectView;
 
         void LoadProjectView(bool switching)
         {
@@ -232,9 +242,9 @@ namespace FlintEngine::Editor
                 const auto _path = project->File().Parent().Join(UTF8Text("Main.fview"));
                 projectView = files.Exists(_path) ? LoadLayout(_path) : nullptr;
             }
-            catch (const std::exception& error)
+            catch (const FlintStd::exception& error)
             {
-                panels->Log(UTF8Text(std::string("Main.fview: ") + error.what()), true);
+                panels->Log(UTF8Text(FlintStd::string("Main.fview: ") + error.what()), true);
             }
             if (projectView)
             {
@@ -282,8 +292,8 @@ namespace FlintEngine::Editor
         void SyncViewports(HWND window, Workspace& view, Caption& caption)
         {
             const auto _panels = view.docking.Panels();
-            std::erase_if(caption.viewports, [&](const auto& entry)
-                          { return std::ranges::find(_panels, Index{ entry.first }) == _panels.end(); });
+            FlintStd::erase_if(caption.viewports, [&](const auto& entry)
+                          { return FlintStd::ranges::find(_panels, Index{ entry.first }) == _panels.end(); });
             for (auto panel : _panels)
             {
                 const auto _type = view.docking.TypeOf(panel);
@@ -297,7 +307,7 @@ namespace FlintEngine::Editor
                 auto& _viewport = caption.viewports[panel.value];
                 if (!_viewport && _bounds.width > 0 && _bounds.height > 0 && session.Active())
                 {
-                    _viewport = std::make_unique<VulkanViewport>(
+                    _viewport = FlintStd::make_unique<VulkanViewport>(
                         window, _game,
                         [this](size index)
                         {
@@ -328,9 +338,9 @@ namespace FlintEngine::Editor
                     continue;
                 }
                 auto& _state = *tree.Resolve(tree.Handle({ i }));
-                const auto _set = [&](std::string text)
+                const auto _set = [&](FlintStd::string text)
                 {
-                    _state.text = std::make_shared<const UTF8Text>(std::move(text));
+                    _state.text = FlintStd::make_shared<const UTF8Text>(FlintStd::move(text));
                 };
                 if (_id == "buildStart")
                 {
@@ -363,7 +373,7 @@ namespace FlintEngine::Editor
                     if (project && !project->File().Empty())
                     {
                         const auto _stem = project->File().Stem();
-                        _set("out/dist/" + std::string(_stem.View()) + "/" + build.Output());
+                        _set("out/dist/" + FlintStd::string(_stem.View()) + "/" + build.Output());
                     }
                     else
                     {
@@ -409,7 +419,7 @@ namespace FlintEngine::Editor
                 auto _panels = item->view.docking.Panels();
                 if (_panels != item->titles)
                 {
-                    std::string _title;
+                    FlintStd::string _title;
                     for (auto panel : _panels)
                     {
                         if (!_title.empty())
@@ -420,7 +430,7 @@ namespace FlintEngine::Editor
                     }
                     const auto _caption = ToWide(_title);
                     SetWindowTextW(item->window, _caption.c_str());
-                    item->titles = std::move(_panels);
+                    item->titles = FlintStd::move(_panels);
                 }
             }
         }
@@ -430,7 +440,7 @@ namespace FlintEngine::Editor
             CancelPreview();
             const auto _window = item.window;
             DestroyWindow(_window);
-            std::erase_if(floating, [=](const auto& entry) { return entry->window == _window; });
+            FlintStd::erase_if(floating, [=](const auto& entry) { return entry->window == _window; });
         }
 
         void CloseAll()
@@ -468,8 +478,8 @@ namespace FlintEngine::Editor
             MONITORINFO _monitor{ sizeof(MONITORINFO) };
             GetMonitorInfoW(MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST), &_monitor);
             const auto& _work = _monitor.rcWork;
-            LONG _width = std::clamp(_bounds.width + 16, 360, 1000);
-            LONG _height = std::clamp(_bounds.height + Docking::FloatingHeaderHeight, 320, 800);
+            LONG _width = FlintStd::clamp(_bounds.width + 16, 360, 1000);
+            LONG _height = FlintStd::clamp(_bounds.height + Docking::FloatingHeaderHeight, 320, 800);
             if (IsTool(panel) && !_bounds.width)
             {
                 _width = 1000;
@@ -481,10 +491,10 @@ namespace FlintEngine::Editor
                 _width = _frame.right - _frame.left;
                 _height = _frame.bottom - _frame.top;
             }
-            _width = std::min(_width, _work.right - _work.left);
-            _height = std::min(_height, _work.bottom - _work.top);
-            const auto _x = std::clamp(point.x - 60, _work.left, _work.right - _width);
-            const auto _y = std::clamp(point.y - Docking::FloatingHeaderHeight / 2, _work.top, _work.bottom - _height);
+            _width = FlintStd::min(_width, _work.right - _work.left);
+            _height = FlintStd::min(_height, _work.bottom - _work.top);
+            const auto _x = FlintStd::clamp(point.x - 60, _work.left, _work.right - _width);
+            const auto _y = FlintStd::clamp(point.y - Docking::FloatingHeaderHeight / 2, _work.top, _work.bottom - _height);
             return { _x, _y, _x + _width, _y + _height };
         }
 
@@ -498,9 +508,9 @@ namespace FlintEngine::Editor
         HWND tabOwner{};
         Index tabTarget{}, clickedTab{};
         POINT tabAnchor{};
-        std::optional<size> clickedProject;
-        std::vector<Index> tabChoices;
-        std::vector<Index> listedTabs;
+        FlintStd::optional<size> clickedProject;
+        FlintEngine::List<Index> tabChoices;
+        FlintEngine::List<Index> listedTabs;
         si4 tabPosition = -1;
         si4 tabCount = 0;
 
@@ -565,8 +575,8 @@ namespace FlintEngine::Editor
             {
                 _popup.top = _exclude.top - _size.cy;
             }
-            const auto _x = std::clamp(_popup.left, _work.left, std::max(_work.left, _work.right - _size.cx));
-            const auto _y = std::clamp(_popup.top, _work.top, std::max(_work.top, _work.bottom - _size.cy));
+            const auto _x = FlintStd::clamp(_popup.left, _work.left, FlintStd::max(_work.left, _work.right - _size.cx));
+            const auto _y = FlintStd::clamp(_popup.top, _work.top, FlintStd::max(_work.top, _work.bottom - _size.cy));
             if (!menuWindow)
             {
                 menuWindow =
@@ -648,7 +658,7 @@ namespace FlintEngine::Editor
                     _retry = !_caption.renderer->Draw(_caption.commands);
                 }
             }
-            catch (const std::exception& error)
+            catch (const FlintStd::exception& error)
             {
                 _caption.failed = true;
                 OutputDebugStringA(error.what());
@@ -705,7 +715,7 @@ namespace FlintEngine::Editor
 
         void Detach(Index panel, POINT point, Workspace& source)
         {
-            auto _item = std::make_unique<Floating>(panel, *this);
+            auto _item = FlintStd::make_unique<Floating>(panel, *this);
             const auto _r = FloatingBounds(panel, point, source);
             const auto _window =
                 CreateWindowW(L"FlintEditor", L"Flint Editor", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, _r.left, _r.top, _r.right - _r.left,
@@ -720,7 +730,7 @@ namespace FlintEngine::Editor
                 return;
             }
             _item->window = _window;
-            floating.push_back(std::move(_item));
+            floating.push_back(FlintStd::move(_item));
             UpdateViews();
             if (IsWindowVisible(mainWindow))
             {
@@ -775,7 +785,7 @@ namespace FlintEngine::Editor
         {
             auto& _source = view.docking;
             const auto _panel = _source.Dragged();
-            if (_panel == Index{} || (std::abs(point.x - dragStart.x) < 5 && std::abs(point.y - dragStart.y) < 5))
+            if (_panel == Index{} || (FlintStd::abs(point.x - dragStart.x) < 5 && FlintStd::abs(point.y - dragStart.y) < 5))
             {
                 CancelPreview();
                 _source.Move(point.x, point.y);
@@ -882,7 +892,7 @@ namespace FlintEngine::Editor
             try
             {
                 auto _def = LoadLayout(DefaultLayout());
-                auto _next = std::make_unique<Workspace>(_def, session, panels);
+                auto _next = FlintStd::make_unique<Workspace>(_def, session, panels);
                 MeasureTabs(*_next, *_def);
                 _next->onPlayback = [this](PlaybackCommand command)
                 {
@@ -920,14 +930,14 @@ namespace FlintEngine::Editor
                 panels->Log(UTF8Text("Editor layouts loaded"));
                 CloseAll();
                 definition = _def;
-                workspace = std::move(_next);
+                workspace = FlintStd::move(_next);
                 LoadProjectView(false);
                 shortcutPanel.Refresh(workspace->menu, *definition);
                 HideTools();
                 UpdateViews();
                 return true;
             }
-            catch (const std::exception& error)
+            catch (const FlintStd::exception& error)
             {
                 panels->Log(UTF8Text("Layout reload failed"), true);
                 MessageBoxA(window, error.what(), "Workspace.fview", MB_ICONERROR);
@@ -946,7 +956,7 @@ namespace FlintEngine::Editor
                 }
                 return true;
             }
-            catch (const std::exception& error)
+            catch (const FlintStd::exception& error)
             {
                 MessageBoxA(mainWindow, error.what(), "Could not back up changes. Use Save As.", MB_ICONERROR);
                 return false;
@@ -979,26 +989,26 @@ namespace FlintEngine::Editor
                     }
                 }
 
-                const auto _scene = std::filesystem::absolute(project->File().Native());
+                const auto _scene = FlintStd::filesystem::absolute(project->File().Native());
                 const auto _options = build.Profile() + " -Mode " + build.Mode() + " -GraphicsAPI " + build.Graphics();
                 wchar_t _system[MAX_PATH]{};
                 GetSystemDirectoryW(_system, MAX_PATH);
-                const auto _shell = std::wstring(_system) + L"\\WindowsPowerShell\\v1.0\\powershell.exe";
-                std::wstring _command = L"powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass "
+                const auto _shell = FlintStd::wstring(_system) + L"\\WindowsPowerShell\\v1.0\\powershell.exe";
+                FlintStd::wstring _command = L"powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass "
                                         L"-File tools/BuildProject.ps1 -CMake \"" FLINT_CMAKE L"\" -Scene \"" +
                                         _scene.wstring() + L"\" -PlayerProfile " +
-                                        std::wstring(_options.begin(), _options.end());
+                                        ToWide(_options);
                 STARTUPINFOW _startup{ sizeof(STARTUPINFOW) };
                 PROCESS_INFORMATION _info{};
                 if (!CreateProcessW(_shell.c_str(), _command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW,
                                     nullptr, FLINT_ROOT, &_startup, &_info))
                 {
-                    throw std::runtime_error("Could not start the build.");
+                    throw FlintStd::runtime_error("Could not start the build.");
                 }
                 CloseHandle(_info.hThread);
                 build.process = _info.hProcess;
                 const auto _stem = project->File().Stem();
-                build.target = std::string(_stem.View()) + " / " + build.Profile() + " / " + build.Graphics() + " / " + build.Mode();
+                build.target = FlintStd::string(_stem.View()) + " / " + build.Profile() + " / " + build.Graphics() + " / " + build.Mode();
                 build.status = "Building " + build.target + "...";
                 SetTimer(mainWindow, 4, 250, nullptr);
                 return;
@@ -1017,7 +1027,7 @@ namespace FlintEngine::Editor
 
             const bool _open = action == Action::OpenProject;
             const bool _create = action == Action::NewProject;
-            std::wstring _path(32768, L'\0');
+            FlintStd::wstring _path(32768, L'\0');
             OPENFILENAMEW _dialog{ sizeof(OPENFILENAMEW) };
             _dialog.hwndOwner = mainWindow;
             _dialog.lpstrFile = _path.data();
@@ -1033,14 +1043,14 @@ namespace FlintEngine::Editor
             {
                 if (CommDlgExtendedError())
                 {
-                    throw std::runtime_error("Could not open the project dialog");
+                    throw FlintStd::runtime_error("Could not open the project dialog");
                 }
                 return;
             }
             const auto _file = Path::FromNative(_path.c_str());
             if (_wcsicmp(_file.Native().extension().c_str(), L".flint") != 0)
             {
-                throw std::runtime_error("Choose a .flint project file");
+                throw FlintStd::runtime_error("Choose a .flint project file");
             }
             if (_open)
             {
@@ -1109,8 +1119,8 @@ namespace FlintEngine::Editor
             }
         }
 
-        void OpenTabMenu(HWND window, POINT point, std::vector<UTF8Text> names, bool close, bool fold = false,
-                         std::vector<UTF8Text> list = {})
+        void OpenTabMenu(HWND window, POINT point, FlintEngine::List<UTF8Text> names, bool close, bool fold = false,
+                         FlintEngine::List<UTF8Text> list = {})
         {
             ClientToScreen(window, &point);
             MONITORINFO _monitor{ sizeof(MONITORINFO) };
@@ -1120,7 +1130,7 @@ namespace FlintEngine::Editor
             }
             const auto& _r = _monitor.rcWork;
             tabMenu.Open(workspace->tree, { _r.left, _r.top, _r.right - _r.left, _r.bottom - _r.top }, point.x, point.y,
-                         std::move(names), close, fold, tabPosition, tabCount, std::move(list));
+                         FlintStd::move(names), close, fold, tabPosition, tabCount, FlintStd::move(list));
             tabOwner = window;
             SetCapture(window);
             DrawTabMenu();
@@ -1151,26 +1161,26 @@ namespace FlintEngine::Editor
             if (clickedTab != Index{})
             {
                 tabPosition =
-                    static_cast<si4>(std::find(listedTabs.begin(), listedTabs.end(), clickedTab) - listedTabs.begin());
+                    static_cast<si4>(FlintStd::find(listedTabs.begin(), listedTabs.end(), clickedTab) - listedTabs.begin());
             }
-            std::vector<UTF8Text> _list;
+            FlintEngine::List<UTF8Text> _list;
             for (auto panel : listedTabs)
             {
                 const auto _title = definition->Get(definition->elements[_dock.TypeOf(panel).value].text);
-                _list.emplace_back(std::to_string(_list.size() + 1) + ".  " + std::string(_title));
+                _list.emplace_back(FlintStd::to_string(_list.size() + 1) + ".  " + FlintStd::string(_title));
             }
-            std::vector<UTF8Text> _names;
+            FlintEngine::List<UTF8Text> _names;
             tabChoices = _dock.AllPanels();
             for (auto panel : tabChoices)
             {
-                _names.emplace_back(std::string(definition->Get(definition->elements[panel.value].text)));
+                _names.emplace_back(FlintStd::string(definition->Get(definition->elements[panel.value].text)));
             }
-            OpenTabMenu(window, point, std::move(_names), clickedTab != Index{}, _dock.CanDisableFold(tabTarget),
-                        std::move(_list));
+            OpenTabMenu(window, point, FlintStd::move(_names), clickedTab != Index{}, _dock.CanDisableFold(tabTarget),
+                        FlintStd::move(_list));
             return true;
         }
 
-        std::vector<Index> OpenPanels() const
+        FlintEngine::List<Index> OpenPanels() const
         {
             auto _open = workspace->docking.Panels();
             for (const auto& item : floating)
@@ -1185,7 +1195,7 @@ namespace FlintEngine::Editor
         {
             const auto _open = OpenPanels();
             auto _panel = type;
-            while (std::find(_open.begin(), _open.end(), _panel) != _open.end())
+            while (FlintStd::find(_open.begin(), _open.end(), _panel) != _open.end())
             {
                 _panel = workspace->docking.NextInstance(_panel);
             }
@@ -1200,19 +1210,19 @@ namespace FlintEngine::Editor
             {
                 return;
             }
-            std::vector<UTF8Text> _labels;
+            FlintEngine::List<UTF8Text> _labels;
             for (auto panel : tabChoices)
             {
                 const auto _type = _dock.TypeOf(panel);
-                auto _title = std::string(definition->Get(definition->elements[_type.value].text));
+                auto _title = FlintStd::string(definition->Get(definition->elements[_type.value].text));
                 if (_type != panel)
                 {
-                    _title += " (" + std::to_string(1 + panel.value / definition->elements.size()) + ")";
+                    _title += " (" + FlintStd::to_string(1 + panel.value / definition->elements.size()) + ")";
                 }
-                _labels.emplace_back(std::move(_title));
+                _labels.emplace_back(FlintStd::move(_title));
             }
             windowBranch = action;
-            tabMenu.OpenChild(workspace->tree, work, parent, std::move(_labels));
+            tabMenu.OpenChild(workspace->tree, work, parent, FlintStd::move(_labels));
             DrawTabMenu();
         }
 
@@ -1317,7 +1327,7 @@ namespace FlintEngine::Editor
             UpdateViews();
         }
 
-        void Dispatch(Command command, std::optional<size> tab = {})
+        void Dispatch(Command command, FlintStd::optional<size> tab = {})
         {
             HideMenu();
             if (command.action == Action::NewProject || command.action == Action::OpenProject ||
@@ -1350,14 +1360,14 @@ namespace FlintEngine::Editor
                         {
                             shortcuts.SetProject(project->File());
                         }
-                        catch (const std::exception& error)
+                        catch (const FlintStd::exception& error)
                         {
                             MessageBoxA(mainWindow, error.what(), "Could not load project shortcuts", MB_ICONWARNING);
                         }
                         shortcutPanel.Refresh(workspace->menu, *definition);
                     }
                 }
-                catch (const std::exception& error)
+                catch (const FlintStd::exception& error)
                 {
                     panels->Log(UTF8Text("Project operation failed"), true);
                     MessageBoxA(mainWindow, error.what(), "Flint Project", MB_ICONERROR);
@@ -1541,7 +1551,7 @@ namespace FlintEngine::Editor
 
         static void CopyTerminal(HWND window, const Terminal& terminal)
         {
-            std::string _text;
+            FlintStd::string _text;
             for (size i = 0; i < terminal.Count(); ++i)
             {
                 const auto _line = terminal.Line(i, false);
@@ -1556,7 +1566,7 @@ namespace FlintEngine::Editor
             auto _block = GlobalAlloc(GMEM_MOVEABLE, _bytes);
             if (auto* _data = GlobalLock(_block))
             {
-                std::memcpy(_data, _wide.c_str(), _bytes);
+                FlintStd::memcpy(_data, _wide.c_str(), _bytes);
                 GlobalUnlock(_block);
                 if (EmptyClipboard() && SetClipboardData(CF_UNICODETEXT, _block))
                 {
@@ -1653,11 +1663,11 @@ namespace FlintEngine::Editor
                             if (const auto* _text = static_cast<const wchar_t*>(GlobalLock(_handle)))
                             {
                                 // NOTE: Paste one line without submitting it.
-                                const auto _length = static_cast<si4>(std::min<size>(wcscspn(_text, L"\r\n"), 16000));
-                                std::string _bytes(_length * 4, '\0');
+                                const auto _length = static_cast<si4>(FlintStd::min<size>(wcscspn(_text, L"\r\n"), 16000));
+                                FlintStd::string _bytes(_length * 4, '\0');
                                 const auto _count = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, _text, _length,
-                                                                        _bytes.data(), _length * 4, nullptr, nullptr);
-                                _shell->Send(std::string_view(_bytes.data(), _count));
+                                                                        _bytes.Bytes(), _length * 4, nullptr, nullptr);
+                                _shell->Send(FlintStd::string_view(_bytes.Bytes(), _count));
                                 GlobalUnlock(_handle);
                             }
                             CloseClipboard();
@@ -1675,7 +1685,7 @@ namespace FlintEngine::Editor
                         char _bytes[4]{};
                         const auto _count = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, _units + (_pair ? 0 : 1),
                                                                 _pair ? 2 : 1, _bytes, 4, nullptr, nullptr);
-                        _shell->Send(std::string_view(_bytes, _count));
+                        _shell->Send(FlintStd::string_view(_bytes, _count));
                     }
                     return 0;
                 }
@@ -1918,7 +1928,7 @@ namespace FlintEngine::Editor
                                                                 _pair ? 2 : 1, _bytes, 4, nullptr, nullptr);
                         if (_count)
                         {
-                            _view->EditView().Input(UTF8Text(std::string(_bytes, _count)));
+                            _view->EditView().Input(UTF8Text(FlintStd::string(_bytes, _count)));
                         }
                     }
                     InvalidateRect(window, nullptr, FALSE);
@@ -2023,7 +2033,7 @@ namespace FlintEngine::Editor
                     {
                         return 0;
                     }
-                    const auto _pixels = _delta > 0 ? -std::max(1, _delta / 2) : std::max(1, -_delta / 2);
+                    const auto _pixels = _delta > 0 ? -FlintStd::max(1, _delta / 2) : FlintStd::max(1, -_delta / 2);
                     if (_view->docking.ScrollTabs(_cursor.x, _cursor.y, _pixels))
                     {
                         Arrange(window, *_view);
@@ -2247,7 +2257,7 @@ namespace FlintEngine::Editor
                     if (!_float && project && _x >= _area.x && _x < _area.x + _area.width && _y >= _area.y &&
                         _y < _area.y + _area.height)
                     {
-                        std::optional<size> _tab;
+                        FlintStd::optional<size> _tab;
                         for (size i = 0; i < projectTabs.size(); ++i)
                         {
                             const auto& _r = projectTabs[i].bounds;
@@ -2379,7 +2389,7 @@ namespace FlintEngine::Editor
                         SyncViewports(window, *_view, _caption);
                     }
                 }
-                catch (const std::exception& error)
+                catch (const FlintStd::exception& error)
                 {
                     _caption.failed = true;
                     EndPaint(window, &_paint);
@@ -2437,7 +2447,7 @@ namespace FlintEngine::Editor
                 if (window == mainWindow && key == 2 && playback.scene.Active() && !playback.paused)
                 {
                     const auto _now = GetTickCount64();
-                    const float _seconds = std::min(0.1f, float(_now - lastFrame) * 0.001f);
+                    const float _seconds = FlintStd::min(0.1f, float(_now - lastFrame) * 0.001f);
                     lastFrame = _now;
                     if (!IsIconic(mainWindow))
                     {
@@ -2500,15 +2510,15 @@ namespace FlintEngine::Editor
         {
             try
             {
-                project = std::make_unique<ProjectSession>(session, files,
+                project = FlintStd::make_unique<ProjectSession>(session, files,
                                                            FlintEngine::IO::ProjectFiles::RecoveryDirectory());
                 if (path)
                 {
-                    project->Open(Path::FromNative(std::filesystem::absolute(path)));
+                    project->Open(Path::FromNative(FlintStd::filesystem::absolute(path)));
                 }
                 return true;
             }
-            catch (const std::exception& error)
+            catch (const FlintStd::exception& error)
             {
                 MessageBoxA(nullptr, error.what(), "Flint Project Recovery", MB_ICONERROR);
                 return false;
@@ -2530,7 +2540,7 @@ namespace FlintEngine::Editor
                     shortcuts.SetProject(project->File());
                 }
             }
-            catch (const std::exception& error)
+            catch (const FlintStd::exception& error)
             {
                 MessageBoxA(nullptr, error.what(), "Could not load shortcuts", MB_ICONWARNING);
             }
@@ -2571,7 +2581,7 @@ namespace FlintEngine::Editor
     };
 
     EditorHost::EditorHost(void (*onClosed)())
-        : m_impl(std::make_unique<Impl>())
+        : m_impl(FlintStd::make_unique<Impl>())
     {
         m_impl->onClosed = onClosed;
     }
@@ -2584,9 +2594,9 @@ namespace FlintEngine::Editor
         }
     }
 
-    void EditorHost::SetPlaybackHandler(std::function<void(PlaybackCommand)> handler)
+    void EditorHost::SetPlaybackHandler(FlintStd::function<void(PlaybackCommand)> handler)
     {
-        m_impl->onPlayback = std::move(handler);
+        m_impl->onPlayback = FlintStd::move(handler);
     }
 
     bool EditorHost::InitializeProjects(const wchar_t* path)

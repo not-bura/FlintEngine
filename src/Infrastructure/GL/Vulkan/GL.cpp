@@ -1,3 +1,5 @@
+#include "Domain/Std/Values.h"
+
 #include "../GL.h"
 
 #ifdef FLINT_ENGINE_GL_VULKAN
@@ -7,8 +9,6 @@
 #include "Domain/Type.h"
 
 using namespace FlintEngine;
-using namespace std;
-
 GraphicsDevice::GraphicsDevice(VkPhysicalDevice instance)
     : m_instance(instance)
 {
@@ -50,10 +50,15 @@ Array<GraphicsDevice> GL::GetPhysicalDevices() const
         return Array<GraphicsDevice>::Empty();
     }
 
-    return _buffer.Move<GraphicsDevice>();
+    Array<GraphicsDevice> _devices(_deviceCount);
+    for (ui4 i = 0; i < _deviceCount; ++i)
+    {
+        _devices[i] = GraphicsDevice(_buffer[i]);
+    }
+    return _devices;
 }
 
-optional<GL> GL::TryCreate()
+FlintStd::optional<GL> GL::TryCreate()
 {
     VkInstanceCreateInfo _instanceCreateInfo{ VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO };
 
@@ -61,7 +66,7 @@ optional<GL> GL::TryCreate()
     auto _result = vkCreateInstance(&_instanceCreateInfo, nullptr, &_instance);
     if (_result != VK_SUCCESS)
     {
-        return nullopt;
+        return FlintStd::nullopt;
     }
 
     return GL{ _instance };

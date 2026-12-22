@@ -1,3 +1,8 @@
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Text.h"
+#include "Domain/Std/Values.h"
+
 #include "Layout.h"
 #include "WorkspaceFile.h"
 #include <fstream>
@@ -14,7 +19,7 @@ int main()
     if (_styled.StyleOf("ok").PixelHeight(0) != 32 || _styled.StyleOf("cancel").PixelHeight(0) != 12 ||
         _styled.StyleOf("ok").PixelWidth(0) != 48)
     {
-        throw std::runtime_error("Style precedence");
+        throw FlintStd::runtime_error("Style precedence");
     }
     for (const auto* sheet : { "div { border-radius: -1px }", "div { border-radius: 10% }",
                              "div { box-shadow: 0px 2px -4px #101010 }", "div { box-shadow: 1px 2px }",
@@ -24,11 +29,11 @@ int main()
         {
             Parse("div", sheet);
         }
-        catch (const std::runtime_error&)
+        catch (const FlintStd::runtime_error&)
         {
             continue;
         }
-        throw std::runtime_error("Accepted invalid style");
+        throw FlintStd::runtime_error("Accepted invalid style");
     }
     Tree _rounded(Parse("div\n    button#round.primary \"OK\"\n        @ border-radius 8px\n    template#row.primary",
         ".primary { border-radius: 4px }"));
@@ -36,36 +41,36 @@ int main()
     DrawCommandBuffer _paint, _extra;
     _rounded.Emit(_paint);
     _extra.Add({ 0, 24, 100, 24 }, _rounded.StyleOf("row"), StringId{ 1 });
-    _paint.Append(std::move(_extra));
+    _paint.Append(FlintStd::move(_extra));
     if (_paint.rectangles.size() != 3 || _paint.corners.size() != 2 || _paint.corners[0].index != 1 ||
         _paint.corners[0].radius != 8 || _paint.corners[1].index != 2 || _paint.corners[1].radius != 4 ||
         _paint.labels.size() != 2 || _paint.labels[0].before != 2 || _paint.labels[1].before != 3 ||
         _rounded.HitTest(0, 0) != _rounded.Handle({ 0 }) || _rounded.HitTest(10, 10) != _rounded.Handle({ 1 }))
     {
-        throw std::runtime_error("Rounded controls");
+        throw FlintStd::runtime_error("Rounded controls");
     }
     _paint.Clear();
     if (_paint.Count() || !_paint.corners.empty() || !_paint.labelOptions.empty())
     {
-        throw std::runtime_error("Stale paint data");
+        throw FlintStd::runtime_error("Stale paint data");
     }
     Tree _effects(Parse("row\n    button#plain\n        @ box-shadow none\n    button#raised\n"
                         "        @ box-shadow -2px 3px 0px #10203080", "button { box-shadow: 1px 2px 4px #303030; }"));
     _effects.Arrange({ 0, 0, 200, 50 });
     _effects.Emit(_extra);
     _paint.Add({ 0, 0, 10, 10 }, Style{});
-    _paint.Append(std::move(_extra));
+    _paint.Append(FlintStd::move(_extra));
     if (_paint.shadows.size() != 1 || _paint.shadows.front().index != 3 ||
         _paint.shadows.front().shadow.x != -2 || _paint.shadows.front().shadow.color.a != 128 ||
         _effects.StyleOf("plain").shadow || !_extra.shadows.empty())
     {
-        throw std::runtime_error("Shadow precedence or indexing");
+        throw FlintStd::runtime_error("Shadow precedence or indexing");
     }
     const auto _source = FlintEngine::Editor::LoadLayout(FlintEngine::Path::FromNative(FLINT_LAYOUT));
     FlintEngine::Editor::SceneSession _session;
     FlintEngine::Editor::Workspace _editor(_source, _session);
     auto& _workspace = _editor.tree;
-    const auto _find = [&](std::string_view name)
+    const auto _find = [&](FlintStd::string_view name)
     {
         for (ui4 i = 0; i < _source->elements.size(); ++i)
         {
@@ -76,9 +81,9 @@ int main()
                 return _workspace.Handle({ i });
             }
         }
-        throw std::runtime_error("Missing workspace element");
+        throw FlintStd::runtime_error("Missing workspace element");
     };
-    const auto _bounds = [&](std::string_view name) { return _workspace.Bounds(_find(name).index); };
+    const auto _bounds = [&](FlintStd::string_view name) { return _workspace.Bounds(_find(name).index); };
     _editor.Arrange({ 0, 0, 1280, 800 });
     if (!_bounds("grid").height || _bounds("game").height || _bounds("console").height ||
         _bounds("inspector").height <= _bounds("hierarchy").height)
@@ -104,7 +109,7 @@ int main()
     _editor.Refresh();
     _editor.Arrange({ 0, 0, 1280, 800 });
     if (!_bounds("grid").height || !_bounds("console").height ||
-        std::get<1>(_workspace.Resolve(_find("component"))->text)->View() != "Mesh Renderer")
+        FlintStd::get<1>(_workspace.Resolve(_find("component"))->text)->View() != "Mesh Renderer")
     {
         return 10;
     }
@@ -197,7 +202,7 @@ int main()
             Parse(input);
             return 7;
         }
-        catch (const std::runtime_error&)
+        catch (const FlintStd::runtime_error&)
         {
             continue;
         }

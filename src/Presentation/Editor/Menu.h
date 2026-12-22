@@ -1,4 +1,6 @@
 #pragma once
+#include "Domain/Std/Containers.h"
+
 #include "Commands.h"
 #include "Presentation/UI/UI.h"
 #include "Application/Editor/Shortcuts.h"
@@ -17,19 +19,19 @@ namespace FlintEngine::Editor
         si4 m_row = -1;
         si4 m_child = -1;
         si4 m_height = 22;
-        std::vector<UTF8Text> m_names;
-        std::vector<UTF8Text> m_list;
+        FlintEngine::List<UTF8Text> m_names;
+        FlintEngine::List<UTF8Text> m_list;
         static constexpr si4 List = -6;
         UI::Rect m_work{};
         si4 m_offset = 0;
         void FocusRow(si4 row);
-        const std::vector<UTF8Text>& Children() const;
+        const FlintEngine::List<UTF8Text>& Children() const;
         struct Row
         {
             UTF8Text label;
             si4 command;
         };
-        std::vector<Row> m_rows;
+        FlintEngine::List<Row> m_rows;
 
     public:
         static constexpr si4 DisableFold = -1;
@@ -38,9 +40,9 @@ namespace FlintEngine::Editor
         static constexpr si4 MoveRight = -4;
         static constexpr si4 MoveLast = -5;
         UI::Rect root{}, submenu{};
-        void Open(const UI::Tree& tree, UI::Rect work, si4 x, si4 y, std::vector<UTF8Text> names, bool close,
-                  bool fold = false, si4 position = -1, si4 count = 0, std::vector<UTF8Text> list = {});
-        void OpenChild(const UI::Tree& tree, UI::Rect work, UI::Rect parent, std::vector<UTF8Text> names);
+        void Open(const UI::Tree& tree, UI::Rect work, si4 x, si4 y, FlintEngine::List<UTF8Text> names, bool close,
+                  bool fold = false, si4 position = -1, si4 count = 0, FlintEngine::List<UTF8Text> list = {});
+        void OpenChild(const UI::Tree& tree, UI::Rect work, UI::Rect parent, FlintEngine::List<UTF8Text> names);
         void Scroll(si4 delta);
         bool Listing() const
         {
@@ -71,10 +73,10 @@ namespace FlintEngine::Editor
         struct Menu
         {
             UI::Index index;
-            std::vector<MenuItem> items;
+            FlintEngine::List<MenuItem> items;
         };
-        std::vector<Menu> m_menus;
-        std::vector<MenuItem> m_panelKeys;
+        FlintEngine::List<Menu> m_menus;
+        FlintEngine::List<MenuItem> m_panelKeys;
         UI::Index m_open, m_hover;
         si4 m_itemHeight = ItemHeight;
         Menu* Current();
@@ -85,7 +87,7 @@ namespace FlintEngine::Editor
             UTF8Text id;
             UTF8Text title;
         };
-        std::vector<Entry> Entries(const UI::Definition& source) const;
+        FlintEngine::List<Entry> Entries(const UI::Definition& source) const;
         Command Lookup(const Shortcuts& shortcuts, const UTF8Text& key) const;
         static constexpr si4 ItemHeight = 22;
 

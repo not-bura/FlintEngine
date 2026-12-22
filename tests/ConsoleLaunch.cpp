@@ -1,3 +1,5 @@
+#include "Domain/Std/Text.h"
+
 #include <windows.h>
 #include <string>
 
@@ -32,14 +34,14 @@ int wmain(int count, wchar_t** args)
                                      nullptr, OPEN_EXISTING, 0, nullptr);
     const auto _input = CreateFileW(L"CONIN$", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
                                     nullptr, OPEN_EXISTING, 0, nullptr);
-    const auto _contains = [&](std::wstring_view needle)
+    const auto _contains = [&](FlintStd::wstring_view needle)
     {
-        std::wstring _text(4096, L' ');
+        FlintStd::wstring _text(4096, L' ');
         DWORD _read{};
         return ReadConsoleOutputCharacterW(_output, _text.data(), static_cast<DWORD>(_text.size()),
-                                           { 0, 0 }, &_read) && _text.find(needle) != std::wstring::npos;
+                                           { 0, 0 }, &_read) && _text.find(needle) != FlintStd::wstring::npos;
     };
-    const auto _send = [&](std::wstring_view line)
+    const auto _send = [&](FlintStd::wstring_view line)
     {
         for (const auto character : line)
         {

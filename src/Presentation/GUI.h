@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Domain/Std/Values.h"
+
 #include "Domain/UTF8/UTF8.h"
 #include <functional>
 
@@ -20,15 +22,15 @@ namespace FlintEngine
         Window(const Window&) = delete;
         Window& operator=(const Window&) = delete;
 
-        si4 Run(const std::function<void()>& onFrame);
+        si4 Run(const FlintStd::function<void()>& onFrame);
 
 #if defined(_WIN32)
         Window(Window&& other) noexcept;
         ~Window();
 
-        static std::optional<Window> TryCreate(HINSTANCE instance, int showCommand, UTF8String title,
+        static FlintStd::optional<Window> TryCreate(HINSTANCE instance, int showCommand, UTF8StringView title,
                                                si4 width, si4 height);
-        si4 Run(const std::function<bool(const MSG&)>& onMessage, const std::function<void()>& onFrame);
+        si4 Run(const FlintStd::function<bool(const MSG&)>& onMessage, const FlintStd::function<void()>& onFrame);
 
         HWND NativeHandle() const noexcept
         {
@@ -42,7 +44,7 @@ namespace FlintEngine
         explicit Window(android_app& app);
         ANativeWindow* NativeHandle() const noexcept;
         AAssetManager* Assets() const noexcept;
-        std::function<void()> onSurfaceLost;
+        FlintStd::function<void()> onSurfaceLost;
 
     private:
         android_app& m_app;

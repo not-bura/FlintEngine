@@ -1,3 +1,6 @@
+#include "Domain/Std/Streams.h"
+#include "Domain/Std/Text.h"
+
 #include "SceneFixtures.h"
 #include "VulkanViewport.h"
 #include "EditorHost.h"
@@ -21,7 +24,7 @@ static int CheckPlayback()
     const auto _error = [&](const UTF8Text& text)
     {
         _failed = true;
-        std::cerr << text.View() << std::endl;
+        FlintStd::cerr << text.View() << FlintStd::endl;
     };
     size _picked = 0;
     GamePlayback _playback;
@@ -31,8 +34,8 @@ static int CheckPlayback()
     const UI::Rect _bounds{ 640, 0, 640, 360 };
     for (const auto component : Samples::SampleComponents)
     {
-        const std::string _name(component.substr(7));
-        std::cout << _name << std::endl;
+        const FlintStd::string _name(component.substr(7));
+        FlintStd::cout << _name << FlintStd::endl;
         const auto _file = Path::FromUTF8(UTF8Text(PROJECT_ROOT + _name + "/" + _name + ".flint"));
         _scene = SceneSession::Restore(IO::ReadText(_file));
         const auto _original = _scene.Snapshot();
@@ -182,7 +185,7 @@ static int CheckUIProject()
         RECT _bounds{};
         if (!IsWindowVisible(_game) || !GetClientRect(_game, &_bounds) || !_bounds.right || !_bounds.bottom)
         {
-            std::cerr << "Game view unavailable on pass " << pass << ", handle " << _game << std::endl;
+            FlintStd::cerr << "Game view unavailable on pass " << pass << ", handle " << _game << FlintStd::endl;
             DestroyWindow(_editor);
             return 23;
         }
@@ -267,14 +270,14 @@ static int CheckDocking()
 
 int main(int argc, char** argv)
 {
-    if (argc == 2 && std::string_view(argv[1]) == "--ui-project")
+    if (argc == 2 && FlintStd::string_view(argv[1]) == "--ui-project")
     {
         return CheckUIProject();
     }
-    const auto _result = argc == 2 && std::string_view(argv[1]) == "--docking" ? CheckDocking() : CheckPlayback();
+    const auto _result = argc == 2 && FlintStd::string_view(argv[1]) == "--docking" ? CheckDocking() : CheckPlayback();
     if (_result)
     {
-        std::cerr << "Playback check failed at stage " << _result << std::endl;
+        FlintStd::cerr << "Playback check failed at stage " << _result << FlintStd::endl;
     }
     return _result;
 }

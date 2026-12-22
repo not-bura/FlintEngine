@@ -1,3 +1,11 @@
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Memory.h"
+#include "Domain/Std/Text.h"
+#include "Domain/Std/Thread.h"
+#include "Domain/Std/Values.h"
+
 #include "UI.h"
 #include <algorithm>
 #include <atomic>
@@ -5,30 +13,30 @@
 
 namespace FlintEngine::UI
 {
-    StringId Definition::AddString(std::string text)
+    StringId Definition::AddString(FlintStd::string text)
     {
-        strings.emplace_back(std::move(text));
+        strings.emplace_back(FlintStd::move(text));
         return { static_cast<ui4>(strings.size() - 1) };
     }
 
-    std::string_view Definition::Get(StringId id) const
+    FlintStd::string_view Definition::Get(StringId id) const
     {
         return strings.at(id.value).View();
     }
 
     si4 Style::PixelHeight(si4 fallback) const
     {
-        const auto* _px = std::get_if<Pixels>(&height);
+        const auto* _px = FlintStd::get_if<Pixels>(&height);
         return _px && _px->value > 0 ? _px->value : fallback;
     }
 
     si4 Style::PixelWidth(si4 fallback) const
     {
-        const auto* _px = std::get_if<Pixels>(&width);
+        const auto* _px = FlintStd::get_if<Pixels>(&width);
         return _px && _px->value > 0 ? _px->value : fallback;
     }
 
-    Rect Tree::BoundsOf(std::string_view id) const
+    Rect Tree::BoundsOf(FlintStd::string_view id) const
     {
         const auto _it = m_ids.find(id);
         return _it == m_ids.end() ? Rect{} : Bounds(_it->second);
@@ -36,11 +44,11 @@ namespace FlintEngine::UI
 
     si4 Tree::Radius(size index) const
     {
-        const auto _it = std::ranges::lower_bound(m_corners, index, {}, &Corner::index);
+        const auto _it = FlintStd::ranges::lower_bound(m_corners, index, {}, &Corner::index);
         return _it != m_corners.end() && _it->index == index ? _it->radius : 0;
     }
 
-    PaintStyle Tree::StyleOf(std::string_view id) const
+    PaintStyle Tree::StyleOf(FlintStd::string_view id) const
     {
         const auto _it = m_ids.find(id);
         if (_it == m_ids.end())
@@ -49,7 +57,7 @@ namespace FlintEngine::UI
         }
         const auto _index = _it->second.value;
         PaintStyle _paint{ m_states[_index].style, Radius(_index), {} };
-        const auto _shadow = std::ranges::lower_bound(m_shadows, _index, {}, &DropShadow::index);
+        const auto _shadow = FlintStd::ranges::lower_bound(m_shadows, _index, {}, &DropShadow::index);
         if (_shadow != m_shadows.end() && _shadow->index == _index)
         {
             _paint.shadow = _shadow->shadow;
@@ -57,14 +65,14 @@ namespace FlintEngine::UI
         return _paint;
     }
 
-    Tree::Tree(std::shared_ptr<const Definition> source)
-        : m_source(std::move(source))
+    Tree::Tree(FlintStd::shared_ptr<const Definition> source)
+        : m_source(FlintStd::move(source))
     {
-        static std::atomic<ui8> _next{ 1 };
+        static FlintStd::atomic<ui8> _next{ 1 };
         m_generation = _next++;
         if (!m_source || m_source->elements.empty())
         {
-            throw std::invalid_argument("Missing root");
+            throw FlintStd::invalid_argument("Missing root");
         }
 
         m_states.reserve(m_source->elements.size());
@@ -72,7 +80,7 @@ namespace FlintEngine::UI
         {
             if (m_states.empty() ? node.parent != Index{} : node.parent.value >= m_states.size())
             {
-                throw std::invalid_argument("Invalid parent");
+                throw FlintStd::invalid_argument("Invalid parent");
             }
             auto& _state = m_states.emplace_back();
             _state.text = node.text;
@@ -105,30 +113,30 @@ namespace FlintEngine::UI
                 if (_name == "width" || _name == "height")
                 {
                     auto& _axis = _name == "width" ? _style.width : _style.height;
-                    if (const auto* _px = std::get_if<Pixels>(&_value))
+                    if (const auto* _px = FlintStd::get_if<Pixels>(&_value))
                     {
                         _axis = *_px;
                     }
                     else
                     {
-                        _axis = std::get<Percent>(_value);
+                        _axis = FlintStd::get<Percent>(_value);
                     }
                 }
                 else if (_name == "box-shadow")
                 {
-                    _shadow = std::get<ShadowId>(_value);
+                    _shadow = FlintStd::get<ShadowId>(_value);
                 }
                 else if (_name == "border-radius")
                 {
-                    _radius = std::get<Pixels>(_value).value;
+                    _radius = FlintStd::get<Pixels>(_value).value;
                 }
                 else if (_name == "enabled")
                 {
-                    _style.enabled = std::get<bool>(_value);
+                    _style.enabled = FlintStd::get<bool>(_value);
                 }
                 else if (_name == "color" || _name == "background")
                 {
-                    (_name == "color" ? _style.color : _style.background) = std::get<Color32>(_value);
+                    (_name == "color" ? _style.color : _style.background) = FlintStd::get<Color32>(_value);
                 }
             }
             if (_shadow.value)
@@ -188,13 +196,13 @@ namespace FlintEngine::UI
         // NOTE: Reserve fixed and relative space before sharing the remainder.
         const auto _length = [](const auto& spec, si4 available)
         {
-            if (const auto* _px = std::get_if<Pixels>(&spec))
+            if (const auto* _px = FlintStd::get_if<Pixels>(&spec))
             {
-                return std::clamp(_px->value, 0, available);
+                return FlintStd::clamp(_px->value, 0, available);
             }
-            if (const auto* _percent = std::get_if<Percent>(&spec))
+            if (const auto* _percent = FlintStd::get_if<Percent>(&spec))
             {
-                return static_cast<si4>(std::clamp<sf8>(_percent->value, 0, 100) * available / 100);
+                return static_cast<si4>(FlintStd::clamp<sf8>(_percent->value, 0, 100) * available / 100);
             }
             return available;
         };
@@ -223,7 +231,7 @@ namespace FlintEngine::UI
                     _extent = _p.free / _p.flexible--;
                     _p.free -= _extent;
                 }
-                _extent = std::min(_extent, _total - _p.offset);
+                _extent = FlintStd::min(_extent, _total - _p.offset);
                 (_row ? _rect.x : _rect.y) += _p.offset;
                 _p.offset += _extent;
             }
@@ -251,7 +259,7 @@ namespace FlintEngine::UI
                 }
                 else
                 {
-                    _layout.free = std::max(0, _layout.free - _length(_spec, _total));
+                    _layout.free = FlintStd::max(0, _layout.free - _length(_spec, _total));
                 }
             }
         }
@@ -266,9 +274,9 @@ namespace FlintEngine::UI
             {
                 if (!m_corners.empty())
                 {
-                    const auto _r = std::min(static_cast<sf4>(Radius(i - 1)), std::min(_b.width, _b.height) * 0.5f);
-                    const auto _dx = std::max(0.f, _r - 0.5f - std::min(x - _b.x, _b.x + _b.width - x - 1));
-                    const auto _dy = std::max(0.f, _r - 0.5f - std::min(y - _b.y, _b.y + _b.height - y - 1));
+                    const auto _r = FlintStd::min(static_cast<sf4>(Radius(i - 1)), FlintStd::min(_b.width, _b.height) * 0.5f);
+                    const auto _dx = FlintStd::max(0.f, _r - 0.5f - FlintStd::min(x - _b.x, _b.x + _b.width - x - 1));
+                    const auto _dy = FlintStd::max(0.f, _r - 0.5f - FlintStd::min(y - _b.y, _b.y + _b.height - y - 1));
                     if (_dx * _dx + _dy * _dy > _r * _r)
                     {
                         continue;
@@ -301,7 +309,7 @@ namespace FlintEngine::UI
         for (auto& label : other.labels)
         {
             label.before += _base;
-            labels.push_back(std::move(label));
+            labels.push_back(FlintStd::move(label));
         }
         for (auto corner : other.corners)
         {
@@ -319,12 +327,12 @@ namespace FlintEngine::UI
     void DrawCommandBuffer::AddLabel(TextCommand label, Rect clip, bool vertical)
     {
         labelOptions.push_back({ labels.size(), clip, vertical });
-        AddLabel(std::move(label));
+        AddLabel(FlintStd::move(label));
     }
 
     void DrawCommandBuffer::AddLabel(TextCommand label)
     {
-        labels.push_back({ std::move(label), rectangles.size() });
+        labels.push_back({ FlintStd::move(label), rectangles.size() });
     }
 
     void DrawCommandBuffer::Add(Rect bounds, const PaintStyle& style, Text text, bool selected)
@@ -337,7 +345,7 @@ namespace FlintEngine::UI
         {
             corners.push_back({ rectangles.size(), style.radius });
         }
-        Add(bounds, static_cast<const Style&>(style), std::move(text), selected);
+        Add(bounds, static_cast<const Style&>(style), FlintStd::move(text), selected);
     }
 
     void DrawCommandBuffer::Add(Rect bounds, const Style& style, Text text, bool selected)
@@ -347,10 +355,10 @@ namespace FlintEngine::UI
             return;
         }
         rectangles.emplace_back(DrawRectangle{ bounds, selected ? Color32{ 36, 88, 100, 255 } : style.background });
-        const auto* _id = std::get_if<StringId>(&text);
-        if (_id ? _id->value != 0 : std::get<1>(text) != nullptr)
+        const auto* _id = FlintStd::get_if<StringId>(&text);
+        if (_id ? _id->value != 0 : FlintStd::get<1>(text) != nullptr)
         {
-            AddLabel(TextCommand{ bounds, style.color, std::move(text) });
+            AddLabel(TextCommand{ bounds, style.color, FlintStd::move(text) });
         }
     }
 

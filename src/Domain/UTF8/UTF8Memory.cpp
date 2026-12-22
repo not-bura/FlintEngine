@@ -7,16 +7,7 @@ namespace
 {
     static ui4 LengthInternal(const char8_t* source)
     {
-        ui4 _index = 0;
-
-        while (source[_index] != '\0')
-        {
-            const auto _pointer = source + _index;
-
-            _index += UTF8Char::Size(_pointer);
-        }
-
-        return _index;
+        return static_cast<ui4>(UTF8StringView(source).ByteLength());
     }
 }
 
@@ -46,27 +37,27 @@ UTF8Memory::UTF8Memory(const char8_t* source, ui4 length)
 
 const UTF8Char UTF8Memory::operator [] (const int index) const
 {
-    return UTF8Char{ m_pointer + index };
+    return UTF8StringView(m_pointer, m_length)[index];
 }
 
 const UTF8Char UTF8Memory::operator [] (const ui1 index) const
 {
-    return UTF8Char{ m_pointer + index };
+    return UTF8StringView(m_pointer, m_length)[index];
 }
 
 const UTF8Char UTF8Memory::operator [] (const ui2 index) const
 {
-    return UTF8Char{ m_pointer + index };
+    return UTF8StringView(m_pointer, m_length)[index];
 }
 
 const UTF8Char UTF8Memory::operator [] (const ui4 index) const
 {
-    return UTF8Char{ m_pointer + index };
+    return UTF8StringView(m_pointer, m_length)[index];
 }
 
 const UTF8Char UTF8Memory::operator [] (const ui8& index) const
 {
-    return UTF8Char{ m_pointer + index };
+    return UTF8StringView(m_pointer, m_length)[index];
 }
 
 UTF8Memory::operator const char* () const noexcept

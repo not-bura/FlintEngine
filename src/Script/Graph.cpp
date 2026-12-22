@@ -1,3 +1,10 @@
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Math.h"
+#include "Domain/Std/Streams.h"
+#include "Domain/Std/Text.h"
+
 #include "Graph.h"
 #include "Domain/Type.h"
 #include "ParseFloat.h"
@@ -13,42 +20,42 @@ namespace FlintEngine::Script
     {
         struct Node
         {
-            std::string op;
-            std::vector<std::string> inputs;
+            FlintStd::string op;
+            FlintEngine::List<FlintStd::string> inputs;
             bool visiting{};
-            std::string variable;
+            FlintStd::string variable;
         };
-        void Require(bool valid, const std::string& id)
+        void Require(bool valid, const FlintStd::string& id)
         {
             if (!valid)
             {
-                throw std::runtime_error("Invalid graph node or connection: " + id);
+                throw FlintStd::runtime_error(("Invalid graph node or connection: " + id).c_str());
             }
         }
         class Graph
         {
         public:
-            std::string Lower(std::string_view graph)
+            FlintStd::string Lower(FlintStd::string_view graph)
             {
-                std::istringstream _input{ std::string(graph) };
-                std::string _line;
-                std::string _name;
-                std::string _root;
-                while (std::getline(_input, _line))
+                FlintStd::istringstream _input{ FlintStd::NativeString(graph) };
+                FlintStd::string _line;
+                FlintStd::string _name;
+                FlintStd::string _root;
+                while (FlintStd::getline(_input, _line))
                 {
-                    std::istringstream _row(_line);
-                    std::string _id;
+                    FlintStd::istringstream _row(FlintStd::NativeString(_line));
+                    FlintStd::string _id;
                     if (!(_row >> _id))
                     {
                         continue;
                     }
-                    std::string _token;
+                    FlintStd::string _token;
                     if (_id == "export")
                     {
                         Require(_name.empty() && (_row >> _name >> _root) && !(_row >> _token), _id);
                         Require(_name.find_first_not_of(
                                     "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789") ==
-                                    std::string::npos,
+                                    FlintStd::string::npos,
                                 _name);
                         continue;
                     }
@@ -58,7 +65,7 @@ namespace FlintEngine::Script
                     {
                         _node.inputs.push_back(_token);
                     }
-                    Require(m_nodes.emplace(_id, std::move(_node)).second, _id);
+                    Require(m_nodes.emplace(_id, FlintStd::move(_node)).second, _id);
                 }
                 Require(!_root.empty(), "export");
                 m_code = "export fn " + _name + "(x: float) -> float {\n";
@@ -68,11 +75,11 @@ namespace FlintEngine::Script
             }
 
         private:
-            std::map<std::string, Node> m_nodes;
-            std::string m_code;
+            FlintStd::map<FlintStd::string, Node> m_nodes;
+            FlintStd::string m_code;
             size m_count{};
 
-            std::string Visit(const std::string& id)
+            FlintStd::string Visit(const FlintStd::string& id)
             {
                 Require(m_nodes.contains(id), id);
                 auto& _node = m_nodes.at(id);
@@ -85,7 +92,7 @@ namespace FlintEngine::Script
                 const auto& _op = _node.op;
                 const auto& _pins = _node.inputs;
                 const auto _arity = [&](size count) { Require(_pins.size() == count, id); };
-                std::string _expr;
+                FlintStd::string _expr;
                 if (_op == "input")
                 {
                     _arity(0);
@@ -95,10 +102,10 @@ namespace FlintEngine::Script
                 {
                     _arity(1);
                     sf4 _value{};
-                    const auto _begin = _pins[0].data();
+                    const auto _begin = _pins[0].Bytes();
                     const auto _end = _begin + _pins[0].size();
                     const auto _parse = ParseFloat(_begin, _end, _value);
-                    Require(_parse.ec == std::errc{} && _parse.ptr == _end && std::isfinite(_value), id);
+                    Require(_parse.ec == FlintStd::errc{} && _parse.ptr == _end && FlintStd::isfinite(_value), id);
                     _expr = _pins[0];
                 }
                 else if (_op == "sin" || _op == "cos")
@@ -112,14 +119,14 @@ namespace FlintEngine::Script
                     const auto _condition = Visit(_pins[0]);
                     const auto _yes = Visit(_pins[1]);
                     const auto _no = Visit(_pins[2]);
-                    const auto _temp = "choice" + std::to_string(m_count);
+                    const auto _temp = "choice" + FlintStd::to_string(m_count);
                     m_code += "    let " + _temp + ": float = " + _no + ";\n    if (" + _condition + ") { " + _temp +
                               " = " + _yes + "; }\n";
                     _expr = _temp;
                 }
                 else
                 {
-                    static const std::map<std::string, std::string> _operators{
+                    static const FlintStd::map<FlintStd::string, FlintStd::string> _operators{
                         { "add", "+" }, { "sub", "-" }, { "mul", "*" }, { "div", "/" }, { "less", "<" }
                     };
                     Require(_operators.contains(_op), id);
@@ -128,7 +135,7 @@ namespace FlintEngine::Script
                     const auto _rhs = Visit(_pins[1]);
                     _expr = _lhs + " " + _operators.at(_op) + " " + _rhs;
                 }
-                _node.variable = "v" + std::to_string(m_count++);
+                _node.variable = "v" + FlintStd::to_string(m_count++);
                 m_code += "    let " + _node.variable + (_op == "less" ? ": bool = " : ": float = ") + _expr + ";\n";
                 _node.visiting = false;
                 return _node.variable;
@@ -136,7 +143,7 @@ namespace FlintEngine::Script
         };
     }
 
-    std::string LowerGraph(std::string_view graph)
+    FlintStd::string LowerGraph(FlintStd::string_view graph)
     {
         return Graph{}.Lower(graph);
     }

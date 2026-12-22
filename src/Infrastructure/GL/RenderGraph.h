@@ -1,5 +1,8 @@
 #pragma once
 
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Core.h"
+
 #include "Domain/Type.h"
 #include <array>
 
@@ -41,12 +44,12 @@ namespace FlintEngine::RenderGraph
 
     struct Plan
     {
-        std::array<Node, 8> steps{};
+        FlintEngine::Array<Node, 8> steps{};
         ui4 count = 0;
     };
 
     // NOTE: Each transient image has a single writer. Further readers share the first read transition.
-    template <std::size_t N> constexpr Plan Compile(const std::array<Node, N>& nodes)
+    template <::size N> constexpr Plan Compile(const FlintEngine::Array<Node, N>& nodes)
     {
         Plan _plan;
         static_assert(N <= _plan.steps.size());
@@ -121,9 +124,9 @@ namespace FlintEngine::RenderGraph
             {
                 constexpr Node _horizontal{ Pass::BloomHorizontal, SceneColor, Bright };
                 constexpr Node _vertical{ Pass::BloomVertical, Bright, Glow };
-                return Compile(std::array{ _present, _composite, _vertical, _horizontal, passes... });
+                return Compile(FlintEngine::Array{ _present, _composite, _vertical, _horizontal, passes... });
             }
-            return Compile(std::array{ _present, _composite, passes... });
+            return Compile(FlintEngine::Array{ _present, _composite, passes... });
         };
         const ui4 _input = shadows ? Shadow : 0u;
         constexpr Node _shadow{ Pass::ShadowMap, 0, Shadow };

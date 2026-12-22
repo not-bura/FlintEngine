@@ -1,10 +1,13 @@
 #pragma once
+#include "Domain/Std/Memory.h"
+#include "Domain/Std/Text.h"
+
 #include "Presentation/UI/UI.h"
 #include "Domain/IO/Path.h"
 
 namespace FlintEngine::Editor
 {
-    std::shared_ptr<const UI::Definition> Parse(std::string_view source, std::string_view styles = {});
+    FlintStd::shared_ptr<const UI::Definition> Parse(FlintStd::string_view source, FlintStd::string_view styles = {});
     Path DefaultLayout();
-    std::shared_ptr<const UI::Definition> LoadLayout(const Path& path);
+    FlintStd::shared_ptr<const UI::Definition> LoadLayout(const Path& path);
 }

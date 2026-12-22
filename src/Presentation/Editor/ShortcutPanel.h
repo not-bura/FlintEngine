@@ -1,4 +1,7 @@
 #pragma once
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Values.h"
+
 #include "ScrollBar.h"
 #include "Menu.h"
 
@@ -20,9 +23,9 @@ namespace FlintEngine::Editor
         };
         Shortcuts& m_keys;
         UI::Index m_panel;
-        std::vector<MenuBar::Entry> m_entries;
-        std::vector<Row> m_rows;
-        std::optional<Cell> m_recording;
+        FlintEngine::List<MenuBar::Entry> m_entries;
+        FlintEngine::List<Row> m_rows;
+        FlintStd::optional<Cell> m_recording;
         Layer m_column = Layer::Personal;
         UTF8Text m_status;
         si4 m_first = 0;
@@ -45,6 +48,6 @@ namespace FlintEngine::Editor
         bool Press(const UI::Tree& tree, si4 x, si4 y, bool right);
         bool Scroll(const UI::Tree& tree, si4 x, si4 y, si4 delta);
         void Record(const UTF8Text& key, bool remove, bool unbind);
-        void Emit(UI::DrawCommandBuffer& buffer, const UI::Tree& tree, std::vector<ScrollBar>* bars = nullptr);
+        void Emit(UI::DrawCommandBuffer& buffer, const UI::Tree& tree, FlintEngine::List<ScrollBar>* bars = nullptr);
     };
 }

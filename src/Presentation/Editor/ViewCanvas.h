@@ -1,4 +1,7 @@
 #pragma once
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Memory.h"
+
 #include "Win32Renderer.h"
 
 namespace FlintEngine::Editor
@@ -6,14 +9,14 @@ namespace FlintEngine::Editor
     class ViewCanvas
     {
     private:
-        std::shared_ptr<const UI::Definition> m_source;
+        FlintStd::shared_ptr<const UI::Definition> m_source;
         UI::Tree m_tree;
         UI::DrawCommandBuffer m_buffer;
-        std::unique_ptr<EditorRenderer> m_renderer;
+        FlintStd::unique_ptr<EditorRenderer> m_renderer;
 
     public:
-        explicit ViewCanvas(std::shared_ptr<const UI::Definition> source)
-            : m_source(std::move(source))
+        explicit ViewCanvas(FlintStd::shared_ptr<const UI::Definition> source)
+            : m_source(FlintStd::move(source))
             , m_tree(m_source)
         {
         }

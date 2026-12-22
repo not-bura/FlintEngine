@@ -1,4 +1,6 @@
 #pragma once
+#include "Domain/Std/Text.h"
+
 #include "Assembly.h"
 #include <string_view>
 
@@ -7,9 +9,9 @@ namespace FlintEngine::Script
     // Compiler-only names. Indices are the host's callback ABI.
     struct SceneField
     {
-        std::string_view callback, name;
+        FlintStd::string_view callback, name;
         si4 input, output;
-        std::string_view type;
+        FlintStd::string_view type;
     };
 
     inline constexpr SceneField SceneFields[]{
@@ -79,7 +81,7 @@ namespace FlintEngine::Script
     };
     struct SceneConstant
     {
-        std::string_view type, name;
+        FlintStd::string_view type, name;
         ui4 value;
     };
     inline constexpr SceneConstant SceneConstants[]{

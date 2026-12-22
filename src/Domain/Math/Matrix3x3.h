@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Domain/Std/Math.h"
+
 #include "Point2D.h"
 #include <cmath>
 
@@ -32,8 +34,8 @@ namespace FlintEngine
 
         static Matrix3x3 Rotation(float radians) noexcept
         {
-            const float _c = std::cos(radians);
-            const float _s = std::sin(radians);
+            const float _c = FlintStd::cos(radians);
+            const float _s = FlintStd::sin(radians);
             return { { _c, _s, 0, -_s, _c, 0, 0, 0, 1 } };
         }
 

@@ -1,3 +1,6 @@
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Core.h"
+
 #include "Infrastructure/GL/Material.h"
 #include "Infrastructure/GL/RenderContext.h"
 #include "Infrastructure/GL/RenderGraph.h"
@@ -24,7 +27,7 @@ namespace FlintEngine
     static_assert(!Material{ .filter = static_cast<TextureFilter>(9) }.IsValid());
     static_assert(!Material{ .metallic = -0.1f }.IsValid());
     static_assert(!Material{ .roughness = 1.1f }.IsValid());
-    static_assert(!Material{ .roughness = std::numeric_limits<float>::quiet_NaN() }.IsValid());
+    static_assert(!Material{ .roughness = FlintStd::numeric_limits<float>::quiet_NaN() }.IsValid());
 
     static_assert(GraphicsSettings{}.IsValid());
 #ifdef _DEBUG
@@ -33,7 +36,7 @@ namespace FlintEngine
 #endif
     static_assert(GraphicsSettings{ .toneMapping = ToneMapping::ACESFit, .exposureEV = -2.f }.IsValid());
     static_assert(!GraphicsSettings{ .toneMapping = static_cast<ToneMapping>(3) }.IsValid());
-    static_assert(!GraphicsSettings{ .exposureEV = std::numeric_limits<float>::quiet_NaN() }.IsValid());
+    static_assert(!GraphicsSettings{ .exposureEV = FlintStd::numeric_limits<float>::quiet_NaN() }.IsValid());
     static_assert(!GraphicsSettings{ .bloomStrength = -1.f }.IsValid());
     static_assert(!GraphicsSettings{ .bloomThreshold = 65.f }.IsValid());
     static_assert(GraphicsSettings{ .shadowResolution = 2048 }.IsValid());
@@ -50,7 +53,7 @@ namespace FlintEngine
     static_assert(GraphicsSettings{ .renderScale = 0.5f }.IsValid());
     static_assert(GraphicsSettings{ .renderScale = 2.f }.IsValid());
     static_assert(!GraphicsSettings{ .renderScale = 0.f }.IsValid());
-    static_assert(!GraphicsSettings{ .contrast = std::numeric_limits<float>::quiet_NaN() }.IsValid());
+    static_assert(!GraphicsSettings{ .contrast = FlintStd::numeric_limits<float>::quiet_NaN() }.IsValid());
     static_assert(!GraphicsSettings{ .saturation = 2.1f }.IsValid());
     static_assert(!GraphicsSettings{ .brightness = -1.f }.IsValid());
 
@@ -58,7 +61,7 @@ namespace FlintEngine
     static_assert(StreamingSettings{ .residentBytes = 0, .uploadBytes = 0 }.IsValid());
     static_assert(!StreamingSettings{ .maxJobs = 0 }.IsValid());
     static_assert(!StreamingSettings{ .errorPixels = -1.f }.IsValid());
-    static_assert(!StreamingSettings{ .texelsPerPixel = std::numeric_limits<float>::quiet_NaN() }.IsValid());
+    static_assert(!StreamingSettings{ .texelsPerPixel = FlintStd::numeric_limits<float>::quiet_NaN() }.IsValid());
 
     struct Reversed
     {
@@ -73,17 +76,17 @@ namespace FlintEngine
     };
 
     static_assert(!FloatXY<Reversed> && !FloatXY<Vector2Int>);
-    static_assert(!std::is_convertible_v<Vector2, Point2D>);
-    static_assert(!std::is_convertible_v<ColorHDR, Color01>);
+    static_assert(!FlintStd::is_convertible_v<Vector2, Point2D>);
+    static_assert(!FlintStd::is_convertible_v<ColorHDR, Color01>);
     static_assert(XYCast<Point2D>(Point2D{ 2, 3 }).y == 3);
 
-    static_assert(!std::is_constructible_v<Color32, int, int, int>);
-    static_assert(!std::is_constructible_v<Color01, float, float, float>);
-    static_assert(!std::is_constructible_v<ColorHDR, float, float, float>);
-    static_assert(!std::is_constructible_v<Color01, Color24>);
-    static_assert(!std::is_constructible_v<Color32, Color24>);
-    static_assert(!std::is_default_constructible_v<Color32> && !std::is_default_constructible_v<Color01> &&
-                  !std::is_default_constructible_v<ColorHDR>);
+    static_assert(!FlintStd::is_constructible_v<Color32, int, int, int>);
+    static_assert(!FlintStd::is_constructible_v<Color01, float, float, float>);
+    static_assert(!FlintStd::is_constructible_v<ColorHDR, float, float, float>);
+    static_assert(!FlintStd::is_constructible_v<Color01, Color24>);
+    static_assert(!FlintStd::is_constructible_v<Color32, Color24>);
+    static_assert(!FlintStd::is_default_constructible_v<Color32> && !FlintStd::is_default_constructible_v<Color01> &&
+                  !FlintStd::is_default_constructible_v<ColorHDR>);
 
     constexpr Color24 rgb{ 0, 127, 255 };
     static_assert(Color01{ rgb, 0.25f }.A() == 0.25f);
@@ -95,7 +98,7 @@ namespace FlintEngine
     static_assert(ColorHDR{ 8, -1, 2, 0.5f }.ToColor32().a == 128);
     static_assert(ColorHDR{ 8, -1, 2, 0.5f }.ToColor24().g == 0);
     static_assert(ColorHDR{ 8, -1, 2, 1 }.Saturated().R() == 1);
-    static_assert(Color01{ std::numeric_limits<float>::quiet_NaN(), 0, 0, 1 }.R() == 0);
+    static_assert(Color01{ FlintStd::numeric_limits<float>::quiet_NaN(), 0, 0, 1 }.R() == 0);
     constexpr auto packed = Color01{ -1, 0.5f, 3, 0 }.ToColor32();
     static_assert(packed.r == 0 && packed.g == 128 && packed.b == 255 && packed.a == 0);
     static_assert(
@@ -158,7 +161,7 @@ namespace FlintEngine::RenderGraph
     constexpr Node composite{ Pass::Composite, SceneColor, BackBuffer };
     constexpr Node cycle{ Pass::Scene, BackBuffer, SceneColor };
     constexpr Node scene{ Pass::Scene, 0, SceneColor };
-    static_assert(!Compile(std::array{ composite }).count);
-    static_assert(!Compile(std::array{ composite, cycle }).count);
-    static_assert(!Compile(std::array{ scene, scene }).count);
+    static_assert(!Compile(FlintEngine::Array{ composite }).count);
+    static_assert(!Compile(FlintEngine::Array{ composite, cycle }).count);
+    static_assert(!Compile(FlintEngine::Array{ scene, scene }).count);
 }

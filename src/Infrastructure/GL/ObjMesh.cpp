@@ -1,3 +1,11 @@
+#include "Domain/Type.h"
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Filesystem.h"
+#include "Domain/Std/Math.h"
+#include "Domain/Std/Streams.h"
+#include "Domain/Std/Text.h"
+
 #include "ObjMesh.h"
 #include <array>
 #include <charconv>
@@ -9,22 +17,22 @@ namespace FlintEngine
 {
     namespace
     {
-        using Corner = std::array<size_t, 3>;
+        using Corner = FlintEngine::Array<::size, 3>;
 
-        size_t Index(std::string_view token, size_t count)
+        ::size Index(FlintStd::string_view token, ::size count)
         {
             si4 _value{};
             const auto* _end = token.data() + token.size();
-            const auto _result = std::from_chars(token.data(), _end, _value);
+            const auto _result = FlintStd::from_chars(token.data(), _end, _value);
             const si8 _index = _value < 0 ? si8(count) + _value : si8(_value) - 1;
-            if (_result.ec != std::errc{} || _result.ptr != _end || _index < 0 || size_t(_index) >= count)
+            if (_result.ec != FlintStd::errc{} || _result.ptr != _end || _index < 0 || ::size(_index) >= count)
             {
-                throw std::runtime_error("Invalid OBJ index");
+                throw FlintStd::runtime_error("Invalid OBJ index");
             }
-            return size_t(_index);
+            return ::size(_index);
         }
 
-        Corner ParseCorner(std::string_view token, size_t positions, size_t uv, size_t normals)
+        Corner ParseCorner(FlintStd::string_view token, ::size positions, ::size uv, ::size normals)
         {
             const auto _slash = token.find('/');
             Corner _corner{ Index(token.substr(0, _slash), positions), SIZE_MAX, SIZE_MAX };
@@ -44,38 +52,38 @@ namespace FlintEngine
             return _corner;
         }
 
-        float Scalar(std::istream& input)
+        float Scalar(FlintStd::istream& input)
         {
             float _value{};
-            if (!(input >> _value) || !std::isfinite(_value))
+            if (!(input >> _value) || !FlintStd::isfinite(_value))
             {
-                throw std::runtime_error("Invalid OBJ coordinate");
+                throw FlintStd::runtime_error("Invalid OBJ coordinate");
             }
             return _value;
         }
     }
 
-    ObjMesh LoadObj(const std::filesystem::path& path)
+    ObjMesh LoadObj(const FlintStd::filesystem::path& path)
     {
-        std::ifstream _file(path);
+        FlintStd::ifstream _file(path);
         if (!_file)
         {
-            throw std::runtime_error("Cannot open OBJ mesh");
+            throw FlintStd::runtime_error("Cannot open OBJ mesh");
         }
 
         ObjMesh _mesh;
-        std::vector<Vector3> _positions;
-        std::vector<Vector3> _normals;
-        std::vector<std::array<float, 2>> _uv;
-        std::vector<Vector3> _sums;
-        std::map<Corner, ui4> _lookup;
-        std::vector<Corner> _face;
-        std::string _line;
-        while (std::getline(_file, _line))
+        FlintEngine::List<Vector3> _positions;
+        FlintEngine::List<Vector3> _normals;
+        FlintEngine::List<FlintEngine::Array<float, 2>> _uv;
+        FlintEngine::List<Vector3> _sums;
+        FlintStd::map<Corner, ui4> _lookup;
+        FlintEngine::List<Corner> _face;
+        FlintStd::string _line;
+        while (FlintStd::getline(_file, _line))
         {
-            std::istringstream _input(_line.substr(0, _line.find('#')));
-            _input.imbue(std::locale::classic());
-            std::string _kind;
+            FlintStd::istringstream _input(FlintStd::NativeString(_line.substr(0, _line.find('#'))));
+            _input.imbue(FlintStd::locale::classic());
+            FlintStd::string _kind;
             _input >> _kind;
             if (_kind == "v" || _kind == "vn")
             {
@@ -94,18 +102,18 @@ namespace FlintEngine
             }
 
             _face.clear();
-            for (std::string token; _input >> token;)
+            for (FlintStd::string token; _input >> token;)
             {
                 _face.push_back(ParseCorner(token, _positions.size(), _uv.size(), _normals.size()));
             }
             if (_face.size() < 3)
             {
-                throw std::runtime_error("Incomplete OBJ face");
+                throw FlintStd::runtime_error("Incomplete OBJ face");
             }
 
             // NOTE: Accumulate area-weighted normals by position across UV seams.
             _sums.resize(_positions.size());
-            for (size_t i = 2; i < _face.size(); ++i)
+            for (::size i = 2; i < _face.size(); ++i)
             {
                 const auto _a = _positions[_face[0][0]];
                 const auto _u = _positions[_face[i - 1][0]] - _a;
@@ -134,13 +142,13 @@ namespace FlintEngine
 
         if (_mesh.indices.empty() || _file.bad())
         {
-            throw std::runtime_error("Cannot read OBJ triangles");
+            throw FlintStd::runtime_error("Cannot read OBJ triangles");
         }
         for (const auto& [corner, index] : _lookup)
         {
             const auto& _n = corner[2] == SIZE_MAX ? _sums[corner[0]] : _normals[corner[2]];
-            const float _length = std::hypot(_n.X, _n.Y, _n.Z);
-            if (_length > 0 && std::isfinite(_length))
+            const float _length = FlintStd::hypot(_n.X, _n.Y, _n.Z);
+            if (_length > 0 && FlintStd::isfinite(_length))
             {
                 _mesh.vertices[index].normal = _n / _length;
             }

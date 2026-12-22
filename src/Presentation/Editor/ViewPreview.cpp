@@ -1,3 +1,6 @@
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Memory.h"
+
 #include "ViewCanvas.h"
 #include "WorkspaceFile.h"
 #include <windowsx.h>
@@ -9,11 +12,11 @@ namespace FlintEngine::Editor
         struct Preview
         {
             Path path;
-            std::unique_ptr<ViewCanvas> canvas;
+            FlintStd::unique_ptr<ViewCanvas> canvas;
 
             void Reload(HWND window)
             {
-                canvas = std::make_unique<ViewCanvas>(LoadLayout(path));
+                canvas = FlintStd::make_unique<ViewCanvas>(LoadLayout(path));
                 SetWindowTextW(window, (L"Flint UI   /   " + path.Native().filename().wstring() + L"   /   F5 Reload").c_str());
                 InvalidateRect(window, nullptr, FALSE);
             }
@@ -73,7 +76,7 @@ namespace FlintEngine::Editor
                     return 0;
                 }
             }
-            catch (const std::exception& error)
+            catch (const FlintStd::exception& error)
             {
                 SetWindowTextA(window, error.what());
                 return 0;

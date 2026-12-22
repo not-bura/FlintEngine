@@ -1,5 +1,11 @@
 #pragma once
 
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Memory.h"
+
 #include "Domain/Type.h"
 #include <vulkan/vulkan.hpp>
 #include <algorithm>
@@ -22,7 +28,7 @@ namespace FlintEngine::Vulkan
             }
         }
 
-        throw std::runtime_error("No compatible Vulkan memory type");
+        throw FlintStd::runtime_error("No compatible Vulkan memory type");
     }
 
     struct Buffer
@@ -50,12 +56,12 @@ namespace FlintEngine::Vulkan
         void* mapped = nullptr;
 
         template <class T>
-            requires std::is_trivially_copyable_v<T>
-        void Upload(vk::PhysicalDevice gpu, vk::Device device, std::span<const T> data, vk::BufferUsageFlags usage)
+            requires FlintStd::is_trivially_copyable_v<T>
+        void Upload(vk::PhysicalDevice gpu, vk::Device device, FlintStd::span<const T> data, vk::BufferUsageFlags usage)
         {
             if (data.size_bytes() > capacity)
             {
-                auto _bytes = std::bit_ceil(std::max<size_t>(4096, data.size_bytes()));
+                auto _bytes = FlintStd::bit_ceil(FlintStd::max<::size>(4096, data.size_bytes()));
                 auto _next = device.createBufferUnique({ {}, _bytes, usage });
                 auto _req = device.getBufferMemoryRequirements(*_next);
 
@@ -64,12 +70,12 @@ namespace FlintEngine::Vulkan
                 auto _allocation = device.allocateMemoryUnique({ _req.size, _type });
                 device.bindBufferMemory(*_next, *_allocation, 0);
                 mapped = device.mapMemory(*_allocation, 0, _bytes);
-                buffer = std::move(_next);
-                memory = std::move(_allocation);
+                buffer = FlintStd::move(_next);
+                memory = FlintStd::move(_allocation);
                 capacity = _bytes;
             }
 
-            std::memcpy(mapped, data.data(), data.size_bytes());
+            FlintStd::memcpy(mapped, data.data(), data.size_bytes());
         }
     };
 }

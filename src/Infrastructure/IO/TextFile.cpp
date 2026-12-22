@@ -1,3 +1,7 @@
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Streams.h"
+#include "Domain/Std/Text.h"
+
 #include "TextFile.h"
 #include <fstream>
 #include <iterator>
@@ -8,11 +12,11 @@ namespace FlintEngine::IO
 {
     Path ExecutableDirectory()
     {
-        std::wstring _path(32768, L'\0');
+        FlintStd::wstring _path(32768, L'\0');
         const auto _size = GetModuleFileNameW(nullptr, _path.data(), static_cast<DWORD>(_path.size()));
         if (!_size || _size >= _path.size())
         {
-            throw std::runtime_error("Cannot resolve executable directory");
+            throw FlintStd::runtime_error("Cannot resolve executable directory");
         }
         _path.resize(_size);
         return Path::FromNative(_path).Parent();
@@ -20,12 +24,12 @@ namespace FlintEngine::IO
 
     UTF8Text ReadText(const Path& path)
     {
-        std::ifstream _file(path.Native(), std::ios::binary);
+        FlintStd::ifstream _file(path.Native(), FlintStd::ios::binary);
         if (!_file)
         {
-            throw std::runtime_error("Cannot open UI file");
+            throw FlintStd::runtime_error("Cannot open UI file");
         }
-        _file.exceptions(std::ios::badbit);
-        return UTF8Text(std::string(std::istreambuf_iterator<char>{ _file }, {}));
+        _file.exceptions(FlintStd::ios::badbit);
+        return UTF8Text(FlintStd::string(FlintStd::istreambuf_iterator<char>{ _file }, {}));
     }
 }

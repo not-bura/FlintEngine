@@ -41,11 +41,10 @@ foreach(name IN ITEMS flat mesh)
 endforeach()
 
 set(glue "${ANDROID_NDK}/sources/android/native_app_glue")
+include(../cmake/FlintCore.cmake)
 add_library(flint SHARED
     ${shader_headers}
     "${glue}/android_native_app_glue.c"
-    ../src/Domain/UTF8/UTF8Char.cpp
-    ../src/Domain/UTF8/UTF8String.cpp
     ../src/Domain/UTF8/UTF8Text.cpp
     ../src/Domain/Math/Matrix4x4.cpp
     ../src/Domain/Math/Vector3.cpp
@@ -64,5 +63,5 @@ if(FLINT_GAME_SCRIPT)
     target_compile_definitions(flint PRIVATE FLINT_SCENE_AOT)
 endif()
 target_compile_features(flint PRIVATE cxx_std_20)
-target_include_directories(flint PRIVATE ../src "${glue}" "${shader_dir}")
-target_link_libraries(flint PRIVATE android log EGL GLESv3)
+target_include_directories(flint PRIVATE "${glue}" "${shader_dir}")
+target_link_libraries(flint PRIVATE FlintCore android log EGL GLESv3)

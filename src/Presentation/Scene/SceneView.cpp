@@ -1,3 +1,9 @@
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Math.h"
+#include "Domain/Std/Memory.h"
+#include "Domain/Std/Text.h"
+
 #include "SceneView.h"
 #include <algorithm>
 #include <cmath>
@@ -5,7 +11,7 @@
 namespace FlintEngine::Presentation
 {
     void SceneView::Animate(const Runtime::SceneProgram::Callback& update, sf4 seconds, sf4 delta,
-                            std::span<const ui1> keys)
+                            FlintStd::span<const ui1> keys)
     {
         if (animated.empty())
         {
@@ -42,10 +48,10 @@ namespace FlintEngine::Presentation
                                      _t.scale.Z };
             const sf4 _baseOutputs[]{ _t.position.X, _t.position.Y, _t.position.Z, _t.rotation.X, _t.rotation.Y,
                                       _t.rotation.Z, _t.scale.X,    _t.scale.Y,    _t.scale.Z };
-            static_assert(std::size(_baseInputs) == Script::EntityInputs &&
-                          std::size(_baseOutputs) == Script::EntityOutputs);
-            std::copy_n(_baseInputs, Script::EntityInputs, _inputs);
-            std::copy_n(_baseOutputs, Script::EntityOutputs, _out);
+            static_assert(FlintStd::size(_baseInputs) == Script::EntityInputs &&
+                          FlintStd::size(_baseOutputs) == Script::EntityOutputs);
+            FlintStd::copy_n(_baseInputs, Script::EntityInputs, _inputs);
+            FlintStd::copy_n(_baseOutputs, Script::EntityOutputs, _out);
             auto& _object = animated[i];
             const auto _offset = i * stride;
             for (size j = 0; j < stride; ++j)
@@ -54,11 +60,11 @@ namespace FlintEngine::Presentation
                 const auto _value = _index >= 0 ? _object.Values()[_index].value : static_cast<sf4>(_index == -2);
                 _inputs[Script::EntityInputs + j] = _out[Script::EntityOutputs + j] = _value;
             }
-            Script::Context _context{ std::span(_inputs).first(Script::EntityInputs + stride),
-                                      std::span(_out).first(Script::EntityOutputs + stride), keys };
+            Script::Context _context{ FlintStd::span(_inputs).first(Script::EntityInputs + stride),
+                                      FlintStd::span(_out).first(Script::EntityOutputs + stride), keys };
             if (named)
             {
-                std::array<std::string_view, 33> _types{ "Transform", _entity.component.View() };
+                FlintEngine::Array<FlintStd::string_view, 33> _types{ "Transform", _entity.component.View() };
                 size _count = 2;
                 for (const auto& _type : _entity.Additional())
                 {
@@ -70,7 +76,7 @@ namespace FlintEngine::Presentation
                     fields.push_back({ _field.type.View(), _field.key.View(), _field.value });
                 }
                 _context.entity = _entity.id.View();
-                _context.components = std::span(_types).first(_count);
+                _context.components = FlintStd::span(_types).first(_count);
                 _context.fields = fields;
                 update(seconds, _context);
             }
@@ -85,7 +91,7 @@ namespace FlintEngine::Presentation
                 {
                     if (!_copy)
                     {
-                        _copy = std::make_shared<ComponentData>(*_object.extra);
+                        _copy = FlintStd::make_shared<ComponentData>(*_object.extra);
                         _object.extra = _copy;
                     }
                     _copy->values[index].value = value;
@@ -130,7 +136,7 @@ namespace FlintEngine::Presentation
         {
             _list.clear();
         }
-        constexpr std::string_view _kinds[]{ "Torus", "Tetrahedron", "Cylinder" };
+        constexpr FlintStd::string_view _kinds[]{ "Torus", "Tetrahedron", "Cylinder" };
         for (size i = 0; i < Objects().size(); ++i)
         {
             const auto& _object = Objects()[i];
@@ -198,18 +204,18 @@ namespace FlintEngine::Presentation
         {
             const auto& _m = transforms.World(index).values;
             _pose.position = { _m[12], _m[13], _m[14] };
-            const auto _length = [&](size column) { return std::hypot(_m[column], _m[column + 1], _m[column + 2]); };
+            const auto _length = [&](size column) { return FlintStd::hypot(_m[column], _m[column + 1], _m[column + 2]); };
             _pose.scale = { _length(0), _length(4), _length(8) };
-            constexpr float _degrees = 180.f / std::numbers::pi_v<float>;
-            _pose.rotation.X = std::atan2(-_m[9], _m[10]) * _degrees;
-            _pose.rotation.Y = std::atan2(_m[8], std::hypot(_m[9], _m[10])) * _degrees;
+            constexpr float _degrees = 180.f / FlintStd::numbers::pi_v<float>;
+            _pose.rotation.X = FlintStd::atan2(-_m[9], _m[10]) * _degrees;
+            _pose.rotation.Y = FlintStd::atan2(_m[8], FlintStd::hypot(_m[9], _m[10])) * _degrees;
         }
         return _pose;
     }
 
     Matrix4x4 SceneView::ModelAt(size index, float yaw, float tilt, const Vector3& dimensions) const
     {
-        constexpr float _rad = std::numbers::pi_v<float> / 180;
+        constexpr float _rad = FlintStd::numbers::pi_v<float> / 180;
         const auto& _transform = Objects()[index].transform;
         const auto& _rotation = _transform.rotation;
         const auto& _scale = _transform.scale;

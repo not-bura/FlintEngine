@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Domain/Std/Core.h"
+
 #include "Vector3.h"
 #include <type_traits>
 
@@ -50,7 +52,7 @@ namespace FlintEngine
 
         constexpr Matrix4x4 operator*(const Matrix4x4& rhs) const noexcept
         {
-            if (!std::is_constant_evaluated())
+            if (!FlintStd::is_constant_evaluated())
             {
                 return Multiply(rhs);
             }
@@ -103,5 +105,5 @@ namespace FlintEngine
     };
 
     static_assert(sizeof(Matrix4x4) == 64 && alignof(Matrix4x4) == alignof(float));
-    static_assert(std::is_trivially_copyable_v<Matrix4x4> && std::is_standard_layout_v<Matrix4x4>);
+    static_assert(FlintStd::is_trivially_copyable_v<Matrix4x4> && FlintStd::is_standard_layout_v<Matrix4x4>);
 }

@@ -1,3 +1,11 @@
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Filesystem.h"
+#include "Domain/Std/Math.h"
+#include "Domain/Std/Memory.h"
+
 #include "Runtime/SceneData.h"
 #include "Presentation/Application.h"
 #include "Presentation/GUI.h"
@@ -18,10 +26,10 @@ int FlintEngine::RunApplication(Window& window)
         Runtime::SceneData _scene;
         int _argc = 0;
         const auto _argv = CommandLineToArgvW(GetCommandLineW(), &_argc);
-        const std::unique_ptr<void, decltype(&LocalFree)> _args(_argv, LocalFree);
+        const FlintStd::unique_ptr<void, decltype(&LocalFree)> _args(_argv, LocalFree);
         const auto _root = IO::ExecutableDirectory().Join(UTF8Text("Scenes"));
-        std::map<ui4, std::filesystem::path> _shortcuts;
-        for (const auto& _entry : std::filesystem::directory_iterator(_root.Native()))
+        FlintStd::map<ui4, FlintStd::filesystem::path> _shortcuts;
+        for (const auto& _entry : FlintStd::filesystem::directory_iterator(_root.Native()))
         {
             if (_entry.path().extension() != ".flint")
             {
@@ -32,10 +40,10 @@ int FlintEngine::RunApplication(Window& window)
             if (const auto* _key = _script.Lookup("Shortcut"))
             {
                 const auto _digit = Script::Execute(*_key, 0);
-                if (!(_digit >= 0 && _digit <= 9) || _digit != std::floor(_digit) ||
+                if (!(_digit >= 0 && _digit <= 9) || _digit != FlintStd::floor(_digit) ||
                     !_shortcuts.emplace('0' + static_cast<ui4>(_digit), _entry.path()).second)
                 {
-                    throw std::runtime_error("Expected a unique scene shortcut digit");
+                    throw FlintStd::runtime_error("Expected a unique scene shortcut digit");
                 }
             }
         }
@@ -43,14 +51,14 @@ int FlintEngine::RunApplication(Window& window)
         { return Runtime::SceneData::Read(IO::ReadText(Path::FromNative(_shortcuts.at(key)))); };
         if (_argc > 2)
         {
-            throw std::runtime_error("Expected at most one scene");
+            throw FlintStd::runtime_error("Expected at most one scene");
         }
         _scene = _argc == 2 ? Runtime::SceneData::Read(IO::ReadText(Path::FromNative(_argv[1]))) : _project('2');
         if (!_scene.active)
         {
-            throw std::runtime_error("Expected an active scene");
+            throw FlintStd::runtime_error("Expected an active scene");
         }
-        Runtime::SceneObjects _source(std::move(_scene.objects));
+        Runtime::SceneObjects _source(FlintStd::move(_scene.objects));
         auto _runtime = Runtime::CreateViewport(window.NativeHandle(), _source, false, nullptr);
         auto _last = GetTickCount64();
         return window.Run(
@@ -61,7 +69,7 @@ int FlintEngine::RunApplication(Window& window)
                 {
                     auto _next = _project(static_cast<ui4>(message.wParam));
                     _runtime.reset();
-                    _source = Runtime::SceneObjects(std::move(_next.objects));
+                    _source = Runtime::SceneObjects(FlintStd::move(_next.objects));
                     _runtime = Runtime::CreateViewport(window.NativeHandle(), _source, false, nullptr);
                     _last = GetTickCount64();
                     return true;
@@ -71,11 +79,11 @@ int FlintEngine::RunApplication(Window& window)
             [&]
             {
                 const auto _now = GetTickCount64();
-                _runtime->Frame(float((std::min)(_now - _last, 100ULL)) * 0.001f, true);
+                _runtime->Frame(float((FlintStd::min)(_now - _last, 100ULL)) * 0.001f, true);
                 _last = _now;
             });
     }
-    catch (const std::exception& error)
+    catch (const FlintStd::exception& error)
     {
         MessageBoxA(nullptr, error.what(), "FlintEngine Vulkan", MB_ICONERROR);
         return 1;

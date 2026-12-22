@@ -1,4 +1,8 @@
 #pragma once
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Math.h"
+
 #include "SceneGeometry.h"
 #include "Presentation/Scene/SceneView.h"
 #include "Infrastructure/GL/Camera3D.h"
@@ -26,8 +30,8 @@ namespace FlintEngine::Presentation
         Mesh m_cube, m_floor, m_rect, m_triangle, m_circle, m_terrain;
         GLuint m_grid{};
         GLsizei m_instances{};
-        std::array<Mesh, 3> m_solids{};
-        std::array<Vector3, 6> m_faces{};
+        FlintEngine::Array<Mesh, 3> m_solids{};
+        FlintEngine::Array<Vector3, 6> m_faces{};
         sf4 m_gray = 0.55f;
 
         static GLuint Shader(GLenum type, const char* source)
@@ -41,7 +45,7 @@ namespace FlintEngine::Presentation
             {
                 char _log[1024]{};
                 glGetShaderInfoLog(_shader, sizeof(_log), nullptr, _log);
-                throw std::runtime_error(_log);
+                throw FlintStd::runtime_error(_log);
             }
             return _shader;
         }
@@ -62,12 +66,12 @@ namespace FlintEngine::Presentation
             {
                 char _log[1024]{};
                 glGetProgramInfoLog(_program, sizeof(_log), nullptr, _log);
-                throw std::runtime_error(_log);
+                throw FlintStd::runtime_error(_log);
             }
             return _program;
         }
 
-        static Mesh Upload(const std::vector<Vector3>& points)
+        static Mesh Upload(const FlintEngine::List<Vector3>& points)
         {
             Mesh _mesh{};
             glGenBuffers(1, &_mesh.buffer);
@@ -79,7 +83,7 @@ namespace FlintEngine::Presentation
 
         static Mesh UploadSolid(const MeshData& data)
         {
-            std::vector<Vector3> _points;
+            FlintEngine::List<Vector3> _points;
             _points.reserve(data.indices.size());
             for (auto index : data.indices)
             {
@@ -115,7 +119,7 @@ namespace FlintEngine::Presentation
         {
             const auto _face = program.BindContext("FaceColor");
             m_gray = program.Value("FloorIntensity", 0.55f);
-            std::vector<Vector3> _cube;
+            FlintEngine::List<Vector3> _cube;
             constexpr ui4 _corners[]{ 0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5,
                                      0, 2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3,
                                      2, 3, 7, 2, 7, 6, 0, 4, 5, 0, 5, 1 };
@@ -138,14 +142,14 @@ namespace FlintEngine::Presentation
             m_rect = Upload({ { -1, -1, 0 }, { 1, -1, 0 }, { 1, 1, 0 },
                               { -1, -1, 0 }, { 1, 1, 0 }, { -1, 1, 0 } });
             m_triangle = Upload({ { 0, -1, 0 }, { -1, 1, 0 }, { 1, 1, 0 } });
-            std::vector<Vector3> _circle;
+            FlintEngine::List<Vector3> _circle;
             for (ui4 i = 0; i < 96; ++i)
             {
                 _circle.emplace_back(0, 0, 0);
                 for (ui4 j = i; j <= i + 1; ++j)
                 {
-                    const auto _angle = j * std::numbers::pi_v<float> / 48.f;
-                    _circle.emplace_back(std::cos(_angle), std::sin(_angle), 0);
+                    const auto _angle = j * FlintStd::numbers::pi_v<float> / 48.f;
+                    _circle.emplace_back(FlintStd::cos(_angle), FlintStd::sin(_angle), 0);
                 }
             }
             m_circle = Upload(_circle);
@@ -185,7 +189,7 @@ namespace FlintEngine::Presentation
                 !eglChooseConfig(m_display, _attributes, &_config, 1, &_count) || !_count ||
                 !eglGetConfigAttrib(m_display, _config, EGL_NATIVE_VISUAL_ID, &_format))
             {
-                throw std::runtime_error("No GLES 3 window configuration");
+                throw FlintStd::runtime_error("No GLES 3 window configuration");
             }
             ANativeWindow_setBuffersGeometry(window, 0, 0, _format);
             const EGLint _version[]{ EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE };
@@ -193,7 +197,7 @@ namespace FlintEngine::Presentation
             m_context = eglCreateContext(m_display, _config, EGL_NO_CONTEXT, _version);
             if (!m_surface || !m_context || !eglMakeCurrent(m_display, m_surface, m_surface, m_context))
             {
-                throw std::runtime_error("Cannot create GLES 3 context");
+                throw FlintStd::runtime_error("Cannot create GLES 3 context");
             }
             m_flat = Link(
 #include "flat.vert.inc"
@@ -255,14 +259,14 @@ namespace FlintEngine::Presentation
                 if (scene.Objects()[i].Has("Camera"))
                 {
                     const auto _pose = scene.Pose(i);
-                    constexpr auto _rad = std::numbers::pi_v<float> / 180;
+                    constexpr auto _rad = FlintStd::numbers::pi_v<float> / 180;
                     _camera = { _pose.position.X, _pose.position.Y, _pose.position.Z,
                                 _pose.rotation.Y * _rad, _pose.rotation.X * _rad };
                     break;
                 }
             }
             // NOTE: Flint cameras look along positive Z. GLES clips Z between -W and W.
-            const auto _f = 1.f / std::tan(_camera.verticalFov * 0.5f);
+            const auto _f = 1.f / FlintStd::tan(_camera.verticalFov * 0.5f);
             constexpr float _near = 0.1f, _far = 1000.f;
             const Matrix4x4 _perspective{ { _f * _height / _width, 0, 0, 0, 0, _f, 0, 0,
                                            0, 0, (_far + _near) / (_far - _near), 1,

@@ -1,4 +1,10 @@
+#include "Domain/Type.h"
 #pragma once
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Math.h"
+
 #include "Material.h"
 #include "Domain/Math/Matrix4x4.h"
 #include <algorithm>
@@ -57,13 +63,13 @@ namespace FlintEngine
         bool IsValid() const noexcept
         {
             const auto _finite = [](const Vector3& v)
-            { return std::isfinite(v.X) && std::isfinite(v.Y) && std::isfinite(v.Z); };
+            { return FlintStd::isfinite(v.X) && FlintStd::isfinite(v.Y) && FlintStd::isfinite(v.Z); };
             const auto _color = [&](const Vector3& v, float intensity)
-            { return _finite(v) && v.X >= 0 && v.Y >= 0 && v.Z >= 0 && intensity >= 0 && std::isfinite(intensity); };
+            { return _finite(v) && v.X >= 0 && v.Y >= 0 && v.Z >= 0 && intensity >= 0 && FlintStd::isfinite(intensity); };
             const auto& _d = sunDirection;
             const float _length = _d.X * _d.X + _d.Y * _d.Y + _d.Z * _d.Z;
-            if (count > maxPoints || !std::isfinite(_length) || _length < 1e-8f ||
-                !_color(sunColor, sunIntensity) || !(shadowExtent > 0 && std::isfinite(shadowExtent)))
+            if (count > maxPoints || !FlintStd::isfinite(_length) || _length < 1e-8f ||
+                !_color(sunColor, sunIntensity) || !(shadowExtent > 0 && FlintStd::isfinite(shadowExtent)))
             {
                 return false;
             }
@@ -72,7 +78,7 @@ namespace FlintEngine
             {
                 const auto& _point = points[i];
                 if (!_finite(_point.position) || !_color(_point.color, _point.intensity) ||
-                    !(_point.radius > 0 && std::isfinite(_point.radius)))
+                    !(_point.radius > 0 && FlintStd::isfinite(_point.radius)))
                 {
                     return false;
                 }
@@ -98,16 +104,16 @@ namespace FlintEngine
     {
         struct Item
         {
-            size_t index;
-            size_t dynamic;
-            size_t batch;
+            ::size index;
+            ::size dynamic;
+            ::size batch;
             float depth;
         };
 
-        std::vector<size_t> sources;
-        std::vector<Item> opaque;
-        std::vector<Item> transparent;
-        std::vector<Item> shadow;
+        FlintEngine::List<::size> sources;
+        FlintEngine::List<Item> opaque;
+        FlintEngine::List<Item> transparent;
+        FlintEngine::List<Item> shadow;
 
         void Clear() noexcept
         {
@@ -125,8 +131,8 @@ namespace FlintEngine
 
         struct Draw
         {
-            std::span<const Vertex3D> vertices;
-            std::span<const ui4> indices;
+            FlintStd::span<const Vertex3D> vertices;
+            FlintStd::span<const ui4> indices;
             Matrix4x4 modelView;
             MeshHandle mesh;
             Material material;
@@ -134,7 +140,7 @@ namespace FlintEngine
             DrawLayers layers;
         };
 
-        std::vector<Draw> m_draws;
+        FlintEngine::List<Draw> m_draws;
 
     public:
         RendererListFilter filter;
@@ -150,9 +156,9 @@ namespace FlintEngine
         void BuildLists(RendererLists& lists, bool shadows) const
         {
             lists.Clear();
-            size_t _dynamic = 0;
-            size_t _batch = 0;
-            for (size_t i = 0; i < m_draws.size(); ++i)
+            ::size _dynamic = 0;
+            ::size _batch = 0;
+            for (::size i = 0; i < m_draws.size(); ++i)
             {
                 const auto& _draw = m_draws[i];
                 const bool _alpha = _draw.material.blend == BlendMode::Alpha;
@@ -166,9 +172,9 @@ namespace FlintEngine
 
                 const bool _instanced = _draw.instances != InstanceHandle::Invalid;
                 const float _depth = _draw.modelView.values[14];
-                if (_alpha && (_instanced || !std::isfinite(_depth)))
+                if (_alpha && (_instanced || !FlintStd::isfinite(_depth)))
                 {
-                    throw std::invalid_argument("Transparent draws require individually sortable finite depths");
+                    throw FlintStd::invalid_argument("Transparent draws require individually sortable finite depths");
                 }
 
                 // NOTE: Shared slots keep filtered shadow and camera lists aligned with a single upload.
@@ -186,7 +192,7 @@ namespace FlintEngine
                 }
             }
 
-            std::sort(lists.transparent.begin(), lists.transparent.end(), [](const auto& a, const auto& b)
+            FlintStd::sort(lists.transparent.begin(), lists.transparent.end(), [](const auto& a, const auto& b)
             {
                 return a.depth == b.depth ? a.index < b.index : a.depth > b.depth;
             });
@@ -202,13 +208,13 @@ namespace FlintEngine
         {
             if (instances == InstanceHandle::Invalid)
             {
-                throw std::invalid_argument("Invalid instance handle");
+                throw FlintStd::invalid_argument("Invalid instance handle");
             }
             m_draws.push_back({ {}, {}, view, mesh, material, instances, layers });
         }
 
         // NOTE: Mesh storage must stay valid until Render returns.
-        void Mesh(std::span<const Vertex3D> vertices, std::span<const ui4> indices, const Matrix4x4& modelView,
+        void Mesh(FlintStd::span<const Vertex3D> vertices, FlintStd::span<const ui4> indices, const Matrix4x4& modelView,
                   const Material& material = {}, DrawLayers layers = {})
         {
             if (!indices.empty())

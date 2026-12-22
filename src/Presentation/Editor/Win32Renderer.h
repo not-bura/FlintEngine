@@ -1,14 +1,16 @@
 #pragma once
+#include "Domain/Std/Memory.h"
+
 #include "EditorRenderer.h"
 #include <windows.h>
 
 namespace FlintEngine::Editor
 {
-    std::unique_ptr<Surface> CreateVulkanSurface(HWND window);
-    std::unique_ptr<TextRasterizer> CreateDirectWriteRasterizer();
+    FlintStd::unique_ptr<Surface> CreateVulkanSurface(HWND window);
+    FlintStd::unique_ptr<TextRasterizer> CreateDirectWriteRasterizer();
 
-    inline std::unique_ptr<EditorRenderer> CreateWindowRenderer(HWND window)
+    inline FlintStd::unique_ptr<EditorRenderer> CreateWindowRenderer(HWND window)
     {
-        return std::make_unique<EditorRenderer>(CreateVulkanSurface(window), CreateDirectWriteRasterizer());
+        return FlintStd::make_unique<EditorRenderer>(CreateVulkanSurface(window), CreateDirectWriteRasterizer());
     }
 }

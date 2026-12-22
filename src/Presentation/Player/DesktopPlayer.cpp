@@ -1,3 +1,8 @@
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Filesystem.h"
+#include "Domain/Std/Streams.h"
+
 #include "Player.h"
 #include "PlayerScene.h"
 #include "Infrastructure/IO/TextFile.h"
@@ -19,7 +24,7 @@ namespace FlintEngine
 #ifdef FLINT_ONLY_2D
             if (!Runtime::Scene2D(scene.objects).Count())
             {
-                throw std::runtime_error("This player requires a scene with 2D shapes.");
+                throw FlintStd::runtime_error("This player requires a scene with 2D shapes.");
             }
 #endif
 #ifdef FLINT_SCENE_AOT
@@ -27,7 +32,7 @@ namespace FlintEngine
 #elif defined(FLINT_PLAYER_ASSEMBLY)
             const auto _root = IO::ExecutableDirectory();
             const auto _game = _root.Native() / "Game.fassembly";
-            if (std::filesystem::is_regular_file(_game))
+            if (FlintStd::filesystem::is_regular_file(_game))
             {
                 _program = Runtime::SceneProgram(Script::Assembly::Load(_game));
             }
@@ -36,7 +41,7 @@ namespace FlintEngine
                 _program = Runtime::SceneProgram(Runtime::SceneObjects(scene.objects), _root.Native() / "Scenes");
             }
 #endif
-            PlayerScene _scene(std::move(scene), std::move(_program));
+            PlayerScene _scene(FlintStd::move(scene), FlintStd::move(_program));
             const auto _handle = window.NativeHandle();
             const auto _render = CreatePlayerRenderer(_handle);
             const auto _start = GetTickCount64();
@@ -62,9 +67,9 @@ namespace FlintEngine
             }
             return window.Run(_frame);
         }
-        catch (const std::exception& error)
+        catch (const FlintStd::exception& error)
         {
-            std::cerr << error.what() << '\n';
+            FlintStd::cerr << error.what() << '\n';
             throw;
         }
     }

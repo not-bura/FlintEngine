@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Domain/Std/Containers.h"
+
 #include "SceneView.h"
 #include "Runtime/SceneProgram.h"
 #include "Infrastructure/GL/Camera3D.h"
@@ -27,7 +29,7 @@ namespace FlintEngine::Presentation
             sf4 x, z;
             Color01 color;
         };
-        std::vector<Pane> m_panes;
+        FlintEngine::List<Pane> m_panes;
         void DrawGlass(Renderer3D& draw, const Matrix4x4& view);
 
     public:

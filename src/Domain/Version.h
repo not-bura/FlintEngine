@@ -1,5 +1,10 @@
 #pragma once
 
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Text.h"
+#include "Domain/Std/Values.h"
+
 #include "Type.h"
 #include <array>
 #include <charconv>
@@ -13,7 +18,7 @@ namespace FlintEngine
     class Version
     {
     public:
-        using Bytes = std::array<ui1, 8>;
+        using Bytes = FlintEngine::Array<ui1, 8>;
 
         constexpr Version(ui2 major, ui2 minor, ui4 patch) noexcept
             : m_value((ui8(major) << 48) | (ui8(minor) << 32) | patch)
@@ -58,12 +63,12 @@ namespace FlintEngine
             return Version(_value);
         }
 
-        std::string ToString() const
+        FlintStd::string ToString() const
         {
-            return std::to_string(Major()) + "." + std::to_string(Minor()) + "." + std::to_string(Patch());
+            return FlintStd::to_string(Major()) + "." + FlintStd::to_string(Minor()) + "." + FlintStd::to_string(Patch());
         }
 
-        static std::optional<Version> Parse(std::string_view text)
+        static FlintStd::optional<Version> Parse(FlintStd::string_view text)
         {
             const auto _read = [&](auto& part, bool last)
             {
@@ -72,8 +77,8 @@ namespace FlintEngine
                     return false;
                 }
                 const auto* _end = text.data() + text.size();
-                const auto _result = std::from_chars(text.data(), _end, part);
-                if (_result.ec != std::errc{})
+                const auto _result = FlintStd::from_chars(text.data(), _end, part);
+                if (_result.ec != FlintStd::errc{})
                 {
                     return false;
                 }
@@ -92,7 +97,7 @@ namespace FlintEngine
             ui4 _patch{};
             if (!_read(_major, false) || !_read(_minor, false) || !_read(_patch, true))
             {
-                return std::nullopt;
+                return FlintStd::nullopt;
             }
             return Version{ _major, _minor, _patch };
         }

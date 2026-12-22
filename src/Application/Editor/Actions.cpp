@@ -1,3 +1,8 @@
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Math.h"
+#include "Domain/Std/Text.h"
+
 #include "ComponentSchema.h"
 #include "Actions.h"
 #include "SceneSession.h"
@@ -14,18 +19,18 @@ namespace FlintEngine::Editor
             const auto _bytes = text.View();
             sf4 _value{};
             const auto _end = _bytes.data() + _bytes.size();
-            const auto _parsed = std::from_chars(_bytes.data(), _end, _value);
-            if (_parsed.ec != std::errc{} || _parsed.ptr != _end || !std::isfinite(_value) ||
-                std::abs(_value) > 10000000.f)
+            const auto _parsed = FlintStd::from_chars(_bytes.data(), _end, _value);
+            if (_parsed.ec != FlintStd::errc{} || _parsed.ptr != _end || !FlintStd::isfinite(_value) ||
+                FlintStd::abs(_value) > 10000000.f)
             {
-                throw std::invalid_argument("Expected a finite coordinate within +/-10000000");
+                throw FlintStd::invalid_argument("Expected a finite coordinate within +/-10000000");
             }
             return _value;
         }
     }
 
-    bool ApplyEdit(SceneSession& session, Action action, std::span<const UTF8Text> args,
-                   std::span<const CustomProperty> fields)
+    bool ApplyEdit(SceneSession& session, Action action, FlintStd::span<const UTF8Text> args,
+                   FlintStd::span<const CustomProperty> fields)
     {
         if (args.size() != Actions[static_cast<size>(action)].arguments)
         {
@@ -38,7 +43,7 @@ namespace FlintEngine::Editor
             return session.Select(EntityId(args.front()));
         case Action::AddComponent:
         {
-            std::vector<ComponentValue> _defaults;
+            FlintEngine::List<ComponentValue> _defaults;
             for (const auto& field : fields)
             {
                 if (field.initial.type == args.front())
@@ -61,18 +66,18 @@ namespace FlintEngine::Editor
                 const auto _text = args[2].View();
                 const auto _end = _text.data() + _text.size();
                 double _number{};
-                const auto _result = std::from_chars(_text.data(), _end, _number);
-                if (_result.ec != std::errc{} || _result.ptr != _end || std::abs(_number) > 10000000 ||
+                const auto _result = FlintStd::from_chars(_text.data(), _end, _number);
+                if (_result.ec != FlintStd::errc{} || _result.ptr != _end || FlintStd::abs(_number) > 10000000 ||
                     !field.Accepts(field.kind == "float" ? static_cast<sf4>(_number) : _number))
                 {
-                    throw std::invalid_argument("Invalid component value");
+                    throw FlintStd::invalid_argument("Invalid component value");
                 }
                 return session.SetValue({ args[0], args[1], static_cast<sf4>(_number) });
             }
             const auto _field = FindTransformField(args[1].View());
             if (args[0] != "Transform" || !_field.group)
             {
-                throw std::invalid_argument("Unknown component property");
+                throw FlintStd::invalid_argument("Unknown component property");
             }
             if (!session.HasSelection())
             {

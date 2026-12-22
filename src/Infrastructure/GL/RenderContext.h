@@ -1,4 +1,7 @@
 #pragma once
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Memory.h"
+
 #include "Domain/Color/Color.h"
 #include "GraphicsSettings.h"
 #include <memory>
@@ -26,8 +29,8 @@ namespace FlintEngine
     struct MaskBatch
     {
         TextureHandle atlas;
-        std::span<const MaskVertex> vertices;
-        std::span<const ui4> indices;
+        FlintStd::span<const MaskVertex> vertices;
+        FlintStd::span<const ui4> indices;
     };
 
     enum class TargetFormat
@@ -78,7 +81,7 @@ namespace FlintEngine
     {
     private:
         struct State;
-        std::unique_ptr<State> m_state;
+        FlintStd::unique_ptr<State> m_state;
 
     public:
         explicit RenderContext(HWND__* window);
@@ -89,26 +92,26 @@ namespace FlintEngine
         GraphicsSettings GetSettings() const noexcept;
         DisplayInfo GetDisplayInfo() const noexcept;
 
-        TextureHandle CreateTexture(ui4 width, ui4 height, std::span<const Color32> pixels);
+        TextureHandle CreateTexture(ui4 width, ui4 height, FlintStd::span<const Color32> pixels);
         void DestroyTexture(TextureHandle texture);
 
         // NOTE: Each affine matrix maps one mesh instance to the batch's local space.
-        InstanceHandle CreateInstances(std::span<const Matrix4x4> models);
+        InstanceHandle CreateInstances(FlintStd::span<const Matrix4x4> models);
         void DestroyInstances(InstanceHandle instances);
 
-        PostShader CreatePostShader(std::span<const ui4> spirv, TargetFormat format = TargetFormat::RGBA16Float,
+        PostShader CreatePostShader(FlintStd::span<const ui4> spirv, TargetFormat format = TargetFormat::RGBA16Float,
                                     PostStage stage = PostStage::Fragment);
         void DestroyPostShader(PostShader shader);
 
-        MeshHandle CreateMesh(std::span<const Vertex3D> vertices, std::span<const ui4> indices);
+        MeshHandle CreateMesh(FlintStd::span<const Vertex3D> vertices, FlintStd::span<const ui4> indices);
         void DestroyMesh(MeshHandle mesh);
 
         // NOTE: Submit one complete frame. Returns false when presentation is unavailable.
         bool Render(Color01 background, const Renderer2D& batch);
-        bool Render(Color01 background, std::span<const Renderer2D> passes);
-        bool Render(Color01 background, std::span<const Renderer2D> scene, CompositeEffect effect,
-                    std::span<const Renderer2D> overlays, const Renderer3D* opaque = nullptr,
-                    const TraceScene* trace = nullptr, std::span<const PostPass> post = {},
+        bool Render(Color01 background, FlintStd::span<const Renderer2D> passes);
+        bool Render(Color01 background, FlintStd::span<const Renderer2D> scene, CompositeEffect effect,
+                    FlintStd::span<const Renderer2D> overlays, const Renderer3D* opaque = nullptr,
+                    const TraceScene* trace = nullptr, FlintStd::span<const PostPass> post = {},
                     RenderGraph::DynamicGraph* graph = nullptr, const MaskBatch* masks = nullptr);
     };
 }

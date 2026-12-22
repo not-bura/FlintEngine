@@ -1,3 +1,14 @@
+#include "Domain/Type.h"
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Math.h"
+#include "Domain/Std/Memory.h"
+#include "Domain/Std/Thread.h"
+#include "Domain/Std/Time.h"
+#include "Domain/Std/Values.h"
+
 #include "StreamingScene.h"
 #include "RenderContext.h"
 #include <algorithm>
@@ -14,7 +25,7 @@ namespace FlintEngine
     namespace
     {
         constexpr ui4 missing = ~ui4{ 0 };
-        using Page = std::variant<GeometryPage, std::vector<Color32>>;
+        using Page = FlintStd::variant<GeometryPage, FlintEngine::List<Color32>>;
 
         struct Slot
         {
@@ -40,7 +51,7 @@ namespace FlintEngine
         struct Job
         {
             Request request;
-            std::future<Page> result;
+            FlintStd::future<Page> result;
         };
 
         struct Node
@@ -71,14 +82,14 @@ namespace FlintEngine
             return ui8(level.width) * level.height * sizeof(Color32);
         }
 
-        template <class T> void ValidateLevels(const std::vector<T>& levels)
+        template <class T> void ValidateLevels(const FlintEngine::List<T>& levels)
         {
             ui8 _last = 0;
             for (const auto& level : levels)
             {
                 if (Bytes(level) <= _last)
                 {
-                    throw std::invalid_argument("Streaming levels must grow in byte size");
+                    throw FlintStd::invalid_argument("Streaming levels must grow in byte size");
                 }
                 _last = Bytes(level);
             }
@@ -101,48 +112,48 @@ namespace FlintEngine
             return Bytes(level);
         }
 
-        std::vector<Slot> slots;
-        std::vector<Visible> visible;
-        std::vector<ui4> order;
-        std::vector<Node> nodes;
-        std::vector<ui4> residents;
-        std::vector<Request> requests;
-        std::vector<ui4> lru;
+        FlintEngine::List<Slot> slots;
+        FlintEngine::List<Visible> visible;
+        FlintEngine::List<ui4> order;
+        FlintEngine::List<Node> nodes;
+        FlintEngine::List<ui4> residents;
+        FlintEngine::List<Request> requests;
+        FlintEngine::List<ui4> lru;
         ui8 frame = 0;
         StreamingStats stats;
-        std::vector<Job> jobs;
+        FlintEngine::List<Job> jobs;
 
         State(RenderContext& context, StreamSource input)
             : context(context)
-            , source(std::move(input))
+            , source(FlintStd::move(input))
             , mipmaps(context.GetDisplayInfo().mipmaps)
-            , slots(source.clusters.size() * 2)
+            , slots(FlintEngine::List<Slot>::WithSize(source.clusters.size() * 2))
         {
             if (source.clusters.size() > missing / 2)
             {
-                throw std::invalid_argument("Too many streaming clusters");
+                throw FlintStd::invalid_argument("Too many streaming clusters");
             }
 
             for (const auto& cluster : source.clusters)
             {
                 if (cluster.proxy == MeshHandle::Invalid || !(cluster.radius > 0) ||
-                    !std::isfinite(cluster.radius) || !std::isfinite(cluster.center.X) ||
-                    !std::isfinite(cluster.center.Y) || !std::isfinite(cluster.center.Z) ||
+                    !FlintStd::isfinite(cluster.radius) || !FlintStd::isfinite(cluster.center.X) ||
+                    !FlintStd::isfinite(cluster.center.Y) || !FlintStd::isfinite(cluster.center.Z) ||
                     cluster.geometry.empty() || !source.loadGeometry ||
                     (!cluster.texture.empty() && !source.loadTexture))
                 {
-                    throw std::invalid_argument("Invalid streaming cluster or loader");
+                    throw FlintStd::invalid_argument("Invalid streaming cluster or loader");
                 }
 
                 ValidateLevels(cluster.geometry);
                 ValidateLevels(cluster.texture);
-                float _previous = std::numeric_limits<float>::infinity();
+                float _previous = FlintStd::numeric_limits<float>::infinity();
                 for (const auto& level : cluster.geometry)
                 {
                     if (!level.vertexCount || !level.indexCount || level.indexCount % 3 ||
                         !(level.error >= 0 && level.error < _previous))
                     {
-                        throw std::invalid_argument("Invalid geometry level");
+                        throw FlintStd::invalid_argument("Invalid geometry level");
                     }
                     _previous = level.error;
                 }
@@ -152,12 +163,12 @@ namespace FlintEngine
                 {
                     if (!level.width || !level.height || level.width > 65536 || level.height > 65536)
                     {
-                        throw std::invalid_argument("Invalid texture level");
+                        throw FlintStd::invalid_argument("Invalid texture level");
                     }
                     const auto _size = ResidentBytes(level);
                     if (_size <= _previousSize)
                     {
-                        throw std::invalid_argument("Texture levels must grow in resident size");
+                        throw FlintStd::invalid_argument("Texture levels must grow in resident size");
                     }
                     _previousSize = _size;
                 }
@@ -165,7 +176,7 @@ namespace FlintEngine
 
             residents.reserve(slots.size());
             order.resize(source.clusters.size());
-            std::iota(order.begin(), order.end(), 0u);
+            FlintStd::iota(order.begin(), order.end(), 0u);
             if (!order.empty())
             {
                 BuildNode(0, static_cast<ui4>(order.size()));
@@ -179,12 +190,12 @@ namespace FlintEngine
             for (ui4 i = first; i < end; ++i)
             {
                 const auto& _p = source.clusters[order[i]].center;
-                _lo.X = std::min(_lo.X, _p.X);
-                _lo.Y = std::min(_lo.Y, _p.Y);
-                _lo.Z = std::min(_lo.Z, _p.Z);
-                _hi.X = std::max(_hi.X, _p.X);
-                _hi.Y = std::max(_hi.Y, _p.Y);
-                _hi.Z = std::max(_hi.Z, _p.Z);
+                _lo.X = FlintStd::min(_lo.X, _p.X);
+                _lo.Y = FlintStd::min(_lo.Y, _p.Y);
+                _lo.Z = FlintStd::min(_lo.Z, _p.Z);
+                _hi.X = FlintStd::max(_hi.X, _p.X);
+                _hi.Y = FlintStd::max(_hi.Y, _p.Y);
+                _hi.Z = FlintStd::max(_hi.Z, _p.Z);
             }
 
             const auto _center = (_lo + _hi) * 0.5f;
@@ -193,7 +204,7 @@ namespace FlintEngine
             {
                 const auto& _cluster = source.clusters[order[i]];
                 const auto _delta = _cluster.center - _center;
-                _radius = std::max(_radius, std::hypot(_delta.X, _delta.Y, _delta.Z) + _cluster.radius);
+                _radius = FlintStd::max(_radius, FlintStd::hypot(_delta.X, _delta.Y, _delta.Z) + _cluster.radius);
             }
 
             const auto _index = static_cast<ui4>(nodes.size());
@@ -209,7 +220,7 @@ namespace FlintEngine
                                : _extent.Y >= _extent.Z                         ? &Vector3::Y
                                                                                 : &Vector3::Z;
             const ui4 _mid = first + (end - first) / 2;
-            std::nth_element(
+            FlintStd::nth_element(
                 order.begin() + first, order.begin() + _mid, order.begin() + end, [&](ui4 a, ui4 b)
                 { return source.clusters[a].center.*_axis < source.clusters[b].center.*_axis; });
             nodes[_index].left = BuildNode(first, _mid);
@@ -262,23 +273,23 @@ namespace FlintEngine
             }
             visible.clear();
             stats.tested = 0;
-            const float _tanY = std::tan(lens.verticalFov * 0.5f);
+            const float _tanY = FlintStd::tan(lens.verticalFov * 0.5f);
             const float _tanX = _tanY * display.outputWidth / display.outputHeight;
-            const float _planeX = std::sqrt(1.f + _tanX * _tanX);
-            const float _planeY = std::sqrt(1.f + _tanY * _tanY);
+            const float _planeX = FlintStd::sqrt(1.f + _tanX * _tanX);
+            const float _planeY = FlintStd::sqrt(1.f + _tanY * _tanY);
             const float _focal = display.sceneHeight / (2.f * _tanY);
 
             // NOTE: The editor can apply non-uniform terrain scale before the camera transform.
-            const auto _axisLength = [&](std::size_t offset)
+            const auto _axisLength = [&](::size offset)
             {
-                return std::hypot(view.values[offset], view.values[offset + 1], view.values[offset + 2]);
+                return FlintStd::hypot(view.values[offset], view.values[offset + 1], view.values[offset + 2]);
             };
-            const float _scale = std::max({ _axisLength(0), _axisLength(4), _axisLength(8) });
+            const float _scale = FlintStd::max({ _axisLength(0), _axisLength(4), _axisLength(8) });
             const auto _outside = [&](const Vector3& p, float radius)
             {
                 radius *= _scale;
                 return p.Z + radius < lens.nearPlane || p.Z - radius > lens.farPlane ||
-                       std::abs(p.X) > p.Z * _tanX + radius * _planeX || std::abs(p.Y) > p.Z * _tanY + radius * _planeY;
+                       FlintStd::abs(p.X) > p.Z * _tanX + radius * _planeX || FlintStd::abs(p.Y) > p.Z * _tanY + radius * _planeY;
             };
 
             const auto _visit = [&](auto&& visit, ui4 index) -> void
@@ -308,7 +319,7 @@ namespace FlintEngine
                         continue;
                     }
 
-                    const float _density = _focal * _scale / std::max(lens.nearPlane, _p.Z - _radius * _scale);
+                    const float _density = _focal * _scale / FlintStd::max(lens.nearPlane, _p.Z - _radius * _scale);
                     visible.push_back({ _id, _density, 2.f * _radius * _density, _p });
                 }
             };
@@ -320,15 +331,15 @@ namespace FlintEngine
 
 #ifdef _DEBUG
             const auto _reference =
-                std::count_if(source.clusters.begin(), source.clusters.end(), [&](const StreamCluster& cluster)
+                FlintStd::count_if(source.clusters.begin(), source.clusters.end(), [&](const StreamCluster& cluster)
                               { return !_outside(view.TransformPoint(cluster.center), cluster.radius); });
-            if (static_cast<std::size_t>(_reference) != visible.size())
+            if (static_cast<::size>(_reference) != visible.size())
             {
-                throw std::logic_error("Hierarchy rejected a visible cluster");
+                throw FlintStd::logic_error("Hierarchy rejected a visible cluster");
             }
 #endif
 
-            std::sort(visible.begin(), visible.end(), [](const Visible& a, const Visible& b)
+            FlintStd::sort(visible.begin(), visible.end(), [](const Visible& a, const Visible& b)
                       { return a.diameter != b.diameter ? a.diameter > b.diameter : a.id < b.id; });
 
             stats.visible = static_cast<ui4>(visible.size());
@@ -381,7 +392,7 @@ namespace FlintEngine
                              [&](const TextureLevel& mip, float bias)
                              {
                                  return item.diameter * settings.texelsPerPixel >
-                                        std::max(mip.width, mip.height) * bias;
+                                        FlintStd::max(mip.width, mip.height) * bias;
                              });
                 }
 
@@ -423,7 +434,7 @@ namespace FlintEngine
                     }
                 }
 
-                std::sort(lru.begin(), lru.end(),
+                FlintStd::sort(lru.begin(), lru.end(),
                           [&](ui4 a, ui4 b) { return slots[a].lastUse > slots[b].lastUse; });
             }
 
@@ -433,7 +444,7 @@ namespace FlintEngine
                 {
                     if (lru.empty())
                     {
-                        throw std::logic_error("Inconsistent streaming plan");
+                        throw FlintStd::logic_error("Inconsistent streaming plan");
                     }
 
                     auto& _slot = slots[lru.back()];
@@ -452,7 +463,7 @@ namespace FlintEngine
                 const auto& _request = it->request;
                 auto& _slot = slots[_request.slot];
                 const bool _wanted = _slot.wanted == _request.level;
-                if (it->result.wait_for(std::chrono::seconds(0)) != std::future_status::ready ||
+                if (it->result.wait_for(FlintStd::chrono::seconds(0)) != FlintStd::future_status::ready ||
                     (_wanted && _request.uploadBytes > settings.uploadBytes - stats.uploadBytes))
                 {
                     ++it;
@@ -467,7 +478,7 @@ namespace FlintEngine
                     {
                         _page = it->result.get();
                     }
-                    catch (const std::exception&)
+                    catch (const FlintStd::exception&)
                     {
                         _slot.failed = _request.level;
                         ++stats.failed;
@@ -477,7 +488,7 @@ namespace FlintEngine
 
                     Release(_slot);
                     _makeRoom(_request.bytes);
-                    if (const auto* _mesh = std::get_if<GeometryPage>(&_page))
+                    if (const auto* _mesh = FlintStd::get_if<GeometryPage>(&_page))
                     {
                         _slot.mesh = context.CreateMesh(_mesh->vertices, _mesh->indices);
                     }
@@ -485,7 +496,7 @@ namespace FlintEngine
                     {
                         const auto& _level = source.clusters[_request.slot / 2].texture[_request.level];
                         _slot.texture = context.CreateTexture(_level.width, _level.height,
-                                                                  std::get<std::vector<Color32>>(_page));
+                                                                  FlintStd::get<FlintEngine::List<Color32>>(_page));
                     }
 
                     _slot.residentIndex = static_cast<ui4>(residents.size());
@@ -513,7 +524,7 @@ namespace FlintEngine
                 }
 
                 jobs.push_back(
-                    { request, std::async(std::launch::async, [this, request] { return Read(request); }) });
+                    { request, FlintStd::async(FlintStd::launch::async, [this, request] { return Read(request); }) });
                 _slot.busy = true;
             }
 
@@ -538,7 +549,7 @@ namespace FlintEngine
                 auto _pixels = source.loadTexture(_id, _level);
                 if (_pixels.size() * sizeof(Color32) != request.uploadBytes)
                 {
-                    throw std::runtime_error("Unexpected mip size");
+                    throw FlintStd::runtime_error("Unexpected mip size");
                 }
 
                 return _pixels;
@@ -547,9 +558,9 @@ namespace FlintEngine
             auto _mesh = source.loadGeometry(_id, _level);
             const auto& _info = _cluster.geometry[_level];
             if (_mesh.vertices.size() != _info.vertexCount || _mesh.indices.size() != _info.indexCount ||
-                *std::max_element(_mesh.indices.begin(), _mesh.indices.end()) >= _info.vertexCount)
+                *FlintStd::max_element(_mesh.indices.begin(), _mesh.indices.end()) >= _info.vertexCount)
             {
-                throw std::runtime_error("Invalid geometry page");
+                throw FlintStd::runtime_error("Invalid geometry page");
             }
 
             return _mesh;
@@ -584,7 +595,7 @@ namespace FlintEngine
     };
 
     StreamingScene::StreamingScene(RenderContext& context, StreamSource source)
-        : m_state(std::make_unique<State>(context, std::move(source)))
+        : m_state(FlintStd::make_unique<State>(context, FlintStd::move(source)))
     {
     }
 
@@ -599,14 +610,14 @@ namespace FlintEngine
     {
         if (!settings.IsValid())
         {
-            throw std::invalid_argument("Invalid streaming settings");
+            throw FlintStd::invalid_argument("Invalid streaming settings");
         }
 
         if (!(draw.camera.verticalFov > 0 && draw.camera.verticalFov < 3.14159265f &&
               draw.camera.nearPlane > 0 && draw.camera.farPlane > draw.camera.nearPlane &&
-              std::isfinite(draw.camera.farPlane)))
+              FlintStd::isfinite(draw.camera.farPlane)))
         {
-            throw std::invalid_argument("Invalid streaming camera");
+            throw FlintStd::invalid_argument("Invalid streaming camera");
         }
 
         auto& _state = *m_state;
@@ -627,7 +638,7 @@ namespace FlintEngine
         if (_state.stats.residentBytes > settings.residentBytes ||
             _state.stats.uploadBytes > settings.uploadBytes)
         {
-            throw std::logic_error("Streaming budget exceeded");
+            throw FlintStd::logic_error("Streaming budget exceeded");
         }
 
         _state.Submit(draw, view);

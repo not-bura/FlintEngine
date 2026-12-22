@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Domain/Std/Containers.h"
+
 #include "../GraphicsSettings.h"
 #include "../RenderGraph.h"
 #include <vulkan/vulkan.hpp>
@@ -14,7 +16,7 @@ namespace FlintEngine::Vulkan
         // NOTE: Start, upload, culling and one boundary per render graph step.
         static constexpr ui4 capacity = 3 + ui4(RenderGraph::Plan{}.steps.size());
         vk::UniqueQueryPool m_pool;
-        std::array<Field, capacity> m_fields{};
+        FlintEngine::Array<Field, capacity> m_fields{};
         ui4 m_count = 0;
         ui8 m_mask = 0;
         double m_msPerTick = 0;

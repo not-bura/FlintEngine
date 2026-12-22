@@ -1,4 +1,8 @@
 #pragma once
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Text.h"
+
 #include "CustomProperty.h"
 #include "Domain/Type.h"
 #include "Domain/UTF8/UTF8Text.h"
@@ -57,8 +61,8 @@ namespace FlintEngine::Editor
     {
         Action action;
         ActionKind kind;
-        std::string_view operation;
-        std::string_view builtin{};
+        FlintStd::string_view operation;
+        FlintStd::string_view builtin{};
         ui4 arguments = 0;
     };
 
@@ -99,10 +103,10 @@ namespace FlintEngine::Editor
         { Action::SetProperty, ActionKind::Edit, "SetProperty", {}, 3 }
     };
 
-    static_assert(std::size(Actions) == static_cast<size>(Action::Count));
+    static_assert(FlintStd::size(Actions) == static_cast<size>(Action::Count));
     static_assert([]()
     {
-        for (size i = 0; i < std::size(Actions); ++i)
+        for (size i = 0; i < FlintStd::size(Actions); ++i)
         {
             if (static_cast<size>(Actions[i].action) != i)
             {
@@ -123,6 +127,6 @@ namespace FlintEngine::Editor
     }
 
     class SceneSession;
-    bool ApplyEdit(SceneSession& session, Action action, std::span<const UTF8Text> args = {},
-                   std::span<const CustomProperty> fields = {});
+    bool ApplyEdit(SceneSession& session, Action action, FlintStd::span<const UTF8Text> args = {},
+                   FlintStd::span<const CustomProperty> fields = {});
 }

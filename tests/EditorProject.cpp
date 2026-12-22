@@ -1,3 +1,8 @@
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Filesystem.h"
+#include "Domain/Std/Streams.h"
+#include "Domain/Std/Text.h"
+
 #include "Infrastructure/IO/ProjectFiles.h"
 #include "Infrastructure/IO/TextFile.h"
 #include <windows.h>
@@ -13,11 +18,11 @@ namespace
     {
         if (!value)
         {
-            throw std::runtime_error(message);
+            throw FlintStd::runtime_error(message);
         }
     }
 
-    void Run(const std::filesystem::path& root)
+    void Run(const FlintStd::filesystem::path& root)
     {
         IO::ProjectFiles _files;
         Check(IO::ProjectFiles::RecoveryDirectory() == IO::ExecutableDirectory().Join(UTF8Text("Recovery")),
@@ -45,9 +50,9 @@ namespace
         ProjectSession _next(_restored, _files, _recovery);
         Check(_scene.Snapshot() == _restored.Snapshot(), "Restart");
         const auto _moved = root / "Moved";
-        std::filesystem::create_directory(_moved);
-        std::filesystem::copy(_recovery.Native(), _moved / "Recovery", std::filesystem::copy_options::recursive);
-        std::filesystem::copy_file(_first.Native(), _moved / _first.Native().filename());
+        FlintStd::filesystem::create_directory(_moved);
+        FlintStd::filesystem::copy(_recovery.Native(), _moved / "Recovery", FlintStd::filesystem::copy_options::recursive);
+        FlintStd::filesystem::copy_file(_first.Native(), _moved / _first.Native().filename());
         SceneSession _portable;
         ProjectSession _copy(_portable, _files, Path::FromNative(_moved / "Recovery"));
         Check(_portable.Snapshot() == _scene.Snapshot(), "Moved Empty draft");
@@ -91,9 +96,9 @@ namespace
                 {
                     _next.Open(_bad);
                 }
-                throw std::logic_error("Invalid operation accepted");
+                throw FlintStd::logic_error("Invalid operation accepted");
             }
-            catch (const std::runtime_error&)
+            catch (const FlintStd::runtime_error&)
             {
                 Check(_next.File() == _other && _restored.Selected().id == "cube", "Lost active project");
             }
@@ -119,8 +124,8 @@ namespace
 int main()
 {
     const auto _root =
-        std::filesystem::temp_directory_path() / ("FlintProjectTest-" + std::to_string(GetCurrentProcessId()));
-    if (!std::filesystem::create_directory(_root))
+        FlintStd::filesystem::temp_directory_path() / FlintStd::NativeString("FlintProjectTest-" + FlintStd::to_string(GetCurrentProcessId()));
+    if (!FlintStd::filesystem::create_directory(_root))
     {
         return 1;
     }
@@ -128,11 +133,11 @@ int main()
     {
         Run(_root);
     }
-    catch (const std::exception& error)
+    catch (const FlintStd::exception& error)
     {
-        std::cerr << error.what() << '\n';
+        FlintStd::cerr << error.what() << '\n';
         return 2;
     }
-    std::filesystem::remove_all(_root);
+    FlintStd::filesystem::remove_all(_root);
     return 0;
 }

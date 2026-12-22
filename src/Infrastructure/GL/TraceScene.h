@@ -1,4 +1,7 @@
 #pragma once
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Memory.h"
+
 #include "Domain/Type.h"
 #include <array>
 #include <memory>
@@ -8,8 +11,8 @@ namespace FlintEngine
 {
     struct TraceScene
     {
-        std::shared_ptr<const std::vector<ui4>> kernel;
-        std::array<ui4, 28> parameters{};
+        FlintStd::shared_ptr<const FlintEngine::List<ui4>> kernel;
+        FlintEngine::Array<ui4, 28> parameters{};
         ui4 sampleWord{};
         ui4 sampleLimit{};
 

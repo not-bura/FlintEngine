@@ -1,4 +1,6 @@
 #pragma once
+#include "Domain/Std/Text.h"
+
 #include "Domain/Scene/Transform.h"
 #include <string_view>
 
@@ -6,8 +8,8 @@ namespace FlintEngine::Editor
 {
     struct VectorProperty
     {
-        std::string_view key;
-        std::string_view label;
+        FlintStd::string_view key;
+        FlintStd::string_view label;
         Vector3 Transform::* member;
         sf4 step;
     };
@@ -18,7 +20,7 @@ namespace FlintEngine::Editor
         { "scale", "Scale", &Transform::scale, 0.1f }
     };
     inline constexpr sf4 Vector3::* Axes[]{ &Vector3::X, &Vector3::Y, &Vector3::Z };
-    inline constexpr std::string_view AxisNames = "XYZ";
+    inline constexpr FlintStd::string_view AxisNames = "XYZ";
 
     struct ScalarProperty
     {
@@ -26,7 +28,7 @@ namespace FlintEngine::Editor
         sf4 Vector3::* axis = nullptr;
     };
 
-    constexpr ScalarProperty FindTransformField(std::string_view key)
+    constexpr ScalarProperty FindTransformField(FlintStd::string_view key)
     {
         if (key.empty())
         {

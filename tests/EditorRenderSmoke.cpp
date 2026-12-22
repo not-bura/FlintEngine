@@ -1,3 +1,8 @@
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Streams.h"
+#include "Domain/Std/Time.h"
+
 #include "Layout.h"
 #include "Win32Renderer.h"
 #include "WorkspaceFile.h"
@@ -24,9 +29,9 @@ namespace
         for (const auto* _label : { "File", "Hierarchy and Inspector", "シーン" })
         {
             const auto _mask = _text->Rasterize(_label, 64);
-            if (_mask.width > 64 || std::ranges::none_of(_mask.coverage, [](ui1 a) { return a != 0; }))
+            if (_mask.width > 64 || FlintStd::ranges::none_of(_mask.coverage, [](ui1 a) { return a != 0; }))
             {
-                throw std::runtime_error("Invalid text coverage");
+                throw FlintStd::runtime_error("Invalid text coverage");
             }
         }
         auto _renderer = CreateWindowRenderer(window);
@@ -34,18 +39,18 @@ namespace
         {
             if (!_renderer->Draw(_commands) && !_renderer->Draw(_commands))
             {
-                throw std::runtime_error("No frame presented");
+                throw FlintStd::runtime_error("No frame presented");
             }
         };
         _draw();
         constexpr si4 _frames = 30;
-        const auto _start = std::chrono::steady_clock::now();
+        const auto _start = FlintStd::chrono::steady_clock::now();
         for (si4 i = 0; i < _frames; ++i)
         {
             _draw();
         }
-        const std::chrono::duration<sf8, std::milli> _elapsed = std::chrono::steady_clock::now() - _start;
-        std::cout << _commands.Count() << " commands, " << _frames << " frames, "
+        const FlintStd::chrono::duration<sf8, FlintStd::milli> _elapsed = FlintStd::chrono::steady_clock::now() - _start;
+        FlintStd::cout << _commands.Count() << " commands, " << _frames << " frames, "
                   << _elapsed.count() / _frames << " ms/frame (submission including waits)\n";
 
         SetWindowPos(window, nullptr, 0, 0, 960, 600, SWP_NOZORDER | SWP_NOACTIVATE);
@@ -64,7 +69,7 @@ namespace
         if (_commands.shadows.size() != 5 || _gallery.BoundsOf("fill").width <= 0 ||
             _gallery.StyleOf("locked").enabled || _gallery.StyleOf("publish").radius != 22)
         {
-            throw std::runtime_error("Invalid UI showcase");
+            throw FlintStd::runtime_error("Invalid UI showcase");
         }
         _draw();
     }
@@ -86,14 +91,14 @@ int main()
                           WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
         if (!SetLayeredWindowAttributes(_window, 0, 162, LWA_ALPHA))
         {
-            throw std::runtime_error("Cannot configure preview surface");
+            throw FlintStd::runtime_error("Cannot configure preview surface");
         }
         SetWindowPos(_window, nullptr, 0, 0, 1280, 800, SWP_NOZORDER | SWP_NOACTIVATE);
         DrawFrames(_window);
     }
-    catch (const std::exception& error)
+    catch (const FlintStd::exception& error)
     {
-        std::cerr << error.what() << '\n';
+        FlintStd::cerr << error.what() << '\n';
         _result = 2;
     }
     DestroyWindow(_window);

@@ -1,4 +1,6 @@
 #pragma once
+#include "Domain/Std/Containers.h"
+
 #include "Domain/Type.h"
 #include "Domain/IO/Path.h"
 #include <vector>
@@ -12,5 +14,5 @@ namespace FlintEngine::IO
         ui8 bytes;
     };
 
-    std::vector<Entry> ListDirectory(const Path& path);
+    FlintEngine::List<Entry> ListDirectory(const Path& path);
 }

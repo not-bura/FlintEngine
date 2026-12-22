@@ -1,3 +1,11 @@
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Math.h"
+#include "Domain/Std/Memory.h"
+#include "Domain/Std/Text.h"
+
 #include "Jit.h"
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -30,7 +38,7 @@ namespace FlintEngine::Script
         struct Resume
         {
             Op op;
-            std::string name;
+            FlintStd::string name;
             ui4 src, second;
             ui4 dst;
             size offset;
@@ -43,25 +51,25 @@ namespace FlintEngine::Script
         class Encoder
         {
         public:
-            std::vector<ui1> bytes;
-            std::vector<Resume> math;
+            FlintEngine::List<ui1> bytes;
+            FlintEngine::List<Resume> math;
             size Here() const
             {
                 return bytes.size();
             }
-            void Emit(std::initializer_list<ui1> data)
+            void Emit(FlintStd::initializer_list<ui1> data)
             {
                 bytes.insert(bytes.end(), data);
             }
             void Word(ui4 value)
             {
-                auto _data = std::bit_cast<std::array<ui1, 4>>(value);
+                auto _data = FlintStd::bit_cast<FlintEngine::Array<ui1, 4>>(value);
                 bytes.insert(bytes.end(), _data.begin(), _data.end());
             }
             void Patch(size location, size target)
             {
                 const auto _delta = static_cast<si4>(target) - static_cast<si4>(location + 4);
-                std::memcpy(bytes.data() + location, &_delta, 4);
+                FlintStd::memcpy(bytes.data() + location, &_delta, 4);
             }
             size Jump(ui1 condition = 0)
             {
@@ -128,18 +136,18 @@ namespace FlintEngine::Script
                 }
                 m_code.Exit(0xffffffffu);
             }
-            return std::move(m_code);
+            return FlintStd::move(m_code);
         }
 
     private:
         Encoder m_code;
-        std::vector<size> m_checks, m_invalid;
-        std::array<ui1, SlotCount> m_xmm{};
+        FlintEngine::List<size> m_checks, m_invalid;
+        FlintEngine::Array<ui1, SlotCount> m_xmm{};
         size m_expanded{};
         void Assign(const Function& source)
         {
             // Keep the most frequently read operands in XMM1..4. XMM0 and XMM5 are scratch.
-            std::array<ui4, 256> _scores{};
+            FlintEngine::Array<ui4, 256> _scores{};
             for (const auto& _i : source.m_body)
             {
                 if (_i.op >= Op::Add && _i.op <= Op::Div)
@@ -158,7 +166,7 @@ namespace FlintEngine::Script
             }
             for (ui1 i = 1; i <= 4; ++i)
             {
-                auto _best = std::max_element(_scores.begin(), _scores.end());
+                auto _best = FlintStd::max_element(_scores.begin(), _scores.end());
                 if (!*_best)
                 {
                     break;
@@ -200,7 +208,7 @@ namespace FlintEngine::Script
                 m_code.Memory(op, 0, rhs);
             }
         }
-        void Math(Op op, ui4 src, ui4 second, ui4 dst, std::string name = {})
+        void Math(Op op, ui4 src, ui4 second, ui4 dst, FlintStd::string name = {})
         {
             // Yield to the host for libm, then resume with the same frame and instruction budget.
             for (ui4 i = 0; i < 256; ++i)
@@ -212,7 +220,7 @@ namespace FlintEngine::Script
             }
             m_code.Emit({ 0x89, 0x11 });
             m_code.Exit(static_cast<ui4>(m_code.math.size() + 2));
-            m_code.math.push_back({ op, std::move(name), src, second, dst, m_code.Here() });
+            m_code.math.push_back({ op, FlintStd::move(name), src, second, dst, m_code.Here() });
             for (ui4 i = 0; i < 256; ++i)
             {
                 if (m_xmm[i])
@@ -234,8 +242,8 @@ namespace FlintEngine::Script
             {
                 return false;
             }
-            std::array<bool, 256> _known{};
-            std::array<ui4, 256> _bits{};
+            FlintEngine::Array<bool, 256> _known{};
+            FlintEngine::Array<ui4, 256> _bits{};
             ui1 _current = 0;
             for (const auto& _i : fn.m_body)
             {
@@ -292,10 +300,10 @@ namespace FlintEngine::Script
 
         // Move the common cost of a single-entry if/else to its join. Only the longer
         // arm pays the difference, so both paths still count exactly the VM instructions.
-        static std::vector<si4> FoldCosts(const std::vector<Instruction>& body, const std::vector<bool>& starts)
+        static FlintEngine::List<si4> FoldCosts(const FlintEngine::List<Instruction>& body, const FlintEngine::List<bool>& starts)
         {
-            std::vector<si4> _adjust(body.size());
-            std::vector<ui4> _incoming(body.size());
+            auto _adjust = FlintEngine::List<si4>::WithSize(body.size());
+            auto _incoming = FlintEngine::List<ui4>::WithSize(body.size());
             for (const auto& _op : body)
             {
                 if (_op.op == Op::Jump || _op.op == Op::Branch || _op.op == Op::BranchLessFalse)
@@ -334,7 +342,7 @@ namespace FlintEngine::Script
                 {
                     continue;
                 }
-                const auto _common = static_cast<si4>(std::min(_right - _left, _join - _right));
+                const auto _common = static_cast<si4>(FlintStd::min(_right - _left, _join - _right));
                 --_adjust[i];
                 _adjust[_right - 1] -= _common;
                 _adjust[_join - 1] -= _common;
@@ -350,17 +358,17 @@ namespace FlintEngine::Script
             m_expanded += _body.size();
             if (depth > 64 || m_expanded > 8192)
             {
-                throw std::runtime_error("JIT expansion limit");
+                throw FlintStd::runtime_error("JIT expansion limit");
             }
             ui4 _width = 1;
-            std::vector<bool> _starts(_body.size() + 1);
+            auto _starts = FlintEngine::List<bool>::WithSize(_body.size() + 1);
             _starts.back() = true;
             for (size i = 0; i < _body.size(); ++i)
             {
                 const auto& _op = _body[i];
                 for (auto _r : { _op.a, _op.b, _op.dst })
                 {
-                    _width = std::max(_width, static_cast<ui4>(_r) + 1);
+                    _width = FlintStd::max(_width, static_cast<ui4>(_r) + 1);
                 }
                 if (_op.op == Op::Jump || _op.op == Op::Branch || _op.op == Op::BranchLessFalse)
                 {
@@ -374,7 +382,7 @@ namespace FlintEngine::Script
             }
             if (base + _width > SlotCount)
             {
-                throw std::runtime_error("JIT frame limit");
+                throw FlintStd::runtime_error("JIT frame limit");
             }
             if (!base)
             {
@@ -393,14 +401,14 @@ namespace FlintEngine::Script
                        _body[_jump.data].data == index + 1;
             };
             const auto _adjust = FoldCosts(_body, _starts);
-            std::vector<size> _labels(_body.size() + 1);
-            std::vector<Fixup> _fixups;
+            auto _labels = FlintEngine::List<size>::WithSize(_body.size() + 1);
+            FlintEngine::List<Fixup> _fixups;
             size _end = 0;
             for (size pc = 0; pc < _body.size(); ++pc)
             {
                 if (m_code.Here() > 1024 * 1024)
                 {
-                    throw std::runtime_error("JIT code size limit");
+                    throw FlintStd::runtime_error("JIT code size limit");
                 }
                 _labels[pc] = m_code.Here();
                 if (pc == _end)
@@ -569,27 +577,27 @@ namespace FlintEngine::Script
 
     struct JitFunction::Image
     {
-        std::vector<Resume> math;
+        FlintEngine::List<Resume> math;
         ContextSize required;
         ui1* code{};
         explicit Image(const Function& source)
         {
             required = source.Required();
             auto _native = JitCompiler{}.Compile(source);
-            math = std::move(_native.math);
+            math = FlintStd::move(_native.math);
             const auto _size = _native.bytes.size();
             code = static_cast<ui1*>(VirtualAlloc(nullptr, _size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
             if (!code)
             {
-                throw std::runtime_error("Cannot allocate JIT image");
+                throw FlintStd::runtime_error("Cannot allocate JIT image");
             }
-            std::memcpy(code, _native.bytes.data(), _size);
+            FlintStd::memcpy(code, _native.bytes.data(), _size);
             DWORD _old{};
             if (!VirtualProtect(code, _size, PAGE_EXECUTE_READ, &_old) ||
                 !FlushInstructionCache(GetCurrentProcess(), code, _size))
             {
                 VirtualFree(code, 0, MEM_RELEASE);
-                throw std::runtime_error("Cannot publish JIT image");
+                throw FlintStd::runtime_error("Cannot publish JIT image");
             }
         }
         ~Image()
@@ -600,7 +608,7 @@ namespace FlintEngine::Script
         Image& operator=(const Image&) = delete;
     };
     JitFunction::JitFunction(const Function& source)
-        : m_image(std::make_shared<Image>(source))
+        : m_image(FlintStd::make_shared<Image>(source))
     {
     }
     sf4 JitFunction::operator()(sf4 argument, Context context) const
@@ -621,19 +629,19 @@ namespace FlintEngine::Script
             }
             if (_status == 0xffffffffu)
             {
-                throw std::runtime_error("Invalid script output");
+                throw FlintStd::runtime_error("Invalid script output");
             }
             if (_status == 1)
             {
-                throw std::runtime_error("FlintScript instruction limit exceeded");
+                throw FlintStd::runtime_error("FlintScript instruction limit exceeded");
             }
             const auto& _resume = m_image->math.at(_status - 2);
             const auto _x = _frame.slots[_resume.src];
             const auto _y = _frame.slots[_resume.second];
             _frame.slots[_resume.dst] = !_resume.name.empty()   ? context.Named(_resume.op, _resume.name, _x)
-                                        : _resume.op == Op::Sin ? std::sin(_x)
-                                        : _resume.op == Op::Cos ? std::cos(_x)
-                                        : _resume.op == Op::Mod ? std::fmod(_x, _y)
+                                        : _resume.op == Op::Sin ? FlintStd::sin(_x)
+                                        : _resume.op == Op::Cos ? FlintStd::cos(_x)
+                                        : _resume.op == Op::Mod ? FlintStd::fmod(_x, _y)
                                                                 : context.Apply(_resume.op, _x, _y);
             _offset = _resume.offset;
         }

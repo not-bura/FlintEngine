@@ -1,4 +1,7 @@
 #pragma once
+#include "Domain/Std/Memory.h"
+#include "Domain/Std/Values.h"
+
 #include "PlaybackCommand.h"
 #include <functional>
 #include <memory>
@@ -10,12 +13,12 @@ namespace FlintEngine::Editor
     {
     private:
         struct Impl;
-        std::unique_ptr<Impl> m_impl;
+        FlintStd::unique_ptr<Impl> m_impl;
 
     public:
         explicit EditorHost(void (*onClosed)() = nullptr);
         ~EditorHost();
-        void SetPlaybackHandler(std::function<void(PlaybackCommand)> handler);
+        void SetPlaybackHandler(FlintStd::function<void(PlaybackCommand)> handler);
         bool InitializeProjects(const wchar_t* path = nullptr);
         HWND CreateWindowHandle(HINSTANCE instance);
     };

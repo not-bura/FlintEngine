@@ -1,3 +1,11 @@
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Memory.h"
+#include "Domain/Std/Text.h"
+#include "Domain/Std/Time.h"
+
 #include "AndroidRenderer.h"
 #include "Presentation/Application.h"
 #include "Presentation/GUI.h"
@@ -11,9 +19,9 @@ using namespace FlintEngine::Presentation;
 
 namespace
 {
-    std::string Asset(Window& window, const char* name)
+    FlintStd::string Asset(Window& window, const char* name)
     {
-        std::unique_ptr<AAsset, decltype(&AAsset_close)> _asset(
+        FlintStd::unique_ptr<AAsset, decltype(&AAsset_close)> _asset(
             AAssetManager_open(window.Assets(), name, AASSET_MODE_BUFFER), AAsset_close);
         if (!_asset)
         {
@@ -22,9 +30,9 @@ namespace
         const auto* _bytes = static_cast<const char*>(AAsset_getBuffer(_asset.get()));
         if (!_bytes)
         {
-            throw std::runtime_error("Cannot read APK asset");
+            throw FlintStd::runtime_error("Cannot read APK asset");
         }
-        return std::string(_bytes, AAsset_getLength(_asset.get()));
+        return FlintStd::string(_bytes, AAsset_getLength(_asset.get()));
     }
 }
 
@@ -37,7 +45,7 @@ si4 FlintEngine::RunApplication(Window& window)
         const SceneProgram _program(Script::Assembly::AotGame());
 #else
         auto _bytes = Asset(window, "Game.fassembly");
-        const auto _program = _bytes.empty() ? SceneProgram{} : SceneProgram(Script::Assembly::FromBytes(std::move(_bytes)));
+        const auto _program = _bytes.empty() ? SceneProgram{} : SceneProgram(Script::Assembly::FromBytes(FlintStd::move(_bytes)));
 #endif
         const auto _update = _program.BindContext("UpdateEntity");
         SceneView _scene{ _objects };
@@ -50,23 +58,23 @@ si4 FlintEngine::RunApplication(Window& window)
             return Vector3{ _program.Value("ColorRed", _fallback.X, slot), _program.Value("ColorGreen", _fallback.Y, slot),
                             _program.Value("ColorBlue", _fallback.Z, slot) };
         };
-        std::unique_ptr<AndroidRenderer> _renderer;
+        FlintStd::unique_ptr<AndroidRenderer> _renderer;
         window.onSurfaceLost = [&]() { _renderer.reset(); };
-        const auto _start = std::chrono::steady_clock::now();
+        const auto _start = FlintStd::chrono::steady_clock::now();
         sf4 _last = 0;
         const auto _result = window.Run([&]()
         {
             if (!_renderer)
             {
-                _renderer = std::make_unique<AndroidRenderer>();
+                _renderer = FlintStd::make_unique<AndroidRenderer>();
                 _renderer->Open(window.NativeHandle(), _program, _scene);
             }
-            const std::chrono::duration<sf4> _elapsed = std::chrono::steady_clock::now() - _start;
+            const FlintStd::chrono::duration<sf4> _elapsed = FlintStd::chrono::steady_clock::now() - _start;
             const auto _seconds = _elapsed.count();
             if (_update)
             {
-                const std::array<ui1, 256> _keys{};
-                _scene.Animate(_update, _seconds, std::min(_seconds - _last, 0.1f), _keys);
+                const FlintEngine::Array<ui1, 256> _keys{};
+                _scene.Animate(_update, _seconds, FlintStd::min(_seconds - _last, 0.1f), _keys);
                 _shapes.Sync(_scene.Objects(), _scene.transforms);
             }
             _last = _seconds;
@@ -79,7 +87,7 @@ si4 FlintEngine::RunApplication(Window& window)
         window.onSurfaceLost = {};
         return _result;
     }
-    catch (const std::exception& error)
+    catch (const FlintStd::exception& error)
     {
         window.onSurfaceLost = {};
         __android_log_write(ANDROID_LOG_ERROR, "FlintEngine", error.what());

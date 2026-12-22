@@ -1,3 +1,10 @@
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Filesystem.h"
+#include "Domain/Std/Streams.h"
+#include "Domain/Std/Text.h"
+
 #include "Domain/Type.h"
 #include <charconv>
 #include <filesystem>
@@ -24,34 +31,34 @@ namespace
 {
     struct Program
     {
-        std::string vertex, fragment;
+        FlintStd::string vertex, fragment;
     };
 
-    Program Compile(std::istream& input, bool gles)
+    Program Compile(FlintStd::istream& input, bool gles)
     {
-        const std::string _header = gles ? "#version 300 es\nprecision highp float;\nprecision highp int;\n"
+        const FlintStd::string _header = gles ? "#version 300 es\nprecision highp float;\nprecision highp int;\n"
                                          : "#version 450\n#extension GL_GOOGLE_include_directive : require\n";
         Program _program{ _header, _header };
-        std::string _parameters;
-        std::set<std::string> _names;
-        std::set<std::pair<std::string, ui4>> _slots;
-        std::string* _stage = nullptr;
+        FlintStd::string _parameters;
+        FlintStd::set<FlintStd::string> _names;
+        FlintStd::set<FlintStd::pair<FlintStd::string, ui4>> _slots;
+        FlintStd::string* _stage = nullptr;
         bool _version = false, _body = false, _output = false;
         ui4 _number = 0;
-        const auto _error = [&](std::string message)
+        const auto _error = [&](FlintStd::string message)
         {
-            throw std::runtime_error(std::to_string(_number) + ": " + message);
+            throw FlintStd::runtime_error((FlintStd::to_string(_number) + ": " + message).c_str());
         };
 
-        for (std::string _line; std::getline(input, _line);)
+        for (FlintStd::string _line; FlintStd::getline(input, _line);)
         {
             ++_number;
             if (_line.ends_with('\r'))
             {
                 _line.pop_back();
             }
-            std::istringstream _tokens(_line);
-            std::string _kind, _type, _name, _extra;
+            FlintStd::istringstream _tokens(FlintStd::NativeString(_line));
+            FlintStd::string _kind, _type, _name, _extra;
             _tokens >> _kind;
             if (!_version)
             {
@@ -80,13 +87,13 @@ namespace
                     _program.fragment += _block;
                 }
                 _stage = _kind == "@vertex" ? &_program.vertex : &_program.fragment;
-                *_stage += "#line " + std::to_string(_number + 1) + "\n";
+                *_stage += "#line " + FlintStd::to_string(_number + 1) + "\n";
                 _body = false;
                 continue;
             }
             if (_stage)
             {
-                if (_kind.starts_with('@') || _kind == "#version" || _line.find(")FShader\"") != std::string::npos)
+                if (_kind.starts_with('@') || _kind == "#version" || _line.find(")FShader\"") != FlintStd::string::npos)
                 {
                     _error("invalid shader directive or reserved delimiter");
                 }
@@ -105,17 +112,17 @@ namespace
                 {
                     _error("unknown declaration " + _kind);
                 }
-                std::string _index;
+                FlintStd::string _index;
                 _tokens >> _index;
-                const auto _end = _index.data() + _index.size();
-                const auto _parsed = std::from_chars(_index.data(), _end, _slot);
-                if (_parsed.ec != std::errc{} || _parsed.ptr != _end || _slot > 31)
+                const auto _end = _index.Bytes() + _index.size();
+                const auto _parsed = FlintStd::from_chars(_index.Bytes(), _end, _slot);
+                if (_parsed.ec != FlintStd::errc{} || _parsed.ptr != _end || _slot > 31)
                 {
                     _error("invalid location");
                 }
             }
             if (!(_tokens >> _type >> _name) || _name.starts_with("gl_") ||
-                _name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789") != std::string::npos ||
+                _name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789") != FlintStd::string::npos ||
                 (_name.front() >= '0' && _name.front() <= '9') || !_names.insert(_name).second)
             {
                 _error("invalid or duplicate name " + _name);
@@ -137,7 +144,7 @@ namespace
                 _parameters += (gles ? "uniform " : "    ") + _field;
                 continue;
             }
-            const ui4 _width = _matrix ? _type.back() - '0' : 1;
+            const ui4 _width = _matrix ? _type.back().Value() - U'0' : 1;
             for (ui4 i = 0; i < _width; ++i)
             {
                 if (_slot + i > 31 || !_slots.emplace(_kind, _slot + i).second)
@@ -145,7 +152,7 @@ namespace
                     _error("overlapping or out-of-range location");
                 }
             }
-            const auto _layout = "layout(location=" + std::to_string(_slot) + ") ";
+            const auto _layout = "layout(location=" + FlintStd::to_string(_slot) + ") ";
             if (_kind == "input")
             {
                 _program.vertex += _layout + "in " + _field;
@@ -157,7 +164,7 @@ namespace
             }
             else
             {
-                const auto _prefix = (gles ? std::string{} : _layout) + (_flat ? "flat " : "");
+                const auto _prefix = (gles ? FlintStd::string{} : _layout) + (_flat ? "flat " : "");
                 _program.vertex += _prefix + "out " + _field;
                 _program.fragment += _prefix + "in " + _field;
             }
@@ -169,11 +176,11 @@ namespace
         return _program;
     }
 
-    void Write(const std::filesystem::path& path, const std::string& text)
+    void Write(const FlintStd::filesystem::path& path, const FlintStd::string& text)
     {
-        std::ofstream _file;
-        _file.exceptions(std::ios::failbit | std::ios::badbit);
-        _file.open(path, std::ios::binary);
+        FlintStd::ofstream _file;
+        _file.exceptions(FlintStd::ios::failbit | FlintStd::ios::badbit);
+        _file.open(path, FlintStd::ios::binary);
         _file << text;
         _file.close();
     }
@@ -187,7 +194,7 @@ namespace
         Metal
     };
 
-    Target ParseTarget(std::wstring_view name)
+    Target ParseTarget(FlintStd::wstring_view name)
     {
         if (name == L"vulkan")
         {
@@ -209,19 +216,19 @@ namespace
         {
             return Target::Metal;
         }
-        throw std::invalid_argument("expected vulkan, gles, directx, opengl or metal");
+        throw FlintStd::invalid_argument("expected vulkan, gles, directx, opengl or metal");
     }
 
-    void RunTool(const std::filesystem::path& tool, std::vector<std::wstring> arguments)
+    void RunTool(const FlintStd::filesystem::path& tool, FlintEngine::List<FlintStd::wstring> arguments)
     {
-        if (!std::filesystem::is_regular_file(tool))
+        if (!FlintStd::filesystem::is_regular_file(tool))
         {
-            throw std::runtime_error("missing " + tool.filename().string() + ", run Setup.ps1 -Target Windows");
+            throw FlintStd::runtime_error("missing " + tool.filename().string() + ", run Setup.ps1 -Target Windows");
         }
 #ifdef _WIN32
         // NOTE: The Windows CRT joins argv before starting the child. Quote paths without invoking a shell.
         const auto _name = tool.filename().wstring();
-        std::vector<const wchar_t*> _argv{ _name.c_str() };
+        FlintEngine::List<const wchar_t*> _argv{ _name.c_str() };
         for (auto& argument : arguments)
         {
             argument = L"\"" + argument + L"\"";
@@ -230,21 +237,21 @@ namespace
         _argv.push_back(nullptr);
         const bool _failed = _wspawnv(_P_WAIT, tool.c_str(), _argv.data()) != 0;
 #else
-        std::vector<std::string> _storage{ tool.string() };
+        FlintEngine::List<FlintStd::string> _storage{ FlintStd::FromNativeString(tool.string()) };
         for (const auto& argument : arguments)
         {
-            _storage.push_back(std::filesystem::path(argument).string());
+            _storage.push_back(FlintStd::FromNativeString(FlintStd::filesystem::path(argument).string()));
         }
-        std::vector<char*> _argv;
+        FlintEngine::List<char*> _argv;
         for (auto& value : _storage)
         {
-            _argv.push_back(value.data());
+            _argv.push_back(value.Bytes());
         }
         _argv.push_back(nullptr);
         pid_t _pid{};
         if (posix_spawn(&_pid, tool.c_str(), nullptr, nullptr, _argv.data(), environ))
         {
-            throw std::runtime_error("Cannot launch " + tool.string());
+            throw FlintStd::runtime_error("Cannot launch " + tool.string());
         }
         int _status{};
         pid_t _result{};
@@ -256,39 +263,39 @@ namespace
 #endif
         if (_failed)
         {
-            throw std::runtime_error(tool.filename().string() + " failed");
+            throw FlintStd::runtime_error(tool.filename().string() + " failed");
         }
     }
 
-    void Translate(Target target, const std::filesystem::path& source, const std::filesystem::path& directory,
-                   const std::wstring& stage, const std::string& text, bool player)
+    void Translate(Target target, const FlintStd::filesystem::path& source, const FlintStd::filesystem::path& directory,
+                   const FlintStd::wstring& stage, const FlintStd::string& text, bool player)
     {
 #ifdef _WIN32
-        const auto _compiler = std::filesystem::path(FLINT_SHADER_BIN) / L"glslc.exe";
-        const auto _cross = std::filesystem::path(FLINT_SHADER_BIN) / L"spirv-cross.exe";
+        const auto _compiler = FlintStd::filesystem::path(FLINT_SHADER_BIN) / L"glslc.exe";
+        const auto _cross = FlintStd::filesystem::path(FLINT_SHADER_BIN) / L"spirv-cross.exe";
 #else
-        const std::filesystem::path _compiler(FLINT_GLSLC);
-        const std::filesystem::path _cross(FLINT_CROSS);
+        const FlintStd::filesystem::path _compiler(FLINT_GLSLC);
+        const FlintStd::filesystem::path _cross(FLINT_CROSS);
 #endif
         const auto _stem = source.stem().wstring();
         const auto _name = _stem + L"." + stage;
         const auto _extension = target == Target::DirectX ? L".hlsl" : target == Target::Metal ? L".metal" : L".glsl";
         const auto _work = directory / L".fshader" / (_name + _extension);
-        std::filesystem::create_directories(_work);
+        FlintStd::filesystem::create_directories(_work);
         const auto _glsl = _work / _name;
         const auto _spirv = _work / L"module.spv";
         Write(_glsl, text);
         const auto _define = target == Target::DirectX ? L"-DFLINT_DIRECTX=1" :
                              target == Target::Metal ? L"-DFLINT_METAL=1" : L"-DFLINT_OPENGL=1";
-        std::vector<std::wstring> _compile{ _define, L"-I", source.parent_path().wstring(), L"-I",
+        FlintEngine::List<FlintStd::wstring> _compile{ _define, L"-I", source.parent_path().wstring(), L"-I",
                                             FLINT_SHADER_PATH, _glsl.wstring(), L"-o", _spirv.wstring() };
         if (player)
         {
             _compile.emplace_back(L"-DFLINT_PLAYER=1");
         }
-        RunTool(_compiler, std::move(_compile));
+        RunTool(_compiler, FlintStd::move(_compile));
 
-        std::vector<std::wstring> _args{ _spirv.wstring(), L"--output", (directory / (_name + _extension)).wstring() };
+        FlintEngine::List<FlintStd::wstring> _args{ _spirv.wstring(), L"--output", (directory / (_name + _extension)).wstring() };
         if (target == Target::DirectX)
         {
             _args.insert(_args.end(), { L"--hlsl", L"--shader-model", player ? L"50" : L"51" });
@@ -320,7 +327,7 @@ namespace
             // NOTE: FShader's Vulkan path already inverts clip Y for its positive-height viewport.
             _args.push_back(L"--flip-vert-y");
         }
-        RunTool(_cross, std::move(_args));
+        RunTool(_cross, FlintStd::move(_args));
         if (player && target == Target::OpenGL)
         {
             // NOTE: Validate the translated GLSL even on build hosts without a GL context.
@@ -338,14 +345,14 @@ namespace
                                                     D3DCOMPILE_ENABLE_STRICTNESS, 0, &_code, &_log);
             if (_log)
             {
-                std::cerr << static_cast<const char*>(_log->GetBufferPointer());
+                FlintStd::cerr << static_cast<const char*>(_log->GetBufferPointer());
             }
             if (FAILED(_result))
             {
-                throw std::runtime_error("HLSL compilation failed");
+                throw FlintStd::runtime_error("HLSL compilation failed");
             }
             Write(directory / (_name + L".dxbc"),
-                  std::string(static_cast<const char*>(_code->GetBufferPointer()), _code->GetBufferSize()));
+                  FlintStd::string(static_cast<const char*>(_code->GetBufferPointer()), _code->GetBufferSize()));
         }
 #endif
     }
@@ -357,24 +364,24 @@ int wmain(int argc, wchar_t** argv)
 int main(int argc, char** argv)
 #endif
 {
-    if (argc != 4 && (argc != 5 || std::filesystem::path(argv[4]) != "--player"))
+    if (argc != 4 && (argc != 5 || FlintStd::filesystem::path(argv[4]) != "--player"))
     {
-        std::cerr << "Usage: fshader <vulkan|gles|directx|opengl|metal> <source.fshader> <output directory> [--player]\n";
+        FlintStd::cerr << "Usage: fshader <vulkan|gles|directx|opengl|metal> <source.fshader> <output directory> [--player]\n";
         return 2;
     }
     try
     {
-        const auto _target = ParseTarget(std::filesystem::path(argv[1]).wstring());
-        const auto _path = std::filesystem::absolute(argv[2]);
-        const auto _directory = std::filesystem::absolute(argv[3]);
-        std::ifstream _source(_path);
+        const auto _target = ParseTarget(FlintStd::filesystem::path(argv[1]).wstring());
+        const auto _path = FlintStd::filesystem::absolute(argv[2]);
+        const auto _directory = FlintStd::filesystem::absolute(argv[3]);
+        FlintStd::ifstream _source(_path);
         if (!_source)
         {
-            throw std::runtime_error("cannot open shader");
+            throw FlintStd::runtime_error("cannot open shader");
         }
         const auto _program = Compile(_source, _target == Target::GLES);
-        std::filesystem::create_directories(_directory);
-        const auto _write = [&](const std::wstring& stage, const std::string& text)
+        FlintStd::filesystem::create_directories(_directory);
+        const auto _write = [&](const FlintStd::wstring& stage, const FlintStd::string& text)
         {
             if (_target != Target::Vulkan && _target != Target::GLES)
             {
@@ -392,9 +399,9 @@ int main(int argc, char** argv)
         _write(L"frag", _program.fragment);
         return 0;
     }
-    catch (const std::exception& error)
+    catch (const FlintStd::exception& error)
     {
-        std::cerr << std::filesystem::path(argv[2]).string() << ":" << error.what() << '\n';
+        FlintStd::cerr << FlintStd::filesystem::path(argv[2]).string() << ":" << error.what() << '\n';
         return 1;
     }
 }

@@ -1,3 +1,6 @@
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Filesystem.h"
+
 #include "ToolAssets.h"
 #include "TextFile.h"
 #include <stdexcept>
@@ -19,7 +22,7 @@ namespace FlintEngine::IO
             case ToolAsset::Icon:
                 return UTF8Text("icon");
             }
-            throw std::invalid_argument("Unknown asset category");
+            throw FlintStd::invalid_argument("Unknown asset category");
         }
     }
 
@@ -27,7 +30,7 @@ namespace FlintEngine::IO
     {
         const auto _name = Folder(kind);
         const auto _installed = ExecutableDirectory().Join(UTF8Text("assets")).Join(_name);
-        if (std::filesystem::is_directory(_installed.Native()))
+        if (FlintStd::filesystem::is_directory(_installed.Native()))
         {
             return _installed;
         }

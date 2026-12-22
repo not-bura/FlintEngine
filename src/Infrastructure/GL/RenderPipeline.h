@@ -1,4 +1,11 @@
+#include "Domain/Type.h"
 #pragma once
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Values.h"
+
 #include "DynamicGraph.h"
 #include "Renderer2D.h"
 #include "Renderer3D.h"
@@ -12,17 +19,17 @@ namespace FlintEngine
     class RenderPipeline
     {
     public:
-        using Pass3D = std::function<void(Renderer3D&)>;
-        using Pass2D = std::function<void(Renderer2D&)>;
+        using Pass3D = FlintStd::function<void(Renderer3D&)>;
+        using Pass2D = FlintStd::function<void(Renderer2D&)>;
 
-        explicit RenderPipeline(std::initializer_list<Pass2D> passes)
+        explicit RenderPipeline(FlintStd::initializer_list<Pass2D> passes)
             : RenderPipeline(passes, {})
         {
         }
 
-        RenderPipeline(std::initializer_list<Pass2D> scene, std::initializer_list<Pass2D> overlays)
+        RenderPipeline(FlintStd::initializer_list<Pass2D> scene, FlintStd::initializer_list<Pass2D> overlays)
             : m_passes(scene)
-            , m_batches(scene.size() + overlays.size())
+            , m_batches(FlintEngine::List<Renderer2D>::WithSize(scene.size() + overlays.size()))
             , m_sceneCount(scene.size())
         {
             m_passes.insert(m_passes.end(), overlays);
@@ -36,7 +43,7 @@ namespace FlintEngine
         void SetOpaquePass(Pass3D pass)
         {
             CheckIdle();
-            m_opaque = std::move(pass);
+            m_opaque = FlintStd::move(pass);
         }
 
         enum class Event
@@ -55,16 +62,16 @@ namespace FlintEngine
         {
             if (!pass || (event != Event::BeforeScene && event != Event::AfterScene))
             {
-                throw std::invalid_argument("Expected a 3D scene callback");
+                throw FlintStd::invalid_argument("Expected a 3D scene callback");
             }
-            return Insert({ event, order, std::move(pass), {} });
+            return Insert({ event, order, FlintStd::move(pass), {} });
         }
 
         PassId AddPostPass(PostPass pass, si4 order = 0)
         {
             if (pass.shader == PostShader::Invalid)
             {
-                throw std::invalid_argument("Expected a post shader");
+                throw FlintStd::invalid_argument("Expected a post shader");
             }
             return Insert({ Event::BeforeBloom, order, {}, pass });
         }
@@ -98,7 +105,7 @@ namespace FlintEngine
         bool RemovePass(PassId id)
         {
             CheckIdle();
-            return std::erase_if(m_entries, [id](const Entry& entry) { return entry.id == id; }) != 0;
+            return FlintStd::erase_if(m_entries, [id](const Entry& entry) { return entry.id == id; }) != 0;
         }
 
         bool Render(RenderContext& context, Color01 background, CompositeEffect effect = CompositeEffect::Copy,
@@ -138,14 +145,14 @@ namespace FlintEngine
             }
 
             // NOTE: Retain each pass's vertex and index capacity across frames.
-            for (std::size_t i = 0; i < m_passes.size(); ++i)
+            for (::size i = 0; i < m_passes.size(); ++i)
             {
                 auto& _batch = m_batches[i];
                 _batch.Clear();
                 m_passes[i](_batch);
             }
 
-            const std::span<const Renderer2D> _passes(m_batches);
+            const FlintStd::span<const Renderer2D> _passes(m_batches);
             return context.Render(background, _passes.first(m_sceneCount), effect, _passes.subspan(m_sceneCount),
                                   &m_meshes, trace, m_post, &m_graph);
         }
@@ -165,7 +172,7 @@ namespace FlintEngine
         {
             if (m_busy)
             {
-                throw std::logic_error("Edit pipeline structure between frames");
+                throw FlintStd::logic_error("Edit pipeline structure between frames");
             }
         }
 
@@ -174,9 +181,9 @@ namespace FlintEngine
             CheckIdle();
             const auto _id = static_cast<PassId>(++m_next);
             entry.id = _id;
-            const auto _at = std::upper_bound(m_entries.begin(), m_entries.end(), entry.order,
+            const auto _at = FlintStd::upper_bound(m_entries.begin(), m_entries.end(), entry.order,
                                               [](si4 order, const Entry& item) { return order < item.order; });
-            m_entries.insert(_at, std::move(entry));
+            m_entries.insert(_at, FlintStd::move(entry));
             return _id;
         }
 
@@ -194,12 +201,12 @@ namespace FlintEngine
         RenderGraph::DynamicGraph m_graph;
         bool m_busy = false;
         ui8 m_next = 0;
-        std::vector<Entry> m_entries;
-        std::vector<PostPass> m_post;
+        FlintEngine::List<Entry> m_entries;
+        FlintEngine::List<PostPass> m_post;
         Pass3D m_opaque;
         Renderer3D m_meshes;
-        std::vector<Pass2D> m_passes;
-        std::vector<Renderer2D> m_batches;
-        std::size_t m_sceneCount;
+        FlintEngine::List<Pass2D> m_passes;
+        FlintEngine::List<Renderer2D> m_batches;
+        ::size m_sceneCount;
     };
 }

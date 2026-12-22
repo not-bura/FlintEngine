@@ -1,4 +1,6 @@
 #pragma once
+#include "Domain/Std/Memory.h"
+
 #include "Script/Assembly.h"
 
 namespace FlintEngine::Script
@@ -11,6 +13,6 @@ namespace FlintEngine::Script
 
     private:
         struct Image;
-        std::shared_ptr<const Image> m_image;
+        FlintStd::shared_ptr<const Image> m_image;
     };
 }

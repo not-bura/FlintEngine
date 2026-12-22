@@ -1,3 +1,8 @@
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Text.h"
+#include "Domain/Std/Time.h"
+
 #include "Domain/Math/Matrix4x4.h"
 #include <algorithm>
 #include <chrono>
@@ -7,7 +12,7 @@
 using namespace FlintEngine;
 
 static constexpr int count = 1024;
-using Block = std::array<Matrix4x4, count>;
+using Block = FlintEngine::Array<Matrix4x4, count>;
 
 #if defined(_MSC_VER)
 __declspec(noinline)
@@ -55,14 +60,14 @@ int main()
         for (int k = 0; k < 3; ++k)
         {
             const auto _mode = (k + j) % 3;
-            const auto _start = std::chrono::steady_clock::now();
+            const auto _start = FlintStd::chrono::steady_clock::now();
             for (int i = 0; i < 2000; ++i)
             {
                 _a[0].values[12] = float(i);
                 Multiply(_a, _b, _out, _mode);
             }
-            const auto _elapsed = std::chrono::steady_clock::now() - _start;
-            _times[_mode][j] = std::chrono::duration<double, std::nano>(_elapsed).count() / (count * 2000);
+            const auto _elapsed = FlintStd::chrono::steady_clock::now() - _start;
+            _times[_mode][j] = FlintStd::chrono::duration<double, FlintStd::nano>(_elapsed).count() / (count * 2000);
             for (const auto& matrix : _out)
             {
                 for (float value : matrix.values)
@@ -75,7 +80,7 @@ int main()
     for (int i = 0; i < 3; ++i)
     {
         auto& _samples = _times[i];
-        std::sort(_samples, _samples + 9);
-        std::printf("%s %.3f ns/product, checksum %.2f\n", _names[i], _samples[4], _checksums[i]);
+        FlintStd::sort(_samples, _samples + 9);
+        FlintStd::printf("%s %.3f ns/product, checksum %.2f\n", _names[i], _samples[4], _checksums[i]);
     }
 }

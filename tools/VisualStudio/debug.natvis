@@ -10,6 +10,15 @@
   </Type>
 
   <Type Name="FlintEngine::UTF8String">
+    <DisplayString Condition="m_bytes.m_size == 0">""</DisplayString>
+    <DisplayString>{m_bytes.m_data,[m_bytes.m_size-1]s8}</DisplayString>
+    <Expand>
+      <Item Name="ByteLength">m_bytes.m_size == 0 ? 0 : m_bytes.m_size - 1</Item>
+      <Item Name="Bytes">m_bytes.m_data,[m_bytes.m_size]na</Item>
+    </Expand>
+  </Type>
+
+  <Type Name="FlintEngine::UTF8StringView">
     <DisplayString>{m_pointer,[m_length]s8}</DisplayString>
     <Expand>
       <Item Name="m_length">m_length</Item>

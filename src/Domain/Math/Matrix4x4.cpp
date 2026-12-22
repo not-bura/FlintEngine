@@ -1,3 +1,5 @@
+#include "Domain/Std/Math.h"
+
 #include "Matrix4x4.h"
 #include <cassert>
 #include <cmath>
@@ -9,22 +11,22 @@ namespace FlintEngine
 {
     Matrix4x4 Matrix4x4::RotationX(float radians) noexcept
     {
-        const float _c = std::cos(radians);
-        const float _s = std::sin(radians);
+        const float _c = FlintStd::cos(radians);
+        const float _s = FlintStd::sin(radians);
         return { { 1, 0, 0, 0, 0, _c, _s, 0, 0, -_s, _c, 0, 0, 0, 0, 1 } };
     }
 
     Matrix4x4 Matrix4x4::RotationY(float radians) noexcept
     {
-        const float _c = std::cos(radians);
-        const float _s = std::sin(radians);
+        const float _c = FlintStd::cos(radians);
+        const float _s = FlintStd::sin(radians);
         return { { _c, 0, -_s, 0, 0, 1, 0, 0, _s, 0, _c, 0, 0, 0, 0, 1 } };
     }
 
     Matrix4x4 Matrix4x4::RotationZ(float radians) noexcept
     {
-        const float _c = std::cos(radians);
-        const float _s = std::sin(radians);
+        const float _c = FlintStd::cos(radians);
+        const float _s = FlintStd::sin(radians);
         return { { _c, _s, 0, 0, -_s, _c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 } };
     }
 

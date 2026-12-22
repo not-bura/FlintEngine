@@ -1,3 +1,7 @@
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Memory.h"
+
 #include "Player.h"
 #include "Runtime/Viewport.h"
 #ifdef FLINT_SCENE_AOT
@@ -10,10 +14,10 @@ namespace FlintEngine
 {
     int Play(Window& window, Runtime::SceneData scene, bool smoke)
     {
-        const Runtime::SceneObjects _source(std::move(scene.objects));
+        const Runtime::SceneObjects _source(FlintStd::move(scene.objects));
 #ifdef FLINT_SCENE_AOT
         Runtime::SceneProgram _program(Script::Assembly::AotGame(), Runtime::SceneProgram::Module(_source));
-        auto _runtime = std::make_unique<Presentation::SceneViewport>(window.NativeHandle(), _source, std::move(_program));
+        auto _runtime = FlintStd::make_unique<Presentation::SceneViewport>(window.NativeHandle(), _source, FlintStd::move(_program));
 #else
         auto _runtime = Runtime::CreateViewport(window.NativeHandle(), _source, false, nullptr);
 #endif
@@ -33,7 +37,7 @@ namespace FlintEngine
                           [&]()
                           {
                               const auto _now = GetTickCount64();
-                              _runtime->Frame(float((std::min)(_now - _last, 100ULL)) * 0.001f, true);
+                              _runtime->Frame(float((FlintStd::min)(_now - _last, 100ULL)) * 0.001f, true);
                               _last = _now;
                           });
     }

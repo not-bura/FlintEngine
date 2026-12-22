@@ -1,3 +1,5 @@
+#include "Domain/Std/Containers.h"
+
 #include "Runtime/Scene2D.h"
 #include <array>
 
@@ -6,7 +8,7 @@ using Runtime::Scene2D;
 
 int main()
 {
-    std::array<SceneObject, 4> _objects{};
+    FlintEngine::Array<SceneObject, 4> _objects{};
     _objects[0].component = UTF8Text("Rectangle");
     _objects[1].component = UTF8Text("Camera");
     _objects[2].component = UTF8Text("Circle");
@@ -36,7 +38,7 @@ int main()
     {
         return 3;
     }
-    std::array<SceneObject, 2> _branch{};
+    FlintEngine::Array<SceneObject, 2> _branch{};
     _branch[0].transform.position.X = 2;
     _branch[1].depth = 1;
     _branch[1].component = UTF8Text("Tag");

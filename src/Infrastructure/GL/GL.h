@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Domain/Std/Values.h"
+
 #define FLINT_ENGINE_GL_VULKAN
 #include <vulkan/vulkan_core.h>
 #include <optional>
@@ -11,9 +13,13 @@ namespace FlintEngine
 	{
 	private:
 #ifdef FLINT_ENGINE_GL_VULKAN
-		VkPhysicalDevice m_instance;
+		VkPhysicalDevice m_instance{};
 
 		GraphicsDevice(VkPhysicalDevice instance);
+        friend class GL;
+
+    public:
+        GraphicsDevice() noexcept = default;
 #endif
 	};
 
@@ -34,6 +40,6 @@ namespace FlintEngine
 
 		Array<GraphicsDevice> GetPhysicalDevices() const;
 
-		static std::optional<GL> TryCreate();
+		static FlintStd::optional<GL> TryCreate();
 	};
 }

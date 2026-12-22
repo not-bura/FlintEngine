@@ -1,3 +1,12 @@
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Filesystem.h"
+#include "Domain/Std/Math.h"
+#include "Domain/Std/Memory.h"
+#include "Domain/Std/Streams.h"
+#include "Domain/Std/Text.h"
+
 #include "Assembly.h"
 #include <fstream>
 #include <stdexcept>
@@ -7,7 +16,7 @@ namespace FlintEngine::Script
     class NativeEmitter
     {
     public:
-        explicit NativeEmitter(std::ostream& output)
+        explicit NativeEmitter(FlintStd::ostream& output)
             : m_output(output)
         {
         }
@@ -21,6 +30,8 @@ namespace FlintEngine::Script
                 return;
             }
             m_output << "#include <bit>\n#include <cmath>\n";
+            // NOTE: Standalone exports compile without engine headers.
+            m_output << "namespace FlintStd { using std::bit_cast; using std::cos; using std::fmod; using std::sin; }\n";
             m_output << R"cpp(
 #ifdef _WIN32
 #define FLINT_EXPORT __declspec(dllexport)
@@ -60,11 +71,12 @@ struct Wide
 
     private:
         bool m_scene = false;
-        std::ostream& m_output;
+        FlintStd::ostream& m_output;
 
         void WriteScene(const Assembly& assembly)
         {
-            m_output << "#include \"Script/Assembly.h\"\n#include <bit>\n#include <cmath>\n#include <stdexcept>\n"
+            m_output << "#include \"Script/Assembly.h\"\n#include \"Domain/Std/Core.h\"\n#include \"Domain/Std/Math.h\"\n"
+                     << "#include \"Domain/Std/Errors.h\"\n#include \"Domain/Std/Memory.h\"\n#include \"Domain/Std/Text.h\"\n"
                         "namespace FlintEngine::Script {\n";
             for (const auto& [name, function] : assembly.m_exports)
             {
@@ -78,7 +90,7 @@ struct Wide
             for (const auto& [name, function] : assembly.m_exports)
             {
                 const auto& _size = function->Required();
-                m_output << "{ auto fn = std::shared_ptr<Function>(new Function());\n"
+                m_output << "{ auto fn = FlintStd::shared_ptr<Function>(new Function());\n"
                          << "fn->m_required = { " << _size.inputs << ", " << _size.outputs << ", " << _size.keys
                          << ", " << (_size.named ? "true" : "false") << " };\n"
                          << "fn->m_native = fn" << m_ids.at(function.get()) << ";\n"
@@ -87,12 +99,12 @@ struct Wide
             m_output << "return game;\n}\n}\n";
         }
 
-        void ContextOp(const Function& fn, const Instruction& instruction, const std::string& assign,
-                       const std::string& a, const std::string& b)
+        void ContextOp(const Function& fn, const Instruction& instruction, const FlintStd::string& assign,
+                       const FlintStd::string& a, const FlintStd::string& b)
         {
             if (!m_scene)
             {
-                throw std::runtime_error("Context functions require the scene runtime");
+                throw FlintStd::runtime_error("Context functions require the scene runtime");
             }
             switch (instruction.op)
             {
@@ -100,7 +112,7 @@ struct Wide
                 m_output << assign << "ctx.inputs[" << instruction.data << "]";
                 break;
             case Op::StoreOutput:
-                m_output << "if (!std::isfinite(" << a << ")) throw std::runtime_error(\"Invalid script output\"); "
+                m_output << "if (!FlintStd::isfinite(" << a << ")) throw FlintStd::runtime_error(\"Invalid script output\"); "
                          << "ctx.outputs[" << instruction.data << "] = " << a;
                 break;
             case Op::LoadKey:
@@ -118,23 +130,24 @@ struct Wide
                 constexpr char _hex[] = "0123456789abcdef";
                 const auto& _name = fn.m_names.at(instruction.data);
                 m_output << assign << "ctx.Named(static_cast<Op>(" << static_cast<ui4>(instruction.op)
-                         << "), std::string_view(\"";
-                for (ui1 byte : _name)
+                         << "), FlintStd::string_view(\"";
+                for (::size i = 0; i < _name.ByteLength(); ++i)
                 {
-                    m_output << "\\x" << _hex[byte >> 4] << _hex[byte & 15];
+                    const auto _byte = _name.ByteAt(i);
+                    m_output << "\\x" << _hex[_byte >> 4] << _hex[_byte & 15];
                 }
                 m_output << "\", " << _name.size() << "), " << a << ")";
                 break;
             }
             }
         }
-        std::map<const Function*, size> m_ids;
-        std::map<const Function*, bool> m_wide;
+        FlintStd::map<const Function*, size> m_ids;
+        FlintStd::map<const Function*, bool> m_wide;
         size Emit(const Function& fn, size depth)
         {
             if (depth > 64)
             {
-                throw std::runtime_error("Native call graph exceeds 64 levels");
+                throw FlintStd::runtime_error("Native call graph exceeds 64 levels");
             }
             if (auto _it = m_ids.find(&fn); _it != m_ids.end())
             {
@@ -166,7 +179,7 @@ struct Wide
             if (m_scene)
             {
                 m_output << ", const Context& ctx, ui4& budget, ui4 depth) {\n"
-                            "if (depth > 64) throw std::runtime_error(\"FlintScript call depth exceeded\");\n";
+                            "if (depth > 64) throw FlintStd::runtime_error(\"FlintScript call depth exceeded\");\n";
             }
             else
             {
@@ -190,18 +203,18 @@ struct Wide
             size _pc = 0;
             for (const auto& _i : fn.m_body)
             {
-                const auto _a = "r" + std::to_string(_i.a);
-                const auto _b = "r" + std::to_string(_i.b);
-                const auto _assign = "r" + std::to_string(_i.dst) + " = ";
+                const auto _a = "r" + FlintStd::to_string(_i.a);
+                const auto _b = "r" + FlintStd::to_string(_i.b);
+                const auto _assign = "r" + FlintStd::to_string(_i.dst) + " = ";
                 m_output << "L" << _pc++ << ": ";
                 if (m_scene)
                 {
-                    m_output << "if (!budget) throw std::runtime_error(\"FlintScript instruction limit exceeded\"); --budget; ";
+                    m_output << "if (!budget) throw FlintStd::runtime_error(\"FlintScript instruction limit exceeded\"); --budget; ";
                 }
                 switch (_i.op)
                 {
                 case Op::Literal:
-                    m_output << _assign << "std::bit_cast<float>(" << _i.data << "u)";
+                    m_output << _assign << "FlintStd::bit_cast<float>(" << _i.data << "u)";
                     break;
                 case Op::Copy:
                     m_output << _assign << _a;
@@ -234,13 +247,13 @@ struct Wide
                     ContextOp(fn, _i, _assign, _a, _b);
                     break;
                 case Op::Mod:
-                    m_output << _assign << "std::fmod(" << _a << ", " << _b << ")";
+                    m_output << _assign << "FlintStd::fmod(" << _a << ", " << _b << ")";
                     break;
                 case Op::Sin:
-                    m_output << _assign << "std::sin(" << _a << ")";
+                    m_output << _assign << "FlintStd::sin(" << _a << ")";
                     break;
                 case Op::Cos:
-                    m_output << _assign << "std::cos(" << _a << ")";
+                    m_output << _assign << "FlintStd::cos(" << _a << ")";
                     break;
                 case Op::Equal:
                     m_output << _assign << _a << " == " << _b;
@@ -272,14 +285,14 @@ struct Wide
         }
     };
 
-    void EmitNative(const Assembly& assembly, const std::filesystem::path& path, bool scene)
+    void EmitNative(const Assembly& assembly, const FlintStd::filesystem::path& path, bool scene)
     {
         if (path.extension() != ".cpp")
         {
-            throw std::runtime_error("Expected .cpp output");
+            throw FlintStd::runtime_error("Expected .cpp output");
         }
-        std::ofstream _file(path);
-        _file.exceptions(std::ios::badbit | std::ios::failbit);
+        FlintStd::ofstream _file(path);
+        _file.exceptions(FlintStd::ios::badbit | FlintStd::ios::failbit);
         NativeEmitter(_file).Write(assembly, scene);
         _file.close();
     }

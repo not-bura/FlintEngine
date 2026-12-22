@@ -1,3 +1,12 @@
+#include "Domain/Type.h"
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Math.h"
+#include "Domain/Std/Memory.h"
+#include "Domain/Std/Values.h"
+
 #include "EditorRenderer.h"
 #include <algorithm>
 #include <map>
@@ -12,14 +21,14 @@ namespace FlintEngine::Editor
     {
         static constexpr si4 width = 1024;
         static constexpr si4 height = 512;
-        std::unique_ptr<Surface> surface;
-        std::unique_ptr<TextRasterizer> text;
-        std::vector<Color32> pixels;
-        std::map<std::pair<UTF8Text, si4>, Rect> labels;
+        FlintStd::unique_ptr<Surface> surface;
+        FlintStd::unique_ptr<TextRasterizer> text;
+        FlintEngine::List<Color32> pixels;
+        FlintStd::map<FlintStd::pair<UTF8Text, si4>, Rect> labels;
         si4 x = 1, y = 0, rowHeight = 1;
         bool dirty = true;
-        std::vector<MaskVertex> vertices;
-        std::vector<ui4> indices;
+        FlintEngine::List<MaskVertex> vertices;
+        FlintEngine::List<ui4> indices;
         bool quadsOnly = true;
 
         void QuadIndices(ui4 base)
@@ -44,9 +53,9 @@ namespace FlintEngine::Editor
             vertices.push_back({ { _x, _y + _b.height }, _tint, _uv });
         }
 
-        State(std::unique_ptr<Surface> surface, std::unique_ptr<TextRasterizer> text)
-            : surface(std::move(surface))
-            , text(std::move(text))
+        State(FlintStd::unique_ptr<Surface> surface, FlintStd::unique_ptr<TextRasterizer> text)
+            : surface(FlintStd::move(surface))
+            , text(FlintStd::move(text))
         {
             ResetAtlas();
         }
@@ -90,21 +99,21 @@ namespace FlintEngine::Editor
             auto _b = item.bounds;
             if (options && options->vertical)
             {
-                std::swap(_b.width, _b.height);
+                FlintStd::swap(_b.width, _b.height);
             }
             if (_b.width <= 24 || _b.height <= 0)
             {
                 return true;
             }
-            const auto* _id = std::get_if<StringId>(&item.text);
-            const auto& _text = _id ? source.strings.at(_id->value) : *std::get<1>(item.text);
+            const auto* _id = FlintStd::get_if<StringId>(&item.text);
+            const auto& _text = _id ? source.strings.at(_id->value) : *FlintStd::get<1>(item.text);
             if (_text.Empty())
             {
                 return true;
             }
 
-            const auto _limit = std::min(width, _b.width - 12);
-            auto _key = std::make_pair(_text, 0);
+            const auto _limit = FlintStd::min(width, _b.width - 12);
+            auto _key = FlintStd::make_pair(_text, 0);
             auto _found = labels.find(_key);
             if (_found == labels.end() || _found->second.width > _limit)
             {
@@ -117,9 +126,9 @@ namespace FlintEngine::Editor
                 const auto _w = _mask.width;
                 const auto _h = _mask.height;
                 if (_w <= 0 || _w > _limit || _h <= 0 || _h > height ||
-                    _mask.coverage.size() != static_cast<size_t>(_w * _h))
+                    _mask.coverage.size() != static_cast<::size>(_w * _h))
                 {
-                    throw std::runtime_error("Invalid text mask dimensions");
+                    throw FlintStd::runtime_error("Invalid text mask dimensions");
                 }
                 if (!_mask.trimmed)
                 {
@@ -143,14 +152,14 @@ namespace FlintEngine::Editor
                         pixels[(y + row) * width + x + column] = { _a, _a, _a, 255 };
                     }
                 }
-                _found = labels.emplace(std::move(_key), Rect{ x, y, _w, _h }).first;
+                _found = labels.emplace(FlintStd::move(_key), Rect{ x, y, _w, _h }).first;
                 x += _w;
-                rowHeight = std::max(rowHeight, _h);
+                rowHeight = FlintStd::max(rowHeight, _h);
                 dirty = true;
             }
             auto _mask = _found->second;
-            _mask.y += std::max(0, (_mask.height - _b.height) / 2);
-            _mask.height = std::min(_mask.height, _b.height);
+            _mask.y += FlintStd::max(0, (_mask.height - _b.height) / 2);
+            _mask.height = FlintStd::min(_mask.height, _b.height);
             const auto _offset = (_b.height - _mask.height) / 2;
             if (options && options->vertical)
             {
@@ -168,10 +177,10 @@ namespace FlintEngine::Editor
                 auto _x = _b.x + 12;
                 if (options)
                 {
-                    const auto _skip = std::max(0, options->clip.x - _x);
+                    const auto _skip = FlintStd::max(0, options->clip.x - _x);
                     _x += _skip;
                     _mask.x += _skip;
-                    _mask.width = std::min(_mask.width - _skip, options->clip.x + options->clip.width - _x);
+                    _mask.width = FlintStd::min(_mask.width - _skip, options->clip.x + options->clip.width - _x);
                     if (_mask.width <= 0)
                     {
                         return true;
@@ -185,17 +194,17 @@ namespace FlintEngine::Editor
         void Rounded(const DrawRectangle& item, si4 radius, const Shadow* shadow = nullptr)
         {
             const auto& _b = item.bounds;
-            const auto _r = std::min(static_cast<sf4>(radius), std::min(_b.width, _b.height) * 0.5f);
+            const auto _r = FlintStd::min(static_cast<sf4>(radius), FlintStd::min(_b.width, _b.height) * 0.5f);
             const auto _base = static_cast<ui4>(vertices.size());
             const auto _color = shadow ? shadow->color : item.color;
             const Color01 _tint(_color);
             const auto _blur = shadow ? static_cast<sf4>(shadow->blur) : 0.f;
             const auto _x = static_cast<sf4>(_b.x) + (shadow ? shadow->x : 0);
             const auto _y = static_cast<sf4>(_b.y) + (shadow ? shadow->y : 0);
-            const auto _steps = std::clamp(static_cast<ui4>(std::ceil(std::sqrt(_r + _blur))), 2u, 32u);
+            const auto _steps = FlintStd::clamp(static_cast<ui4>(FlintStd::ceil(FlintStd::sqrt(_r + _blur))), 2u, 32u);
             const auto _angle = 1.570796327f / _steps;
-            const auto _cos = std::cos(_angle);
-            const auto _sin = std::sin(_angle);
+            const auto _cos = FlintStd::cos(_angle);
+            const auto _sin = FlintStd::sin(_angle);
             // NOTE: A convex fan uses the same white texel and batch as solid quads.
             sf4 _dx = 0, _dy = -1;
             const ui4 _stride = _blur > 0 ? 2 : 1;
@@ -248,10 +257,10 @@ namespace FlintEngine::Editor
             {
                 while (_index < end)
                 {
-                    auto _stop = _corner == buffer.corners.end() ? end : std::min(end, _corner->index);
+                    auto _stop = _corner == buffer.corners.end() ? end : FlintStd::min(end, _corner->index);
                     if (_shadow != buffer.shadows.end())
                     {
-                        _stop = std::min(_stop, _shadow->index);
+                        _stop = FlintStd::min(_stop, _shadow->index);
                     }
                     while (_index < _stop)
                     {
@@ -320,7 +329,7 @@ namespace FlintEngine::Editor
                 ResetAtlas();
                 if (!Build(buffer))
                 {
-                    throw std::runtime_error("UI text exceeds the font atlas capacity");
+                    throw FlintStd::runtime_error("UI text exceeds the font atlas capacity");
                 }
             }
             if (dirty)
@@ -332,8 +341,8 @@ namespace FlintEngine::Editor
         }
     };
 
-    EditorRenderer::EditorRenderer(std::unique_ptr<Surface> surface, std::unique_ptr<TextRasterizer> text)
-        : m_state(std::make_unique<State>(std::move(surface), std::move(text)))
+    EditorRenderer::EditorRenderer(FlintStd::unique_ptr<Surface> surface, FlintStd::unique_ptr<TextRasterizer> text)
+        : m_state(FlintStd::make_unique<State>(FlintStd::move(surface), FlintStd::move(text)))
     {
     }
 

@@ -1,3 +1,7 @@
+#include "Domain/Std/Text.h"
+#include "Domain/Std/Thread.h"
+#include "Domain/Std/Time.h"
+
 #include "Terminal.h"
 #include <thread>
 
@@ -28,12 +32,12 @@ int main()
         for (size row = 0; row < _shell->Count(); ++row)
         {
             const auto _line = _shell->Line(row);
-            if (_line.View().find("terminal_ok") != std::string_view::npos)
+            if (_line.View().find("terminal_ok") != FlintStd::string_view::npos)
             {
                 _shell->Send("exit\r");
                 for (si4 j = 0; j < 200 && _shell->Running(); ++j)
                 {
-                    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                    FlintStd::this_thread::sleep_for(FlintStd::chrono::milliseconds(10));
                     _shells.Poll();
                 }
                 if (_shell->Running())
@@ -48,19 +52,19 @@ int main()
                     for (size k = 0; k < _power->Count(); ++k)
                     {
                         const auto _output = _power->Line(k);
-                        if (_output.View().find("power_ok") != std::string_view::npos)
+                        if (_output.View().find("power_ok") != FlintStd::string_view::npos)
                         {
                             _power.reset();
                             _shells.Action("shellClose", {});
                             return _shells.Current() ? 6 : 0;
                         }
                     }
-                    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+                    FlintStd::this_thread::sleep_for(FlintStd::chrono::milliseconds(10));
                 }
                 return 5;
             }
         }
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        FlintStd::this_thread::sleep_for(FlintStd::chrono::milliseconds(10));
     }
     return 2;
 }

@@ -1,4 +1,10 @@
-// NOTE: Standalone CPU test. Link with Primitives.cpp, Renderer2D.cpp, Matrix4x4.cpp and Vector3.cpp, without Vulkan.
+#include "Domain/Type.h"
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Math.h"
+#include "Domain/Std/Text.h"
+
+// NOTE: PipelineChecks links the CPU graph implementation and supplies its own RenderContext.
 #include "Infrastructure/GL/Camera3D.h"
 #include "Infrastructure/GL/Primitives.h"
 #include "Infrastructure/GL/RenderPipeline.h"
@@ -17,8 +23,8 @@ namespace FlintEngine
 
     RenderContext::~RenderContext() = default;
 
-    bool RenderContext::Render(Color01, std::span<const Renderer2D>, CompositeEffect, std::span<const Renderer2D>,
-                               const Renderer3D* scene, const TraceScene*, std::span<const PostPass> passes,
+    bool RenderContext::Render(Color01, FlintStd::span<const Renderer2D>, CompositeEffect, FlintStd::span<const Renderer2D>,
+                               const Renderer3D* scene, const TraceScene*, FlintStd::span<const PostPass> passes,
                                RenderGraph::DynamicGraph*, const MaskBatch*)
     {
         if (passes.empty())
@@ -38,7 +44,7 @@ using namespace FlintEngine;
 static void CheckMesh(const MeshData& mesh, ui4 triangles)
 {
     assert(mesh.indices.size() == triangles * 3);
-    for (size_t i = 0; i < mesh.indices.size(); i += 3)
+    for (::size i = 0; i < mesh.indices.size(); i += 3)
     {
         const auto& _a = mesh.vertices.at(mesh.indices[i]);
         const auto _u = mesh.vertices.at(mesh.indices[i + 1]).position - _a.position;
@@ -70,7 +76,7 @@ static void CheckGraph()
         {
             operation();
         }
-        catch (const std::invalid_argument&)
+        catch (const FlintStd::invalid_argument&)
         {
             return true;
         }
@@ -109,7 +115,7 @@ static void CheckGraph()
         _graph.Record([&](DynamicGraph& graph)
         {
             Target _chain[4];
-            for (size_t i = 0; i < 4; ++i)
+            for (::size i = 0; i < 4; ++i)
             {
                 _chain[i] = graph.CreateTexture({ { .divisor = 2 } });
                 graph.AddComputePass("Filter", _pass.shader, [&](auto& pass)
@@ -137,8 +143,8 @@ static void CheckGraph()
 #ifdef _DEBUG
     assert(_linear[4].name == "Composite");
     const auto _report = _graph.Describe(false, 801, 601);
-    assert(_report.find("401 x 301") != std::string::npos);
-    assert(_report.find("4 intermediate textures / 2 Vulkan images") != std::string::npos);
+    assert(_report.find("401 x 301") != FlintStd::string::npos);
+    assert(_report.find("4 intermediate textures / 2 Vulkan images") != FlintStd::string::npos);
 #endif
 
     _record(true);
@@ -213,8 +219,8 @@ static void CheckMatrices()
     constexpr auto _model = Matrix4x4::Translation(1, 2, 3) * Matrix4x4::Scale(2, 3, 4);
     static_assert(_model.IsAffine() && _model.values[5] == 3 && _model.values[14] == 3);
 
-    const auto _near = [](float a, float b) { return std::abs(a - b) < 0.00001f; };
-    constexpr float _quarter = std::numbers::pi_v<float> / 2;
+    const auto _near = [](float a, float b) { return FlintStd::abs(a - b) < 0.00001f; };
+    constexpr float _quarter = FlintStd::numbers::pi_v<float> / 2;
     const auto _rotated = Matrix3x3::Rotation(_quarter).TransformPoint({ 1, 0 });
     assert(_near(_rotated.x, 0) && _near(_rotated.y, 1));
     assert(_near(Matrix4x4::RotationX(_quarter).TransformPoint({ 0, 1, 0 }).Z, 1));
@@ -275,7 +281,7 @@ static void CheckMatrices()
         _draw.SetTransform(_invalid);
         assert(false);
     }
-    catch (const std::invalid_argument&)
+    catch (const FlintStd::invalid_argument&)
     {
     }
 }

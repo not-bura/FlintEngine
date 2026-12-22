@@ -1,3 +1,7 @@
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Math.h"
+
 #include "WorldTransforms.h"
 #include <array>
 #include <cmath>
@@ -15,7 +19,7 @@ namespace FlintEngine::Runtime
 
         Matrix4x4 LocalMatrix(const Transform& transform)
         {
-            constexpr sf4 _rad = std::numbers::pi_v<sf4> / 180;
+            constexpr sf4 _rad = FlintStd::numbers::pi_v<sf4> / 180;
             const auto& _r = transform.rotation;
             const auto& _s = transform.scale;
             const auto& _p = transform.position;
@@ -28,9 +32,9 @@ namespace FlintEngine::Runtime
         }
     }
 
-    size WorldTransforms::Update(std::span<const SceneObject> objects)
+    size WorldTransforms::Update(FlintStd::span<const SceneObject> objects)
     {
-        std::array<size, 65> _ancestors{};
+        FlintEngine::Array<size, 65> _ancestors{};
         const auto _previous = m_nodes.size();
         m_nodes.resize(objects.size());
         size _updated = 0;
@@ -41,7 +45,7 @@ namespace FlintEngine::Runtime
             if (_depth > _limit || _depth >= _ancestors.size())
             {
                 m_nodes.clear();
-                throw std::runtime_error("Invalid scene hierarchy");
+                throw FlintStd::runtime_error("Invalid scene hierarchy");
             }
             _limit = _depth + 1;
             const auto _parent = _depth ? _ancestors[_depth - 1] : Root;
@@ -62,10 +66,10 @@ namespace FlintEngine::Runtime
             _node.world = _parent == Root ? _matrix : m_nodes[_parent].world.MultiplyAffine(_matrix);
             for (const auto value : _node.world.values)
             {
-                if (!std::isfinite(value))
+                if (!FlintStd::isfinite(value))
                 {
                     m_nodes.clear();
-                    throw std::runtime_error("World transform overflow");
+                    throw FlintStd::runtime_error("World transform overflow");
                 }
             }
             _node.local = _local;

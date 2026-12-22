@@ -1,3 +1,10 @@
+#include "Domain/Type.h"
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Math.h"
+#include "Domain/Std/Memory.h"
+#include "Domain/Std/Text.h"
+
 #include "Presentation/Editor/EditorRenderer.h"
 #include <cmath>
 
@@ -12,23 +19,23 @@ namespace
         si4 uploads = 0;
         si4 frames = 0;
 
-        void UpdateAtlas(si4 width, si4 height, std::span<const Color32> pixels) override
+        void UpdateAtlas(si4 width, si4 height, FlintStd::span<const Color32> pixels) override
         {
-            if (pixels.size() == static_cast<size_t>(width * height) && pixels.front().r == 255 &&
+            if (pixels.size() == static_cast<::size>(width * height) && pixels.front().r == 255 &&
                 pixels[1].r == 127)
             {
                 ++uploads;
             }
         }
 
-        bool Present(std::span<const MaskVertex> vertices, std::span<const ui4> indices) override
+        bool Present(FlintStd::span<const MaskVertex> vertices, FlintStd::span<const ui4> indices) override
         {
             ++frames;
             if (frames == 4)
             {
                 return vertices.size() == 24 && indices.size() == 60 && indices.back() == 23 &&
                     vertices.front().position.x == 88 && vertices.front().position.y == 0 &&
-                    vertices[4].position.x == 100 && std::abs(vertices[4].position.y - 12) < 0.001f;
+                    vertices[4].position.x == 100 && FlintStd::abs(vertices[4].position.y - 12) < 0.001f;
             }
             return vertices.size() == 8 && indices.size() == 12 && indices.back() == 7;
         }
@@ -39,7 +46,7 @@ namespace
     public:
         si4 calls = 0;
 
-        TextMask Rasterize(std::string_view, si4) override
+        TextMask Rasterize(FlintStd::string_view, si4) override
         {
             ++calls;
             return { 1, 1, false, { 127 } };
@@ -49,17 +56,17 @@ namespace
 
 int main()
 {
-    auto _surface = std::make_unique<TestSurface>();
-    auto _text = std::make_unique<TestText>();
+    auto _surface = FlintStd::make_unique<TestSurface>();
+    auto _text = FlintStd::make_unique<TestText>();
     const auto& _gpu = *_surface;
     const auto& _font = *_text;
-    EditorRenderer _renderer(std::move(_surface), std::move(_text));
+    EditorRenderer _renderer(FlintStd::move(_surface), FlintStd::move(_text));
     UI::DrawCommandBuffer _commands;
-    _commands.source = std::make_shared<UI::Definition>();
+    _commands.source = FlintStd::make_shared<UI::Definition>();
     const UI::Rect _rect{ 0, 0, 100, 24 };
     _commands.rectangles.emplace_back(UI::DrawRectangle{ _rect, { 0, 0, 0, 255 } });
     _commands.AddLabel(
-        UI::TextCommand{ _rect, { 255, 255, 255, 255 }, std::make_shared<const UTF8Text>("File") });
+        UI::TextCommand{ _rect, { 255, 255, 255, 255 }, FlintStd::make_shared<const UTF8Text>("File") });
     if (!_renderer.Draw(_commands) || !_renderer.Draw(_commands))
     {
         return 1;

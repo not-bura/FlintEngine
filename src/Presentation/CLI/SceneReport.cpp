@@ -1,3 +1,7 @@
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Streams.h"
+#include "Domain/Std/Text.h"
+
 #include <algorithm>
 #include "Presentation/Editor/ComponentCatalog.h"
 #include "Application/Editor/ComponentSchema.h"
@@ -11,22 +15,22 @@ namespace FlintEngine::Editor
 {
     namespace
     {
-        void WriteVector(std::ostream& output, const Vector3& value)
+        void WriteVector(FlintStd::ostream& output, const Vector3& value)
         {
             output << '[' << value.X << ',' << value.Y << ',' << value.Z << ']';
         }
     }
 
-    void InspectScene(const SceneSession& scene, std::ostream& output)
+    void InspectScene(const SceneSession& scene, FlintStd::ostream& output)
     {
         const auto _fields = Components();
         Runtime::WorldTransforms _world;
         const auto& _objects = scene.Objects();
         _world.Update(_objects);
-        output << std::setprecision(9) << R"({"version":")" << SceneReportVersion.ToString() << R"(","selected":)";
+        output << FlintStd::setprecision(9) << R"({"version":")" << SceneReportVersion.ToString() << R"(","selected":)";
         if (scene.HasSelection())
         {
-            output << std::quoted(scene.Selected().id.View());
+            output << FlintStd::quoted(scene.Selected().id.View());
         }
         else
         {
@@ -46,20 +50,20 @@ namespace FlintEngine::Editor
                 output << R"({"key":")" << group.key << axis << R"(","type":"float","step":)" << group.step << '}';
             }
         }
-        std::string_view _type = "Transform";
+        FlintStd::string_view _type = "Transform";
         for (const auto& field : _fields)
         {
             if (_type != field.initial.type.View())
             {
                 _type = field.initial.type.View();
-                output << "]," << std::quoted(_type) << ":[";
+                output << "]," << FlintStd::quoted(_type) << ":[";
             }
             else
             {
                 output << ',';
             }
-            output << R"({"key":)" << std::quoted(field.initial.key.View())
-                   << R"(,"type":)" << std::quoted(field.kind.View()) << R"(,"label":)" << std::quoted(field.label.View())
+            output << R"({"key":)" << FlintStd::quoted(field.initial.key.View())
+                   << R"(,"type":)" << FlintStd::quoted(field.kind.View()) << R"(,"label":)" << FlintStd::quoted(field.label.View())
                    << R"(,"default":)" << field.initial.value << R"(,"min":)" << field.minimum
                    << R"(,"max":)" << field.maximum << '}';
         }
@@ -71,7 +75,7 @@ namespace FlintEngine::Editor
             {
                 output << ',';
             }
-            output << R"({"id":)" << std::quoted(_object.id.View()) << R"(,"name":)" << std::quoted(_object.name.View())
+            output << R"({"id":)" << FlintStd::quoted(_object.id.View()) << R"(,"name":)" << FlintStd::quoted(_object.name.View())
                    << R"(,"parent":)";
             if (_world.Parent(i) == Runtime::WorldTransforms::Root)
             {
@@ -79,16 +83,16 @@ namespace FlintEngine::Editor
             }
             else
             {
-                output << std::quoted(_objects[_world.Parent(i)].id.View());
+                output << FlintStd::quoted(_objects[_world.Parent(i)].id.View());
             }
             output << R"(,"components":["Transform")";
             if (_object.component != "Transform")
             {
-                output << ',' << std::quoted(_object.component.View());
+                output << ',' << FlintStd::quoted(_object.component.View());
             }
             for (const auto& type : _object.Additional())
             {
-                output << ',' << std::quoted(type.View());
+                output << ',' << FlintStd::quoted(type.View());
             }
             output << R"(],"values":[)";
             bool _comma = false;
@@ -99,8 +103,8 @@ namespace FlintEngine::Editor
                     output << ',';
                 }
                 _comma = true;
-                output << R"({"component":)" << std::quoted(entry.type.View())
-                       << R"(,"key":)" << std::quoted(entry.key.View()) << R"(,"value":)" << entry.value << '}';
+                output << R"({"component":)" << FlintStd::quoted(entry.type.View())
+                       << R"(,"key":)" << FlintStd::quoted(entry.key.View()) << R"(,"value":)" << entry.value << '}';
             };
             for (const auto& value : _object.Values())
             {
@@ -109,7 +113,7 @@ namespace FlintEngine::Editor
             for (const auto& field : _fields)
             {
                 const auto& _initial = field.initial;
-                if (_object.Has(_initial.type.View()) && std::ranges::none_of(_object.Values(), [&](const auto& item)
+                if (_object.Has(_initial.type.View()) && FlintStd::ranges::none_of(_object.Values(), [&](const auto& item)
                 {
                     return item.type == _initial.type && item.key == _initial.key;
                 }))
@@ -120,7 +124,7 @@ namespace FlintEngine::Editor
             output << ']';
             for (const auto& group : TransformProperties)
             {
-                output << ',' << std::quoted(group.key) << ':';
+                output << ',' << FlintStd::quoted(group.key) << ':';
                 WriteVector(output, _object.transform.*group.member);
             }
             output << R"(,"worldMatrix":[)";

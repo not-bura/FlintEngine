@@ -1,3 +1,6 @@
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Math.h"
+
 #include "Application/Editor/SceneSession.h"
 #include "Runtime/WorldTransforms.h"
 #include <cmath>
@@ -22,7 +25,7 @@ int main()
             SceneSession::Restore(UTF8Text(_old));
             return 16;
         }
-        catch (const std::runtime_error&)
+        catch (const FlintStd::runtime_error&)
         {
         }
     }
@@ -71,7 +74,7 @@ int main()
     _scene.Undo();
     Runtime::WorldTransforms _world;
     if (_world.Update(_scene.Objects()) != 5 || _world.Update(_scene.Objects()) != 0 ||
-        _world.Parent(4) != 3 || std::abs(_world.World(4).values[13] - 7) > 0.001f)
+        _world.Parent(4) != 3 || FlintStd::abs(_world.World(4).values[13] - 7) > 0.001f)
     {
         return 5;
     }
@@ -123,7 +126,7 @@ int main()
         SceneSession::Restore(UTF8Text("FlintProject 0.1.0 1 0 1\na a Mod 0 0 2 Mod hp 1 Mod hp 2 0 0 0 0 0 0 1 1 1\n"));
         return 15;
     }
-    catch (const std::runtime_error&)
+    catch (const FlintStd::runtime_error&)
     {
     }
     try
@@ -131,7 +134,7 @@ int main()
         SceneSession::Restore(UTF8Text("FlintProject 0.1.0 1 0 1\na a Circle 0 1 Circle 0 0 0 0 0 0 0 1 1 1\n"));
         return 12;
     }
-    catch (const std::runtime_error&)
+    catch (const FlintStd::runtime_error&)
     {
         return 0;
     }

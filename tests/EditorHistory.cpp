@@ -1,3 +1,7 @@
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Text.h"
+#include "Domain/Std/Values.h"
+
 #include "Layout.h"
 #include "WorkspaceFile.h"
 #include <stdexcept>
@@ -38,7 +42,7 @@ int main()
     const auto _layout = LoadLayout(DefaultLayout());
     SceneSession _session;
     Workspace _editor(_layout, _session);
-    const auto _find = [&](std::string_view id)
+    const auto _find = [&](FlintStd::string_view id)
     {
         for (ui4 i = 0; i < _layout->elements.size(); ++i)
         {
@@ -47,7 +51,7 @@ int main()
                 return _editor.tree.Handle({ i });
             }
         }
-        throw std::runtime_error("Missing element");
+        throw FlintStd::runtime_error("Missing element");
     };
     const auto _arrange = [&]() { _editor.Arrange({ 0, 0, 1280, 800 }); };
     _arrange();
@@ -85,10 +89,10 @@ int main()
     {
         if (label.text.index() == 1)
         {
-            const auto _label = std::get<1>(label.text)->View();
+            const auto _label = FlintStd::get<1>(label.text)->View();
             _axis |=
-                _label.find("Rotation Z") != std::string_view::npos && _label.find("Cube") != std::string_view::npos;
-            _reset |= _label.find("Reset Transform") != std::string_view::npos;
+                _label.find("Rotation Z") != FlintStd::string_view::npos && _label.find("Cube") != FlintStd::string_view::npos;
+            _reset |= _label.find("Reset Transform") != FlintStd::string_view::npos;
         }
     }
     if (!_axis || !_reset || !_seek(3) || _session.CanRedo() || _session.Selected().transform.rotation.Z != 0)

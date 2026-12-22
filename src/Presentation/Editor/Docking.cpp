@@ -1,3 +1,10 @@
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Math.h"
+#include "Domain/Std/Values.h"
+
 #include "Docking.h"
 #include <algorithm>
 #include <cmath>
@@ -13,9 +20,9 @@ namespace FlintEngine::Editor
             return x >= rect.x && y >= rect.y && x < rect.x + rect.width && y < rect.y + rect.height;
         }
 
-        std::vector<Index> Children(const Definition& source, Index parent)
+        FlintEngine::List<Index> Children(const Definition& source, Index parent)
         {
-            std::vector<Index> _children;
+            FlintEngine::List<Index> _children;
             for (ui4 i = parent.value + 1; i < source.elements.size(); ++i)
             {
                 if (source.elements[i].parent == parent)
@@ -28,7 +35,7 @@ namespace FlintEngine::Editor
     }
 
     Docking::Docking(const Definition& source, Tree& tree)
-        : m_titleWidths(source.elements.size())
+        : m_titleWidths(FlintEngine::List<si4>::WithSize(source.elements.size()))
     {
         for (ui4 i = 0; i < source.elements.size(); ++i)
         {
@@ -39,7 +46,7 @@ namespace FlintEngine::Editor
             const auto _children = Children(source, { i });
             if (m_host != Index{} || _children.size() != 1)
             {
-                throw std::runtime_error("Expected one dock with one root");
+                throw FlintStd::runtime_error("Expected one dock with one root");
             }
             m_host = { i };
             m_root = Build(source, tree, _children.front(), 0);
@@ -51,7 +58,7 @@ namespace FlintEngine::Editor
     {
         if (depth > 64)
         {
-            throw std::runtime_error("Dock nesting too deep");
+            throw FlintStd::runtime_error("Dock nesting too deep");
         }
         const auto& _element = source.elements[index.value];
         const auto& _type = source.Get(_element.type);
@@ -66,7 +73,7 @@ namespace FlintEngine::Editor
                 if (source.Get(_panel.type) != "panel" || source.Get(_panel.id).empty() ||
                     source.Get(_panel.text).empty())
                 {
-                    throw std::runtime_error("Expected panel with ID and title");
+                    throw FlintStd::runtime_error("Expected panel with ID and title");
                 }
                 m_titleWidths[child.value] = static_cast<si4>(source.Get(_panel.text).size()) * 7;
                 tree.Resolve(tree.Handle(child))->text = StringId{};
@@ -78,7 +85,7 @@ namespace FlintEngine::Editor
         }
         if ((_type != "horizontal" && _type != "vertical") || _children.size() != 2)
         {
-            throw std::runtime_error("Expected two split children or nonempty tabs");
+            throw FlintStd::runtime_error("Expected two split children or nonempty tabs");
         }
         _node.horizontal = _type == "horizontal";
         for (ui4 i = 0; i < _element.propertyCount; ++i)
@@ -86,10 +93,10 @@ namespace FlintEngine::Editor
             const auto& _prop = source.properties[_element.propertyStart + i];
             if (source.Get(_prop.name) == "ratio")
             {
-                const auto* _ratio = std::get_if<sf4>(&_prop.value);
+                const auto* _ratio = FlintStd::get_if<sf4>(&_prop.value);
                 if (!_ratio || *_ratio <= 0 || *_ratio >= 1)
                 {
-                    throw std::runtime_error("Expected ratio between 0 and 1");
+                    throw FlintStd::runtime_error("Expected ratio between 0 and 1");
                 }
                 _node.ratio = *_ratio;
             }
@@ -123,7 +130,7 @@ namespace FlintEngine::Editor
         {
             return true;
         }
-        return std::find(m_detached.begin(), m_detached.end(), panel) != m_detached.end();
+        return FlintStd::find(m_detached.begin(), m_detached.end(), panel) != m_detached.end();
     }
 
     // NOTE: Keep the original split and tab order while a floating panel is away.
@@ -182,11 +189,11 @@ namespace FlintEngine::Editor
 
     si4 Docking::SplitExtent(Rect bounds, bool row, sf4 ratio, si4 space) const
     {
-        const auto _min = std::min(row ? 110 : 60, space / 2);
+        const auto _min = FlintStd::min(row ? 110 : 60, space / 2);
         const auto _rightMin = m_floating && row && bounds.y == 0 && bounds.x + bounds.width == m_root.bounds.width
-                                   ? std::min(space - _min, 3 * CaptionButtonWidth + 110)
+                                   ? FlintStd::min(space - _min, 3 * CaptionButtonWidth + 110)
                                    : _min;
-        return std::clamp(static_cast<si4>(space * ratio), _min, space - _rightMin);
+        return FlintStd::clamp(static_cast<si4>(space * ratio), _min, space - _rightMin);
     }
 
     void Docking::Place(Node& node, Rect bounds, Tree& tree)
@@ -200,14 +207,14 @@ namespace FlintEngine::Editor
         if (node.children.empty())
         {
             const bool _floating = m_floating && bounds.y == 0;
-            const auto _height = std::min(_floating ? FloatingHeaderHeight : HeaderHeight, bounds.height);
-            const auto _inset = _floating ? std::min(FloatingInset, _height) : 0;
+            const auto _height = FlintStd::min(_floating ? FloatingHeaderHeight : HeaderHeight, bounds.height);
+            const auto _inset = _floating ? FlintStd::min(FloatingInset, _height) : 0;
             const auto _available =
-                _floating ? std::min(bounds.width, m_root.bounds.width - bounds.x - 3 * CaptionButtonWidth - 42)
+                _floating ? FlintStd::min(bounds.width, m_root.bounds.width - bounds.x - 3 * CaptionButtonWidth - 42)
                           : bounds.width;
             m_backgrounds.push_back({ bounds.x, bounds.y, bounds.width, _height });
             PlaceTabs(node,
-                      { bounds.x + _inset, bounds.y + _inset, std::max(0, _available - _inset), _height - _inset });
+                      { bounds.x + _inset, bounds.y + _inset, FlintStd::max(0, _available - _inset), _height - _inset });
             const Rect _content{ bounds.x, bounds.y + _height, bounds.width, bounds.height - _height };
             if (TypeOf(node.active) == node.active)
             {
@@ -230,9 +237,9 @@ namespace FlintEngine::Editor
         auto& _bar = node.divider;
         _bar = bounds;
         const auto _total = _row ? bounds.width : bounds.height;
-        const auto _gap = std::min(DividerWidth, _total);
+        const auto _gap = FlintStd::min(DividerWidth, _total);
         const auto _space = _total - _gap;
-        const auto _strip = std::min(HeaderHeight, _space / 2);
+        const auto _strip = FlintStd::min(HeaderHeight, _space / 2);
         const auto _first = node.collapsed == 0   ? _strip
                             : node.collapsed == 1 ? _space - _strip
                                                   : SplitExtent(bounds, _row, node.ratio, _space);
@@ -288,7 +295,7 @@ namespace FlintEngine::Editor
                     continue;
                 }
                 auto _tab = bounds;
-                const auto _width = std::min(m_titleWidths[TypeOf(panel).value] + TabPadding, _extent / _count--);
+                const auto _width = FlintStd::min(m_titleWidths[TypeOf(panel).value] + TabPadding, _extent / _count--);
                 (vertical ? _tab.height : _tab.width) = _width;
                 m_headers.push_back({ panel, _tab, false, true, vertical });
                 _offset += _width;
@@ -300,7 +307,7 @@ namespace FlintEngine::Editor
 
     Docking::Node* Docking::Find(Node& node, Index panel)
     {
-        if (std::find(node.tabs.begin(), node.tabs.end(), panel) != node.tabs.end())
+        if (FlintStd::find(node.tabs.begin(), node.tabs.end(), panel) != node.tabs.end())
         {
             return &node;
         }
@@ -330,9 +337,9 @@ namespace FlintEngine::Editor
         return &node;
     }
 
-    std::vector<Index> Docking::AttachedCopies() const
+    FlintEngine::List<Index> Docking::AttachedCopies() const
     {
-        std::vector<Index> _copies;
+        FlintEngine::List<Index> _copies;
         _copies.reserve(m_copies.size());
         for (const auto& entry : m_copies)
         {
@@ -344,14 +351,14 @@ namespace FlintEngine::Editor
         return _copies;
     }
 
-    std::vector<Index> Docking::Panels() const
+    FlintEngine::List<Index> Docking::Panels() const
     {
         auto _visible = m_panels;
         for (const auto& entry : m_copies)
         {
             _visible.push_back({ entry.first });
         }
-        std::erase_if(_visible, [&](Index panel) { return Detached(panel); });
+        FlintStd::erase_if(_visible, [&](Index panel) { return Detached(panel); });
         return _visible;
     }
 
@@ -393,7 +400,7 @@ namespace FlintEngine::Editor
         {
             m_copies.try_emplace(panel.value, Rect{});
         }
-        std::erase(m_detached, panel);
+        FlintStd::erase(m_detached, panel);
         if (Find(m_root, panel) != _group)
         {
             Remove(m_root, panel);
@@ -403,7 +410,7 @@ namespace FlintEngine::Editor
         Select(panel);
     }
 
-    std::vector<Index> Docking::Tabs(Index panel)
+    FlintEngine::List<Index> Docking::Tabs(Index panel)
     {
         auto* _group = Find(m_root, panel);
         if (!_group)
@@ -411,7 +418,7 @@ namespace FlintEngine::Editor
             return {};
         }
         auto _tabs = _group->tabs;
-        std::erase_if(_tabs, [&](Index item) { return Detached(item); });
+        FlintStd::erase_if(_tabs, [&](Index item) { return Detached(item); });
         return _tabs;
     }
 
@@ -424,15 +431,15 @@ namespace FlintEngine::Editor
         }
         auto* _group = Find(m_root, panel);
         auto& _order = _group->tabs;
-        const auto _from = std::find(_order.begin(), _order.end(), panel);
-        const auto _to = std::find(_order.begin(), _order.end(), _tabs[position]);
+        const auto _from = FlintStd::find(_order.begin(), _order.end(), panel);
+        const auto _to = FlintStd::find(_order.begin(), _order.end(), _tabs[position]);
         if (_from < _to)
         {
-            std::rotate(_from, _from + 1, _to + 1);
+            FlintStd::rotate(_from, _from + 1, _to + 1);
         }
         else if (_from > _to)
         {
-            std::rotate(_to, _from, _from + 1);
+            FlintStd::rotate(_to, _from, _from + 1);
         }
         _group->scrollAnchor = {};
     }
@@ -635,14 +642,14 @@ namespace FlintEngine::Editor
         return false;
     }
 
-    std::optional<bool> Docking::HorizontalDivider(si4 x, si4 y)
+    FlintStd::optional<bool> Docking::HorizontalDivider(si4 x, si4 y)
     {
         const auto* _node = m_resize ? m_resize : At(m_root, x, y);
         if (_node && _node->visible && !_node->children.empty() && (m_resize || Contains(_node->divider, x, y)))
         {
             return _node->horizontal;
         }
-        return std::nullopt;
+        return FlintStd::nullopt;
     }
 
     Index Docking::Dragged() const
@@ -668,7 +675,7 @@ namespace FlintEngine::Editor
     {
         if (!Find(m_initial, TypeOf(panel)))
         {
-            throw std::invalid_argument("Unknown floating panel");
+            throw FlintStd::invalid_argument("Unknown floating panel");
         }
         End(true);
         m_floating = true;
@@ -678,7 +685,7 @@ namespace FlintEngine::Editor
             m_copies.emplace(panel.value, Rect{});
         }
         m_detached = m_panels;
-        std::erase(m_detached, panel);
+        FlintStd::erase(m_detached, panel);
         m_root = {};
         m_root.tabs.push_back(panel);
         m_root.active = panel;
@@ -708,12 +715,12 @@ namespace FlintEngine::Editor
             {
                 m_copies.try_emplace(panel.value, Rect{});
                 _group->tabs.push_back(panel);
-                std::erase(m_detached, panel);
+                FlintStd::erase(m_detached, panel);
                 Select(panel);
             }
             return;
         }
-        if (!std::erase(m_detached, panel))
+        if (!FlintStd::erase(m_detached, panel))
         {
             return;
         }
@@ -729,7 +736,7 @@ namespace FlintEngine::Editor
             return false;
         }
         const auto _tabs = Tabs(m_drag);
-        const auto _from = std::find(_tabs.begin(), _tabs.end(), m_drag) - _tabs.begin();
+        const auto _from = FlintStd::find(_tabs.begin(), _tabs.end(), m_drag) - _tabs.begin();
         si4 _position = -1;
         Rect _marker{};
         for (const auto& tab : m_headers)
@@ -738,7 +745,7 @@ namespace FlintEngine::Editor
             {
                 continue;
             }
-            const auto _it = std::find(_tabs.begin(), _tabs.end(), tab.panel);
+            const auto _it = FlintStd::find(_tabs.begin(), _tabs.end(), tab.panel);
             if (_it == _tabs.end())
             {
                 continue;
@@ -778,7 +785,7 @@ namespace FlintEngine::Editor
         const auto _top = y - _b.y;
         const auto _right = _b.width - _left - 1;
         const auto _bottom = _b.height - _top - 1;
-        const auto _distance = std::min({ _left, _right, _top, _bottom });
+        const auto _distance = FlintStd::min({ _left, _right, _top, _bottom });
         if (_distance >= EdgeDistance || !node.children[0].visible || !node.children[1].visible)
         {
             return EdgeDrop(node.children[0], x, y) || EdgeDrop(node.children[1], x, y);
@@ -814,7 +821,7 @@ namespace FlintEngine::Editor
         const auto _zone = _row ? (_after ? Zone::Right : Zone::Left) : (_after ? Zone::Bottom : Zone::Top);
         auto _preview = _b;
         auto& _extent = _row ? _preview.width : _preview.height;
-        const auto _space = std::max(0, _extent - DividerWidth);
+        const auto _space = FlintStd::max(0, _extent - DividerWidth);
         const auto _split = SplitExtent(_b, _row, _after ? 1.f - EdgeRatio : EdgeRatio, _space);
         _extent = _after ? _space - _split : _split;
         if (_after)
@@ -831,10 +838,10 @@ namespace FlintEngine::Editor
         {
             const auto& _b = m_resize->bounds;
             const bool _row = m_resize->horizontal;
-            const auto _length = std::max(1, (_row ? _b.width : _b.height) - DividerWidth);
+            const auto _length = FlintStd::max(1, (_row ? _b.width : _b.height) - DividerWidth);
             const auto _delta = _row ? x - m_x : y - m_y;
             const auto _position = _row ? x - _b.x : y - _b.y;
-            const auto _edge = std::min(HeaderHeight + 4, _length / 4);
+            const auto _edge = FlintStd::min(HeaderHeight + 4, _length / 4);
             m_resize->collapsed = _position <= _edge ? 0 : _position >= _length - _edge ? 1 : -1;
             if (!_delta)
             {
@@ -850,12 +857,12 @@ namespace FlintEngine::Editor
             {
                 const auto _ratio = m_originalSide < 0 ? m_original + static_cast<sf4>(_delta) / _length
                                                        : static_cast<sf4>(_position) / _length;
-                m_resize->ratio = std::clamp(_ratio, 0.f, 1.f);
+                m_resize->ratio = FlintStd::clamp(_ratio, 0.f, 1.f);
             }
             return;
         }
         m_drop.reset();
-        if (m_drag == Index{} || (std::abs(x - m_x) < 5 && std::abs(y - m_y) < 5))
+        if (m_drag == Index{} || (FlintStd::abs(x - m_x) < 5 && FlintStd::abs(y - m_y) < 5))
         {
             return;
         }
@@ -904,7 +911,7 @@ namespace FlintEngine::Editor
             {
                 const bool _row = _zone == Zone::Left || _zone == Zone::Right;
                 auto& _extent = _row ? _b.width : _b.height;
-                const auto _space = std::max(0, _extent - DividerWidth);
+                const auto _space = FlintStd::max(0, _extent - DividerWidth);
                 const auto _split = SplitExtent(_b, _row, 0.5f, _space);
                 const bool _after = _zone == Zone::Right || _zone == Zone::Bottom;
                 _extent = _after ? _space - _split : _split;
@@ -930,7 +937,7 @@ namespace FlintEngine::Editor
     {
         if (node.children.empty())
         {
-            std::erase(node.tabs, panel);
+            FlintStd::erase(node.tabs, panel);
             if (node.tabs.empty())
             {
                 return true;
@@ -945,8 +952,8 @@ namespace FlintEngine::Editor
         {
             if (Remove(node.children[i], panel))
             {
-                Node _survivor = std::move(node.children[1 - i]);
-                node = std::move(_survivor);
+                Node _survivor = FlintStd::move(node.children[1 - i]);
+                node = FlintStd::move(_survivor);
                 break;
             }
         }
@@ -970,7 +977,7 @@ namespace FlintEngine::Editor
         {
             m_copies.try_emplace(m_drag.value, Rect{});
         }
-        std::erase(m_detached, m_drag);
+        FlintStd::erase(m_detached, m_drag);
         Remove(m_root, m_drag);
         auto* _branch = &m_root;
         const bool _edge = m_drop->opposite != Index{};
@@ -1008,8 +1015,8 @@ namespace FlintEngine::Editor
         }
         _split.children[_side].tabs.push_back(m_drag);
         _split.children[_side].active = m_drag;
-        _split.children[1 - _side] = std::move(_target);
-        _target = std::move(_split);
+        _split.children[1 - _side] = FlintStd::move(_target);
+        _target = FlintStd::move(_split);
     }
 
     bool Docking::Busy() const
@@ -1067,10 +1074,10 @@ namespace FlintEngine::Editor
         }
         if (_count > 1 && _total > area.width)
         {
-            const auto _button = std::min(20, area.width / 4);
+            const auto _button = FlintStd::min(20, area.width / 4);
             area.width -= 2 * _button;
             const auto _last = _total - area.width;
-            node.scrollOffset = std::clamp(node.scrollOffset, 0, _last);
+            node.scrollOffset = FlintStd::clamp(node.scrollOffset, 0, _last);
             if (node.scrollAnchor != node.active)
             {
                 si4 _left = 0;
@@ -1079,7 +1086,7 @@ namespace FlintEngine::Editor
                     if (_tabs[i] == node.active)
                     {
                         node.scrollOffset =
-                            std::clamp(node.scrollOffset, _left + std::min(0, _width(i) - area.width), _left);
+                            FlintStd::clamp(node.scrollOffset, _left + FlintStd::min(0, _width(i) - area.width), _left);
                         break;
                     }
                     _left += _width(i);
@@ -1103,9 +1110,9 @@ namespace FlintEngine::Editor
         for (si4 i = 0; i < _count && _x < area.x + area.width; ++i)
         {
             const Rect _label{ _x, area.y, _width(i), area.height };
-            const auto _left = std::max(area.x, _x);
+            const auto _left = FlintStd::max(area.x, _x);
             _x += _label.width;
-            const auto _right = std::min(area.x + area.width, _x);
+            const auto _right = FlintStd::min(area.x + area.width, _x);
             if (_right > _left)
             {
                 m_headers.push_back({ _tabs[i],
@@ -1120,7 +1127,7 @@ namespace FlintEngine::Editor
 
     bool Docking::ScrollButtonAt(si4 x, si4 y) const
     {
-        return std::ranges::any_of(m_scrollButtons, [&](const auto& button) { return Contains(button.bounds, x, y); });
+        return FlintStd::ranges::any_of(m_scrollButtons, [&](const auto& button) { return Contains(button.bounds, x, y); });
     }
 
     bool Docking::ScrollTabs(si4 x, si4 y, si4 pixels)
@@ -1133,7 +1140,7 @@ namespace FlintEngine::Editor
                 {
                     auto* _group = Find(m_root, button.group);
                     _group->scrollOffset +=
-                        pixels ? pixels : button.direction * std::clamp(button.viewport.width, 1, 100);
+                        pixels ? pixels : button.direction * FlintStd::clamp(button.viewport.width, 1, 100);
                     _group->scrollAnchor = _group->active;
                 }
                 return true;
@@ -1164,7 +1171,7 @@ namespace FlintEngine::Editor
             const auto _sign = (i == 0) != (node.collapsed == i) ? -1 : 1;
             for (si4 j = -3; j <= 3; ++j)
             {
-                const auto _d = _sign * (2 - std::abs(j));
+                const auto _d = _sign * (2 - FlintStd::abs(j));
                 const auto _x = _cx + (node.horizontal ? _d : j);
                 const auto _y = _cy + (node.horizontal ? j : _d);
                 buffer.rectangles.emplace_back(DrawRectangle{ { _x - 1, _y - 1, 2, 2 }, _accent });
@@ -1203,7 +1210,7 @@ namespace FlintEngine::Editor
             const auto _ink = button.enabled ? _accent : tree.StyleOf("popupDisabled").color;
             for (si4 i = -3; i <= 3; ++i)
             {
-                const auto _x = _r.x + _r.width / 2 + button.direction * (2 - std::abs(i));
+                const auto _x = _r.x + _r.width / 2 + button.direction * (2 - FlintStd::abs(i));
                 buffer.rectangles.emplace_back(DrawRectangle{ { _x - 1, _r.y + _r.height / 2 + i - 1, 2, 2 }, _ink });
             }
         }
@@ -1235,8 +1242,8 @@ namespace FlintEngine::Editor
         {
             const auto _accent = tree.StyleOf("dockAccent").background;
             const auto _r = m_drop->preview;
-            const auto _w = std::min(PreviewBorder, _r.width);
-            const auto _h = std::min(PreviewBorder, _r.height);
+            const auto _w = FlintStd::min(PreviewBorder, _r.width);
+            const auto _h = FlintStd::min(PreviewBorder, _r.height);
             for (si4 offset : { 0, _r.width - _w })
             {
                 buffer.rectangles.emplace_back(DrawRectangle{ { _r.x + offset, _r.y, _w, _r.height }, _accent });

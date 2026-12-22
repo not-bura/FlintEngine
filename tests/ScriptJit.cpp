@@ -1,3 +1,9 @@
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Streams.h"
+#include "Domain/Std/Text.h"
+#include "Domain/Std/Time.h"
+
 #include "Script/Jit.h"
 #include <bit>
 #include <chrono>
@@ -7,7 +13,7 @@
 int main(int argc, char** argv)
 {
     using namespace FlintEngine::Script;
-    using Clock = std::chrono::steady_clock;
+    using Clock = FlintStd::chrono::steady_clock;
     if (argc != 2)
     {
         return 1;
@@ -30,12 +36,12 @@ int main(int argc, char** argv)
         {
             _sum += _jit(0, _context);
         }
-        const auto _time = std::chrono::duration<sf8, std::nano>(Clock::now() - _start).count();
+        const auto _time = FlintStd::chrono::duration<sf8, FlintStd::nano>(Clock::now() - _start).count();
         if (_sum != 128 * _runs)
         {
             return 15;
         }
-        std::cout << _name << " JIT_ns_per_64_reads=" << _time / _runs << '\n';
+        FlintStd::cout << _name << " JIT_ns_per_64_reads=" << _time / _runs << '\n';
     }
     for (bool _native : { false, true })
     {
@@ -66,14 +72,14 @@ int main(int argc, char** argv)
                 _native ? _call(0, _invalid) : Execute(_wrapper, 0, _invalid);
                 return 13;
             }
-            catch (const std::runtime_error&)
+            catch (const FlintStd::runtime_error&)
             {
             }
         }
         const sf4 _input[]{ 4 };
         sf4 _output[]{ 0 };
         const ui1 _keys[]{ 0, 1 };
-        const std::string_view _types[]{ "Motion" };
+        const FlintStd::string_view _types[]{ "Motion" };
         Context::Field _fields[]{ { "Motion", "Speed", 5 } };
         Context _context{ _input, _output, _keys, "test", _types, _fields };
         const auto& _fn = _assembly.Find("Animate");
@@ -92,7 +98,7 @@ int main(int argc, char** argv)
                 _native ? _check(_index, _context) : Execute(_bounds, _index, _context);
                 return 11;
             }
-            catch (const std::runtime_error&)
+            catch (const FlintStd::runtime_error&)
             {
             }
         }
@@ -103,20 +109,20 @@ int main(int argc, char** argv)
         const auto& _fn = _assembly.Find(_name);
         const auto _start = Clock::now();
         const JitFunction _compiled(_fn);
-        const auto _compile = std::chrono::duration<sf8, std::micro>(Clock::now() - _start).count();
+        const auto _compile = FlintStd::chrono::duration<sf8, FlintStd::micro>(Clock::now() - _start).count();
         for (auto _x : { -3.f, -0.f, 0.f, 0.5f, 1.f, 2.f, 8.f, 80.f, 81.f, 997.f })
         {
             const auto _vm = Execute(_fn, _x);
             const auto _jit = _compiled(_x);
-            if (std::bit_cast<ui4>(_vm) != std::bit_cast<ui4>(_jit))
+            if (FlintStd::bit_cast<ui4>(_vm) != FlintStd::bit_cast<ui4>(_jit))
             {
-                std::cerr << _name << "(" << _x << "): " << _vm << " vs " << _jit << "\n";
+                FlintStd::cerr << _name << "(" << _x << "): " << _vm << " vs " << _jit << "\n";
                 return 2;
             }
         }
-        std::cout << _name << " compile_us=" << _compile << "\n";
+        FlintStd::cout << _name << " compile_us=" << _compile << "\n";
     }
-    for (const auto& [_name, _maximum] : { std::pair{ "Limit", 3333332.f }, std::pair{ "Diamond", 2499997.f } })
+    for (const auto& [_name, _maximum] : { FlintStd::pair{ "Limit", 3333332.f }, FlintStd::pair{ "Diamond", 2499997.f } })
     {
         const auto& _fn = _assembly.Find(_name);
         const JitFunction _jit(_fn);
@@ -138,9 +144,9 @@ int main(int argc, char** argv)
                 }
                 return 6;
             }
-            catch (const std::runtime_error& error)
+            catch (const FlintStd::runtime_error& error)
             {
-                if (std::string_view(error.what()) != "FlintScript instruction limit exceeded")
+                if (FlintStd::string_view(error.what()) != "FlintScript instruction limit exceeded")
                 {
                     return 7;
                 }
@@ -153,9 +159,9 @@ int main(int argc, char** argv)
         _spin(1.f);
         return 3;
     }
-    catch (const std::runtime_error& error)
+    catch (const FlintStd::runtime_error& error)
     {
-        if (std::string_view(error.what()) != "FlintScript instruction limit exceeded")
+        if (FlintStd::string_view(error.what()) != "FlintScript instruction limit exceeded")
         {
             return 4;
         }

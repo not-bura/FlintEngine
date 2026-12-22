@@ -1,3 +1,13 @@
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Filesystem.h"
+#include "Domain/Std/Math.h"
+#include "Domain/Std/Memory.h"
+#include "Domain/Std/Text.h"
+#include "Domain/Std/Values.h"
+
 #include "Runtime/Scene2D.h"
 #include "Infrastructure/IO/TextFile.h"
 #include "SceneViewport.h"
@@ -29,12 +39,12 @@ struct FlyCamera
         const float _right = float(_held('D') - _held('A'));
         const float _up = float(_held('E') - _held('Q'));
         const float _forward = float(_held('W') - _held('S'));
-        const float _length = std::sqrt(_right * _right + _up * _up + _forward * _forward);
+        const float _length = FlintStd::sqrt(_right * _right + _up * _up + _forward * _forward);
         if (_turn || _tilt || _length)
         {
             manual = true;
             view.yaw += _turn * seconds * 1.6f;
-            view.pitch = std::clamp(view.pitch + _tilt * seconds * 1.6f, -1.55f, 1.55f);
+            view.pitch = FlintStd::clamp(view.pitch + _tilt * seconds * 1.6f, -1.55f, 1.55f);
         }
         if (_length > 0)
         {
@@ -60,17 +70,17 @@ struct SceneViewport::Impl
     const bool m_spatial = m_meshEnabled || m_instances || m_stream || m_tracing || m_surfaces;
     const sf4 m_moveScale = m_program.Value("MoveScale", 1);
     Runtime::SceneProgram::Curve m_blue = m_program.Bind("BackgroundBlue", 0.14f);
-    std::vector<Color01> m_palette;
+    FlintEngine::List<Color01> m_palette;
     SceneView m_project;
-    std::optional<Runtime::Scene2D> m_scene2D;
-    std::optional<std::array<float, 5>> m_cameraPose;
+    FlintStd::optional<Runtime::Scene2D> m_scene2D;
+    FlintStd::optional<FlintEngine::Array<float, 5>> m_cameraPose;
     RenderContext m_context;
-    std::optional<MeshPass> m_meshes;
+    FlintStd::optional<MeshPass> m_meshes;
     bool m_aligned = false;
     Lighting m_lighting;
     Runtime::SceneProgram::Callback m_update = m_program.BindContext("UpdateEntity");
     Runtime::SceneProgram::Callback m_key = m_program.BindContext("OnKey");
-    std::array<sf4, 23> m_controls{};
+    FlintEngine::Array<sf4, 23> m_controls{};
     Simulation m_local;
     const Simulation& m_world;
     size m_consumed = 0;
@@ -78,9 +88,9 @@ struct SceneViewport::Impl
     FlyCamera m_camera, m_start;
     TraceSettings m_trace;
     Runtime::SceneProgram::Callback m_parameters = m_program.BindContext("TraceParameters");
-    std::array<sf4, 6> m_target{};
-    std::unique_ptr<TerrainPass> m_terrain;
-    std::unique_ptr<SurfacePass> m_surface;
+    FlintEngine::Array<sf4, 6> m_target{};
+    FlintStd::unique_ptr<TerrainPass> m_terrain;
+    FlintStd::unique_ptr<SurfacePass> m_surface;
     CompositeEffect m_effect = CompositeEffect::Copy;
 #ifdef _DEBUG
     ui8 m_lastTitle = 0;
@@ -117,7 +127,7 @@ struct SceneViewport::Impl
             Shapes().Draw(draw, _area.right, _area.bottom, m_palette);
         }
     };
-    using PassList = std::initializer_list<RenderPipeline::Pass2D>;
+    using PassList = FlintStd::initializer_list<RenderPipeline::Pass2D>;
     RenderPipeline m_pipeline{ m_shapesEnabled ? PassList{ m_shapes } : PassList{},
                                m_cursorEnabled ? PassList{ m_cursor } : PassList{} };
     RenderPipeline::Pass3D m_setLights = [this](Renderer3D& draw)
@@ -130,7 +140,7 @@ struct SceneViewport::Impl
         }
     };
 
-    static std::filesystem::path Library()
+    static FlintStd::filesystem::path Library()
     {
         const auto _root = IO::ExecutableDirectory();
         return _root.Native() / "Scenes";
@@ -140,7 +150,7 @@ struct SceneViewport::Impl
          Runtime::SceneProgram program)
         : m_handle(window)
         , m_embedded(embedded)
-        , m_program(std::move(program))
+        , m_program(FlintStd::move(program))
         , m_project{ source }
         , m_context(window)
         , m_world(simulation ? *simulation : m_local)
@@ -162,7 +172,7 @@ struct SceneViewport::Impl
             }
             if (!m_lighting.IsValid())
             {
-                throw std::runtime_error("Invalid point light");
+                throw FlintStd::runtime_error("Invalid point light");
             }
         }
         if (m_shapesEnabled)
@@ -178,14 +188,14 @@ struct SceneViewport::Impl
         if ((m_tracing || m_surfaces) &&
             (int(m_tracing) + int(m_surfaces) + int(m_meshEnabled) + int(m_instances) + int(m_stream) > 1))
         {
-            throw std::runtime_error("Trace and surface passes require exclusive ownership of the opaque pass");
+            throw FlintStd::runtime_error("Trace and surface passes require exclusive ownership of the opaque pass");
         }
         if (m_tracing)
         {
-            m_trace.Load(Library() / (m_program.Name() + ".spv"));
+            m_trace.Load(Library() / FlintStd::NativeString(m_program.Name() + ".spv"));
             if (const auto _init = m_program.BindContext("TraceInit"))
             {
-                _init(0, { {}, std::span(m_controls).subspan<16>() });
+                _init(0, { {}, FlintStd::span(m_controls).subspan<16>() });
             }
         }
         m_camera.view.verticalFov = m_program.Value("Fov", m_camera.view.verticalFov);
@@ -194,11 +204,11 @@ struct SceneViewport::Impl
         if (m_surfaces)
         {
             m_surface =
-                std::make_unique<SurfacePass>(m_context, m_camera.view, m_setLights, m_project, m_program, m_pipeline);
+                FlintStd::make_unique<SurfacePass>(m_context, m_camera.view, m_setLights, m_project, m_program, m_pipeline);
         }
         if (m_stream)
         {
-            m_terrain = std::make_unique<TerrainPass>(m_context, m_program);
+            m_terrain = FlintStd::make_unique<TerrainPass>(m_context, m_program);
         }
         if (m_meshEnabled || m_instances)
         {
@@ -241,23 +251,23 @@ struct SceneViewport::Impl
             if (!_cameraFound && _object.Has("Camera"))
             {
                 _cameraFound = true;
-                const std::array _pose{ _t.position.X, _t.position.Y, _t.position.Z, _t.rotation.X, _t.rotation.Y };
+                const FlintEngine::Array _pose{ _t.position.X, _t.position.Y, _t.position.Z, _t.rotation.X, _t.rotation.Y };
                 if (m_cameraPose == _pose)
                 {
                     continue;
                 }
                 m_cameraPose = _pose;
-                constexpr float _rad = std::numbers::pi_v<float> / 180;
+                constexpr float _rad = FlintStd::numbers::pi_v<float> / 180;
                 _camera.view = { _t.position.X,        _t.position.Y,        _t.position.Z,
                                  _t.rotation.Y * _rad, _t.rotation.X * _rad, _camera.view.verticalFov };
                 // Allow rounding of the camera pose stored in degrees in the project.
                 constexpr sf4 _epsilon = 0.001f;
                 const auto& _view = _camera.view;
-                _camera.manual = m_stream && (std::abs(_view.x - m_program.Value("CameraX")) > _epsilon ||
-                                              std::abs(_view.y - m_program.Value("CameraY")) > _epsilon ||
-                                              std::abs(_view.z - m_program.Value("CameraZ")) > _epsilon ||
-                                              std::abs(_view.pitch - m_program.Value("CameraPitch")) > _epsilon ||
-                                              std::abs(_view.yaw) > _epsilon);
+                _camera.manual = m_stream && (FlintStd::abs(_view.x - m_program.Value("CameraX")) > _epsilon ||
+                                              FlintStd::abs(_view.y - m_program.Value("CameraY")) > _epsilon ||
+                                              FlintStd::abs(_view.z - m_program.Value("CameraZ")) > _epsilon ||
+                                              FlintStd::abs(_view.pitch - m_program.Value("CameraPitch")) > _epsilon ||
+                                              FlintStd::abs(_view.yaw) > _epsilon);
             }
             else if (_object.Has("Trace Object"))
             {
@@ -270,20 +280,20 @@ struct SceneViewport::Impl
         }
     }
 
-    void ConfigureTrace(const std::array<sf4, 23>& controls)
+    void ConfigureTrace(const FlintEngine::Array<sf4, 23>& controls)
     {
         if (!m_parameters)
         {
             return;
         }
-        std::array<sf4, 13> _inputs{};
-        std::copy_n(controls.begin() + 16, 7, _inputs.begin());
-        std::copy(m_target.begin(), m_target.end(), _inputs.begin() + 7);
-        std::array<sf4, 14> _words{};
+        FlintEngine::Array<sf4, 13> _inputs{};
+        FlintStd::copy_n(controls.begin() + 16, 7, _inputs.begin());
+        FlintStd::copy(m_target.begin(), m_target.end(), _inputs.begin() + 7);
+        FlintEngine::Array<sf4, 14> _words{};
         const auto _limit = m_parameters(0, { _inputs, _words });
-        if (_limit < 1 || _limit > 65536 || _limit != std::floor(_limit))
+        if (_limit < 1 || _limit > 65536 || _limit != FlintStd::floor(_limit))
         {
-            throw std::runtime_error("Invalid trace parameters");
+            throw FlintStd::runtime_error("Invalid trace parameters");
         }
         m_trace.sampleLimit = static_cast<ui4>(_limit);
         m_trace.parameters = _words;
@@ -304,15 +314,15 @@ struct SceneViewport::Impl
         const auto _index = [&](size slot, ui4 limit)
         {
             const auto _value = _next[slot];
-            if (_value < 0 || _value > static_cast<sf4>(limit) || _value != std::floor(_value))
+            if (_value < 0 || _value > static_cast<sf4>(limit) || _value != FlintStd::floor(_value))
             {
-                throw std::runtime_error("Invalid scene control index");
+                throw FlintStd::runtime_error("Invalid scene control index");
             }
             return static_cast<ui4>(_value);
         };
         if (_next[0] < 0 || _next[6] < 0 || _next[6] > 1 || _next[7] < 0 || _next[7] > 1)
         {
-            throw std::runtime_error("Invalid lighting or material");
+            throw FlintStd::runtime_error("Invalid lighting or material");
         }
         if (m_tracing)
         {
@@ -321,7 +331,7 @@ struct SceneViewport::Impl
         if (m_surface)
         {
             _index(9, 3);
-            m_surface->Configure(std::span(_next).subspan<5, 11>());
+            m_surface->Configure(FlintStd::span(_next).subspan<5, 11>());
         }
         if (m_meshes)
         {
@@ -352,12 +362,12 @@ struct SceneViewport::Impl
             {
                 _camera.manual = true;
                 _view.yaw += (_mouse.x - m_lastMouse.x) * 0.004f;
-                _view.pitch = std::clamp(_view.pitch + (_mouse.y - m_lastMouse.y) * 0.004f, -1.55f, 1.55f);
+                _view.pitch = FlintStd::clamp(_view.pitch + (_mouse.y - m_lastMouse.y) * 0.004f, -1.55f, 1.55f);
                 m_lastMouse = _mouse;
             }
             else if (message.message == WM_MOUSEWHEEL)
             {
-                _view.verticalFov = std::clamp(
+                _view.verticalFov = FlintStd::clamp(
                     _view.verticalFov - GET_WHEEL_DELTA_WPARAM(message.wParam) * (0.08f / WHEEL_DELTA), 0.35f, 2.1f);
             }
             else if (message.message == WM_KEYDOWN && message.wParam == 'R')
@@ -462,7 +472,7 @@ struct SceneViewport::Impl
 #endif
         if (m_update)
         {
-            std::array<ui1, 256> _keys{};
+            FlintEngine::Array<ui1, 256> _keys{};
             if (interactive && GetFocus() == m_handle && GetKeyboardState(_keys.data()))
             {
                 for (auto& _key : _keys)
@@ -477,7 +487,7 @@ struct SceneViewport::Impl
                 m_scene2D->Sync(m_project.Objects(), m_project.transforms);
             }
         }
-        std::optional<TraceScene> _dispatch;
+        FlintStd::optional<TraceScene> _dispatch;
         if (_tracing)
         {
             m_trace.camera = m_camera.view;
@@ -512,7 +522,7 @@ struct SceneViewport::Impl
             {
                 const auto _settings = m_context.GetSettings();
                 char _title[256];
-                std::snprintf(
+                FlintStd::snprintf(
                     _title, sizeof(_title),
                     "FlintEngine Window | %s | GPU culling %s | %llu / %llu visible | %llu shadow | batches %u",
                     _settings.path == RenderingPath::Forward ? "Forward" : "Deferred",
@@ -527,7 +537,7 @@ struct SceneViewport::Impl
                 const auto _stats = m_terrain->scene.GetStats();
                 const auto _budget = m_context.GetSettings().streaming.residentBytes;
                 char _title[320];
-                std::snprintf(_title, sizeof(_title),
+                FlintStd::snprintf(_title, sizeof(_title),
                               "FlintEngine Window | %s | %u tested / %u visible / %u culled | %llu tris | %u tex | "
                               "%u proxy | "
                               "%.1f/%llu MiB | %llu KiB | %u pending | %u evicted | %u failed | AF %.0fx",
@@ -555,12 +565,12 @@ struct SceneViewport::Impl
 
 SceneViewport::SceneViewport(HWND window, const Runtime::SceneObjects& source, bool embedded,
                              const Simulation* simulation)
-    : m_impl(std::make_unique<Impl>(window, source, embedded, simulation, Runtime::SceneProgram(source, Impl::Library())))
+    : m_impl(FlintStd::make_unique<Impl>(window, source, embedded, simulation, Runtime::SceneProgram(source, Impl::Library())))
 {
 }
 
 SceneViewport::SceneViewport(HWND window, const Runtime::SceneObjects& source, Runtime::SceneProgram program)
-    : m_impl(std::make_unique<Impl>(window, source, false, nullptr, std::move(program)))
+    : m_impl(FlintStd::make_unique<Impl>(window, source, false, nullptr, FlintStd::move(program)))
 {
 }
 
@@ -606,20 +616,20 @@ size SceneViewport::Pick(si4 x, si4 y) const
     const auto& _objects = _state.m_project.Objects();
     RECT _area{};
     GetClientRect(_state.m_handle, &_area);
-    const float _fit = (std::min)(_area.right / 960.f, _area.bottom / 540.f);
+    const float _fit = (FlintStd::min)(_area.right / 960.f, _area.bottom / 540.f);
     if (_fit <= 0)
     {
         return _objects.size();
     }
     const float _px = x - _area.right * 0.5f;
     const float _py = _area.bottom * 0.5f - y;
-    const auto _hit = _state.HasShapes() ? m_impl->Shapes().Pick(x, y, _area.right, _area.bottom) : std::nullopt;
+    const auto _hit = _state.HasShapes() ? m_impl->Shapes().Pick(x, y, _area.right, _area.bottom) : FlintStd::nullopt;
     if (!_state.m_spatial)
     {
         return _hit.value_or(_objects.size());
     }
     const auto& _camera = _state.m_camera.view;
-    const float _focal = _area.bottom * 0.5f / std::tan(_camera.verticalFov * 0.5f);
+    const float _focal = _area.bottom * 0.5f / FlintStd::tan(_camera.verticalFov * 0.5f);
     size _fallback = _objects.size();
     for (size i = _objects.size(); i > 0; --i)
     {
@@ -640,8 +650,8 @@ size SceneViewport::Pick(si4 x, si4 y) const
             if (_point.Z > 0)
             {
                 const float _scale = _focal / _point.Z;
-                if (std::abs(_px - _point.X * _scale) <= std::abs(_t.scale.X) * _scale * 0.5f &&
-                    std::abs(_py - _point.Y * _scale) <= std::abs(_t.scale.Y) * _scale * 0.5f)
+                if (FlintStd::abs(_px - _point.X * _scale) <= FlintStd::abs(_t.scale.X) * _scale * 0.5f &&
+                    FlintStd::abs(_py - _point.Y * _scale) <= FlintStd::abs(_t.scale.Y) * _scale * 0.5f)
                 {
                     return i - 1;
                 }
@@ -659,10 +669,10 @@ bool SceneViewport::ContinuousPreview() const
 
 namespace FlintEngine::Runtime
 {
-    std::unique_ptr<Viewport> CreateViewport(HWND window, const SceneObjects& source, bool embedded,
+    FlintStd::unique_ptr<Viewport> CreateViewport(HWND window, const SceneObjects& source, bool embedded,
                                              const Simulation* simulation)
     {
-        return std::make_unique<Presentation::SceneViewport>(window, source, embedded, simulation);
+        return FlintStd::make_unique<Presentation::SceneViewport>(window, source, embedded, simulation);
     }
 
     bool HandleInput(Simulation& world, const MSG& message)

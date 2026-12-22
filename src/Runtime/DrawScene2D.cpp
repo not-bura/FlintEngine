@@ -1,9 +1,11 @@
+#include "Domain/Std/Containers.h"
+
 #include "Scene2D.h"
 #include "Infrastructure/GL/Renderer2D.h"
 
 namespace FlintEngine::Runtime
 {
-    void Scene2D::Draw(Renderer2D& draw, si4 width, si4 height, std::span<const Color01> palette) const
+    void Scene2D::Draw(Renderer2D& draw, si4 width, si4 height, FlintStd::span<const Color01> palette) const
     {
         const auto _view = View(width, height);
         for (const auto& instance : m_instances)

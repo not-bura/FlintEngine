@@ -1,3 +1,7 @@
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Streams.h"
+#include "Domain/Std/Time.h"
+
 #include "Layout.h"
 #include "WorkspaceFile.h"
 #include <chrono>
@@ -11,15 +15,15 @@ namespace
     template<class Work>
     void Measure(ui4 count, Work work)
     {
-        using Clock = std::chrono::steady_clock;
+        using Clock = FlintStd::chrono::steady_clock;
         work(0);
         const auto _start = Clock::now();
         for (ui4 i = 0; i < count; ++i)
         {
             work(i);
         }
-        const auto _elapsed = std::chrono::duration<double, std::micro>(Clock::now() - _start);
-        std::cout << _elapsed.count() / count << ' ';
+        const auto _elapsed = FlintStd::chrono::duration<double, FlintStd::micro>(Clock::now() - _start);
+        FlintStd::cout << _elapsed.count() / count << ' ';
     }
 }
 
@@ -37,14 +41,14 @@ int main()
     {
         if (SceneSession::Restore(_data).Objects().size() != 128)
         {
-            throw std::runtime_error("Restore failed");
+            throw FlintStd::runtime_error("Restore failed");
         }
     });
     Measure(30000, [&](ui4)
     {
         if (_scene.Snapshot() != _data)
         {
-            throw std::runtime_error("Snapshot changed");
+            throw FlintStd::runtime_error("Snapshot changed");
         }
     });
     Measure(200, [&](ui4 i)
@@ -52,14 +56,14 @@ int main()
         _scene.Select(i % 2);
         if (_scene.CachedSnapshot().Empty())
         {
-            throw std::runtime_error("Missing snapshot");
+            throw FlintStd::runtime_error("Missing snapshot");
         }
     });
     Measure(3000, [&](ui4)
     {
         if (_scene.ForPlayback().Objects().size() != 128)
         {
-            throw std::runtime_error("Playback copy failed");
+            throw FlintStd::runtime_error("Playback copy failed");
         }
     });
     Measure(3000, [&](ui4)
@@ -68,8 +72,8 @@ int main()
         _play.Change({ { 1, 2, 3 } });
         if (_play.Selected().transform.position.X != 1)
         {
-            throw std::runtime_error("Playback edit failed");
+            throw FlintStd::runtime_error("Playback edit failed");
         }
     });
-    std::cout << '\n';
+    FlintStd::cout << '\n';
 }

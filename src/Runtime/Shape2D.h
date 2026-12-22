@@ -1,4 +1,6 @@
 #pragma once
+#include "Domain/Std/Text.h"
+
 #include <string_view>
 
 namespace FlintEngine::Runtime
@@ -11,7 +13,7 @@ namespace FlintEngine::Runtime
         Triangle
     };
 
-    constexpr Shape ResolveShape(std::string_view type)
+    constexpr Shape ResolveShape(FlintStd::string_view type)
     {
         if (type == "Rectangle")
         {

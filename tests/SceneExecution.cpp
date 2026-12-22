@@ -1,3 +1,8 @@
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Math.h"
+#include "Domain/Std/Streams.h"
+#include "Domain/Std/Text.h"
+
 #include "Presentation/Scene/SceneView.h"
 #include "Infrastructure/IO/TextFile.h"
 #include <cmath>
@@ -13,9 +18,9 @@ int main()
     _source.Write()[0].transform.rotation.Y = 10;
     const auto _root = IO::ExecutableDirectory();
     Runtime::SceneProgram _program(_source, _root.Native() / "Scenes");
-    std::ifstream _file(_root.Native() / "Scenes" / "Cube.fassembly", std::ios::binary);
+    FlintStd::ifstream _file(_root.Native() / "Scenes" / "Cube.fassembly", FlintStd::ios::binary);
     const Runtime::SceneProgram _embedded(Script::Assembly::FromBytes(
-        std::string(std::istreambuf_iterator<char>(_file), std::istreambuf_iterator<char>())));
+        FlintStd::string(FlintStd::istreambuf_iterator<char>(_file), FlintStd::istreambuf_iterator<char>())));
     const auto _update = _embedded.BindContext("UpdateEntity");
     const auto _key = _program.BindContext("OnKey");
     if (!_update || !_key)
@@ -25,7 +30,7 @@ int main()
     Presentation::SceneView _view{ _source };
     _view.Sync(_embedded);
     _view.Animate(_update, 1, 0.01f, {});
-    if (std::abs(_view.Pose(0).rotation.Y - 67.29578f) > 0.001f || _view.Pose(1).rotation.Y != 0 ||
+    if (FlintStd::abs(_view.Pose(0).rotation.Y - 67.29578f) > 0.001f || _view.Pose(1).rotation.Y != 0 ||
         _source.Read()[0].transform.rotation.Y != 10)
     {
         return 2;
@@ -65,7 +70,7 @@ int main()
     {
         return 6;
     }
-    const Runtime::SceneProgram _native(std::move(_assembly), "Motion");
+    const Runtime::SceneProgram _native(FlintStd::move(_assembly), "Motion");
     Presentation::SceneView _compiled{ _source };
     _compiled.Sync(_native);
     const auto _step = _native.BindContext("UpdateEntity");

@@ -1,3 +1,7 @@
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Text.h"
+
 #include "Layout.h"
 #include "WorkspaceFile.h"
 #include <stdexcept>
@@ -10,7 +14,7 @@ int main()
     const auto _source = LoadLayout(DefaultLayout());
     SceneSession _scene;
     Workspace _view(_source, _scene);
-    const auto _find = [&](std::string_view id)
+    const auto _find = [&](FlintStd::string_view id)
     {
         for (ui4 i = 0; i < _source->elements.size(); ++i)
         {
@@ -19,7 +23,7 @@ int main()
                 return _view.tree.Handle({ i });
             }
         }
-        throw std::runtime_error("Missing element");
+        throw FlintStd::runtime_error("Missing element");
     };
     _view.Arrange({ 0, 0, 1280, 800 });
     const auto _legacy = _scene.Snapshot();
@@ -178,7 +182,7 @@ int main()
     const auto _barAtRight = [&](const ScrollBar& bar)
     { return bar.Contains(_hierarchy.x + _hierarchy.width - 1, _hierarchy.y); };
     _view.Emit(_buffer);
-    if (std::ranges::any_of(_view.scrollBars, _barAtRight))
+    if (FlintStd::ranges::any_of(_view.scrollBars, _barAtRight))
     {
         return 14;
     }
@@ -187,7 +191,7 @@ int main()
         _view.Activate(_find("addObject"));
     }
     _view.Emit(_buffer);
-    const auto _bar = std::ranges::find_if(_view.scrollBars, _barAtRight);
+    const auto _bar = FlintStd::ranges::find_if(_view.scrollBars, _barAtRight);
     if (_bar == _view.scrollBars.end() || !_bar->range || _bar->Row(_hierarchy.y) != 0 ||
         _bar->Row(_hierarchy.y + _hierarchy.height) != _bar->range || _bar->first != _bar->range)
     {
@@ -195,7 +199,7 @@ int main()
     }
     _view.panels->Scroll(_view.tree, _bar->track.x, _bar->track.y, -_bar->range, _scene);
     _view.Emit(_buffer);
-    const auto _top = std::ranges::find_if(_view.scrollBars, _barAtRight);
+    const auto _top = FlintStd::ranges::find_if(_view.scrollBars, _barAtRight);
     if (_top == _view.scrollBars.end() || _top->first || _top->thumb.y != _hierarchy.y)
     {
         return 16;

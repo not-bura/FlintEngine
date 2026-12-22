@@ -1,4 +1,9 @@
 #pragma once
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Memory.h"
+#include "Domain/Std/Text.h"
+
 #include "Domain/Scene/Transform.h"
 #include "Domain/UTF8/UTF8Text.h"
 #include <memory>
@@ -12,20 +17,20 @@ namespace FlintEngine
         UTF8Text value;
         EntityId() = default;
         EntityId(UTF8Text text)
-            : value(std::move(text))
+            : value(FlintStd::move(text))
         {
         }
         auto operator<=>(const EntityId&) const = default;
         bool operator==(const EntityId&) const = default;
-        bool operator==(std::string_view text) const
+        bool operator==(FlintStd::string_view text) const
         {
             return value == text;
         }
-        std::string_view View() const& noexcept
+        FlintStd::string_view View() const& noexcept
         {
             return value.View();
         }
-        std::string_view View() const&& = delete;
+        FlintStd::string_view View() const&& = delete;
     };
 
     struct ComponentValue
@@ -37,8 +42,8 @@ namespace FlintEngine
 
     struct ComponentData
     {
-        std::vector<UTF8Text> types;
-        std::vector<ComponentValue> values;
+        FlintEngine::List<UTF8Text> types;
+        FlintEngine::List<ComponentValue> values;
     };
 
     struct SceneObject
@@ -48,11 +53,11 @@ namespace FlintEngine
         UTF8Text component;
         Transform transform;
         ui4 depth = 0;
-        std::shared_ptr<const ComponentData> extra;
+        FlintStd::shared_ptr<const ComponentData> extra;
 
-        std::span<const ComponentValue> Values() const
+        FlintStd::span<const ComponentValue> Values() const
         {
-            return extra ? std::span<const ComponentValue>(extra->values) : std::span<const ComponentValue>{};
+            return extra ? FlintStd::span<const ComponentValue>(extra->values) : FlintStd::span<const ComponentValue>{};
         }
 
         sf4 Value(const UTF8Text& type, const UTF8Text& key, sf4 fallback) const
@@ -70,21 +75,21 @@ namespace FlintEngine
         void SetData(ComponentData data)
         {
             extra = data.types.empty() && data.values.empty() ? nullptr
-                : std::make_shared<const ComponentData>(std::move(data));
+                : FlintStd::make_shared<const ComponentData>(FlintStd::move(data));
         }
 
-        std::span<const UTF8Text> Additional() const
+        FlintStd::span<const UTF8Text> Additional() const
         {
-            return extra ? std::span<const UTF8Text>(extra->types) : std::span<const UTF8Text>{};
+            return extra ? FlintStd::span<const UTF8Text>(extra->types) : FlintStd::span<const UTF8Text>{};
         }
 
-        void SetAdditional(std::vector<UTF8Text> types)
+        void SetAdditional(FlintEngine::List<UTF8Text> types)
         {
             const auto _values = Values();
-            SetData({ std::move(types), { _values.begin(), _values.end() } });
+            SetData({ FlintStd::move(types), { _values.begin(), _values.end() } });
         }
 
-        bool Has(std::string_view type) const
+        bool Has(FlintStd::string_view type) const
         {
             if (type == "Transform" || component == type)
             {

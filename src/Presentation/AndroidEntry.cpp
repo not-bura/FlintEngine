@@ -1,3 +1,5 @@
+#include "Domain/Std/Values.h"
+
 #include "Application.h"
 #include "GUI.h"
 #include <android_native_app_glue.h>
@@ -31,7 +33,7 @@ static bool Poll(android_app& app, si4 timeout)
     return _result != ALOOPER_POLL_ERROR;
 }
 
-si4 Window::Run(const std::function<void()>& onFrame)
+si4 Window::Run(const FlintStd::function<void()>& onFrame)
 {
     while (!m_app.destroyRequested)
     {

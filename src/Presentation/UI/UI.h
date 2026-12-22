@@ -1,4 +1,9 @@
 #pragma once
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Memory.h"
+#include "Domain/Std/Text.h"
+#include "Domain/Std/Values.h"
+
 #include "Domain/Color/Color.h"
 #include "Domain/UTF8/UTF8Text.h"
 #include <map>
@@ -54,7 +59,7 @@ namespace FlintEngine::UI
         ui4 value;
     };
 
-    using Value = std::variant<bool, si4, sf4, Pixels, Percent, Color32, StringId, ShadowId>;
+    using Value = FlintStd::variant<bool, si4, sf4, Pixels, Percent, Color32, StringId, ShadowId>;
 
     struct Property
     {
@@ -73,21 +78,21 @@ namespace FlintEngine::UI
     // NOTE: Store parents before children, in paint order.
     struct Definition
     {
-        std::vector<UTF8Text> strings{ UTF8Text{} };
-        std::vector<Element> elements;
-        std::vector<StringId> classes;
-        std::vector<Property> properties;
-        std::vector<Shadow> shadows;
+        FlintEngine::List<UTF8Text> strings{ UTF8Text{} };
+        FlintEngine::List<Element> elements;
+        FlintEngine::List<StringId> classes;
+        FlintEngine::List<Property> properties;
+        FlintEngine::List<Shadow> shadows;
 
-        StringId AddString(std::string text);
-        std::string_view Get(StringId id) const;
+        StringId AddString(FlintStd::string text);
+        FlintStd::string_view Get(StringId id) const;
     };
 
     struct Style
     {
         Color32 background{ 31, 35, 43, 255 };
         Color32 color{ 134, 207, 211, 255 };
-        std::variant<std::monostate, Pixels, Percent> width, height;
+        FlintStd::variant<FlintStd::monostate, Pixels, Percent> width, height;
         si4 PixelHeight(si4 fallback) const;
         si4 PixelWidth(si4 fallback) const;
         bool horizontal = false;
@@ -97,14 +102,14 @@ namespace FlintEngine::UI
     struct PaintStyle : Style
     {
         si4 radius = 0;
-        std::optional<Shadow> shadow;
+        FlintStd::optional<Shadow> shadow;
     };
 
-    using Text = std::variant<StringId, std::shared_ptr<const UTF8Text>>;
+    using Text = FlintStd::variant<StringId, FlintStd::shared_ptr<const UTF8Text>>;
 
     struct State
     {
-        std::optional<Rect> placement;
+        FlintStd::optional<Rect> placement;
         Style style;
         Text text;
         bool selected = false;
@@ -149,12 +154,12 @@ namespace FlintEngine::UI
 
     struct DrawCommandBuffer
     {
-        std::shared_ptr<const Definition> source;
-        std::vector<DrawRectangle> rectangles;
-        std::vector<Label> labels;
-        std::vector<LabelOptions> labelOptions;
-        std::vector<Corner> corners;
-        std::vector<DropShadow> shadows;
+        FlintStd::shared_ptr<const Definition> source;
+        FlintEngine::List<DrawRectangle> rectangles;
+        FlintEngine::List<Label> labels;
+        FlintEngine::List<LabelOptions> labelOptions;
+        FlintEngine::List<Corner> corners;
+        FlintEngine::List<DropShadow> shadows;
         size Count() const
         {
             return rectangles.size() + labels.size();
@@ -176,28 +181,28 @@ namespace FlintEngine::UI
             si4 free = 0, flexible = 0, offset = 0;
         };
 
-        std::shared_ptr<const Definition> m_source;
+        FlintStd::shared_ptr<const Definition> m_source;
         ui8 m_generation;
-        std::vector<State> m_states;
-        std::vector<Corner> m_corners;
-        std::vector<DropShadow> m_shadows;
+        FlintEngine::List<State> m_states;
+        FlintEngine::List<Corner> m_corners;
+        FlintEngine::List<DropShadow> m_shadows;
         si4 Radius(size index) const;
-        std::map<std::string_view, Index, std::less<>> m_ids;
-        std::vector<bool> m_templates;
-        std::vector<Layout> m_layouts;
+        FlintStd::map<FlintStd::string_view, Index, FlintStd::less<>> m_ids;
+        FlintEngine::List<bool> m_templates;
+        FlintEngine::List<Layout> m_layouts;
         void ArrangeRange(Rect bounds, size first, size end);
-        std::vector<Index> m_first, m_next;
+        FlintEngine::List<Index> m_first, m_next;
 
     public:
-        explicit Tree(std::shared_ptr<const Definition> source);
+        explicit Tree(FlintStd::shared_ptr<const Definition> source);
         Tree(const Tree&) = delete;
         Tree& operator=(const Tree&) = delete;
 
         ElementHandle Handle(Index index) const;
         State* Resolve(ElementHandle handle);
         Rect Bounds(Index index) const;
-        Rect BoundsOf(std::string_view id) const;
-        PaintStyle StyleOf(std::string_view id) const;
+        Rect BoundsOf(FlintStd::string_view id) const;
+        PaintStyle StyleOf(FlintStd::string_view id) const;
         void Arrange(Rect bounds);
 
         template<class PlaceChildren>

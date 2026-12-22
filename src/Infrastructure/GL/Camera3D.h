@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Domain/Std/Math.h"
+
 #include "Domain/Math/Matrix4x4.h"
 #include <cmath>
 
@@ -17,10 +19,10 @@ namespace FlintEngine
         // NOTE: Positive yaw turns right and positive pitch looks down.
         Matrix4x4 View() const noexcept
         {
-            const float _c = std::cos(yaw);
-            const float _s = std::sin(yaw);
-            const float _u = std::cos(pitch);
-            const float _v = std::sin(pitch);
+            const float _c = FlintStd::cos(yaw);
+            const float _s = FlintStd::sin(yaw);
+            const float _u = FlintStd::cos(pitch);
+            const float _v = FlintStd::sin(pitch);
             const float _z = _s * x + _c * z;
             const Matrix4x4 _view
             {
@@ -40,11 +42,11 @@ namespace FlintEngine
 
         void Move(float right, float up, float forward) noexcept
         {
-            const float _c = std::cos(yaw);
-            const float _s = std::sin(yaw);
-            const float _horizontal = forward * std::cos(pitch);
+            const float _c = FlintStd::cos(yaw);
+            const float _s = FlintStd::sin(yaw);
+            const float _horizontal = forward * FlintStd::cos(pitch);
             x += right * _c + _horizontal * _s;
-            y += up - forward * std::sin(pitch);
+            y += up - forward * FlintStd::sin(pitch);
             z += -right * _s + _horizontal * _c;
         }
     };

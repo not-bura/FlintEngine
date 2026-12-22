@@ -1,3 +1,6 @@
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Text.h"
+
 #include "EditorHost.h"
 #include "Docking.h"
 #include "Win32Renderer.h"
@@ -24,7 +27,7 @@ namespace
         SendMessageW(from, WM_LBUTTONUP, 0, MAKELPARAM(target.x, target.y));
     }
 
-    HWND OwnedPanel(HWND owner, std::wstring_view title, HWND exclude = nullptr)
+    HWND OwnedPanel(HWND owner, FlintStd::wstring_view title, HWND exclude = nullptr)
     {
         const auto _thread = GetCurrentThreadId();
         for (auto window = GetTopWindow(nullptr); window; window = GetWindow(window, GW_HWNDNEXT))
@@ -49,7 +52,7 @@ int main()
 {
     using FlintEngine::Editor::Docking;
     const auto _text = FlintEngine::Editor::CreateDirectWriteRasterizer();
-    const auto _width = [&](std::string_view title)
+    const auto _width = [&](FlintStd::string_view title)
     { return _text->Rasterize(title, 1024).width + Docking::TabPadding; };
     const auto _hierarchyWidth = _width("Hierarchy");
     const auto _sceneWidth = _width("Scene");
@@ -163,7 +166,7 @@ int main()
         return 13;
     }
     using FlintEngine::Editor::PlaybackCommand;
-    std::vector<PlaybackCommand> _commands;
+    FlintEngine::List<PlaybackCommand> _commands;
     _editor.SetPlaybackHandler([&](PlaybackCommand command) { _commands.push_back(command); });
     const auto _click = [&](int x, int y)
     {
@@ -220,7 +223,7 @@ int main()
         {
             wchar_t _class[64]{};
             GetClassNameW(dialog, _class, 64);
-            if (std::wstring_view(_class) == L"#32770" && IsWindowVisible(dialog))
+            if (FlintStd::wstring_view(_class) == L"#32770" && IsWindowVisible(dialog))
             {
                 SetPropW(reinterpret_cast<HWND>(data), L"PackagePickerOpened", dialog);
                 PostMessageW(dialog, WM_COMMAND, IDCANCEL, 0);
@@ -251,7 +254,7 @@ int main()
     _click(675, 36);
     _click(640, 36);
     _click(605, 36);
-    if (_commands != std::vector<PlaybackCommand>{ PlaybackCommand::Play, PlaybackCommand::Pause, PlaybackCommand::Step,
+    if (_commands != FlintEngine::List<PlaybackCommand>{ PlaybackCommand::Play, PlaybackCommand::Pause, PlaybackCommand::Step,
                                                    PlaybackCommand::Resume, PlaybackCommand::Stop })
     {
         return 52;

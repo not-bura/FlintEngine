@@ -51,6 +51,8 @@ function(flint_headers target directory)
     source_group(TREE "${CMAKE_SOURCE_DIR}/src/${directory}" FILES ${headers})
 endfunction()
 
+include(cmake/FlintCore.cmake)
+
 add_library(FlintDomain STATIC
     src/Domain/Collections/Query.cpp
     src/Domain/Math/Matrix4x4.cpp
@@ -58,15 +60,12 @@ add_library(FlintDomain STATIC
     src/Domain/Math/Vector3.cpp
     src/Domain/Math/Vector4.cpp
     src/Domain/UTF16/UTF16.cpp
-    src/Domain/UTF8/UTF8Char.cpp
     src/Domain/UTF8/UTF8Memory.cpp
-    src/Domain/UTF8/UTF8String.cpp
     src/Domain/UTF8/UTF8Text.cpp
     src/Domain/IO/Path.cpp
-    src/Domain/UTF8/UTF8StringBuilder.cpp
 )
 flint_headers(FlintDomain Domain)
-target_include_directories(FlintDomain PUBLIC src)
+target_link_libraries(FlintDomain PUBLIC FlintCore)
 
 add_library(FlintRuntime STATIC src/Runtime/SceneData.cpp src/Runtime/WorldTransforms.cpp)
 target_link_libraries(FlintRuntime PUBLIC FlintDomain)
@@ -76,7 +75,6 @@ flint_headers(FlintApplication Application)
 target_link_libraries(FlintApplication PUBLIC FlintRuntime)
 
 add_library(FlintInfrastructure STATIC
-    src/Infrastructure/Allocator/OSAllocator.cpp
     src/Infrastructure/IO/Timer.cpp
     src/Infrastructure/IO/TextFile.cpp
     src/Infrastructure/IO/ToolAssets.cpp
@@ -86,12 +84,13 @@ add_library(FlintInfrastructure STATIC
     src/Infrastructure/VM/VM.cpp
     src/Infrastructure/VM/VMCompiler.cpp
 )
-foreach(directory IN ITEMS Allocator IO VM)
+flint_headers(FlintCore Infrastructure/Allocator)
+foreach(directory IN ITEMS IO VM)
     flint_headers(FlintInfrastructure Infrastructure/${directory})
 endforeach()
 target_compile_definitions(FlintInfrastructure PRIVATE FLINT_ASSETS=L"${CMAKE_SOURCE_DIR}/assets")
 target_link_libraries(FlintInfrastructure PUBLIC FlintDomain)
-set_target_properties(FlintDomain FlintApplication FlintInfrastructure PROPERTIES FOLDER "Libraries")
+set_target_properties(FlintCore FlintDomain FlintApplication FlintInfrastructure PROPERTIES FOLDER "Libraries")
 
 add_library(FlintUI STATIC src/Presentation/UI/UI.cpp)
 flint_headers(FlintUI Presentation/UI)
@@ -123,14 +122,13 @@ target_link_libraries(FlintWorkspace PUBLIC FlintToolCore PRIVATE FlintInfrastru
 
 option(FLINT_SCRIPT_JIT "Enable x64 FlintScript JIT" OFF)
 add_library(FlintScript STATIC EXCLUDE_FROM_ALL src/Script/Assembly.cpp)
-target_include_directories(FlintScript PUBLIC src)
+target_link_libraries(FlintScript PUBLIC FlintCore)
 if(FLINT_SCRIPT_JIT)
     target_sources(FlintScript PRIVATE src/Script/Jit.cpp)
     target_compile_definitions(FlintScript PUBLIC FLINT_SCRIPT_JIT)
 endif()
 add_executable(fshader tools/FShader.cpp)
-target_include_directories(fshader PRIVATE src)
-target_link_libraries(fshader PRIVATE d3dcompiler)
+target_link_libraries(fshader PRIVATE FlintCore d3dcompiler)
 target_compile_definitions(fshader PRIVATE NOMINMAX)
 set(flint_vulkan_sdk "${CMAKE_SOURCE_DIR}/External/Vulkan/1.4.370.0")
 target_compile_definitions(fshader PRIVATE FLINT_SHADER_PATH=L"${CMAKE_SOURCE_DIR}/shader" FLINT_SHADER_BIN=L"${flint_vulkan_sdk}/Bin")
@@ -167,6 +165,8 @@ if(FLINT_BUILD_EDITOR)
     add_library(FlintEditorRenderer STATIC src/Presentation/Editor/EditorRenderer.cpp)
     target_link_libraries(FlintEditorRenderer PUBLIC FlintUI)
     target_sources(FlintEditorWindow PRIVATE
+        src/Presentation/Editor/PackagePanel.cpp
+        src/Presentation/Editor/PackageRemoval.cpp
         src/Presentation/Editor/PackageStore.cpp
         src/Presentation/Editor/DirectWriteRasterizer.cpp
         src/Presentation/Editor/Win32Shortcuts.cpp

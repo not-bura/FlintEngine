@@ -1,4 +1,8 @@
 #pragma once
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Memory.h"
+
 #include "Domain/Scene/SceneObject.h"
 #include <memory>
 #include <vector>
@@ -9,24 +13,24 @@ namespace FlintEngine::Runtime
     class SceneObjects
     {
     private:
-        std::shared_ptr<std::vector<SceneObject>> m_data;
+        FlintStd::shared_ptr<FlintEngine::List<SceneObject>> m_data;
 
     public:
-        explicit SceneObjects(std::vector<SceneObject> data)
-            : m_data(std::make_shared<std::vector<SceneObject>>(std::move(data)))
+        explicit SceneObjects(FlintEngine::List<SceneObject> data)
+            : m_data(FlintStd::make_shared<FlintEngine::List<SceneObject>>(FlintStd::move(data)))
         {
         }
 
-        const std::vector<SceneObject>& Read() const& noexcept
+        const FlintEngine::List<SceneObject>& Read() const& noexcept
         {
             return *m_data;
         }
 
-        std::vector<SceneObject>& Write() &
+        FlintEngine::List<SceneObject>& Write() &
         {
             if (m_data.use_count() > 1)
             {
-                m_data = std::make_shared<std::vector<SceneObject>>(*m_data);
+                m_data = FlintStd::make_shared<FlintEngine::List<SceneObject>>(*m_data);
             }
             return *m_data;
         }

@@ -1,3 +1,5 @@
+#include "Domain/Std/Core.h"
+
 //#pragma
 //
 //#include "Domain/Collections/Array.hpp"
@@ -7,7 +9,7 @@
 //template<typename T, typename TIterator>
 //concept Iteratable = requires(TIterator& iterator, T& value)
 //{
-//	{ iterator.TryMoveNext(value) } -> std::convertible_to<bool>;
+//	{ iterator.TryMoveNext(value) } -> FlintStd::convertible_to<bool>;
 //};
 //
 //template<typename T, typename TIterator>
@@ -86,7 +88,7 @@
 //
 //static constexpr auto Where(auto&& function)
 //{
-//	return PredicateIterator<, decltype(function)>{ std::forward<decltype(function)>(function) };
+//	return PredicateIterator<, decltype(function)>{ FlintStd::forward<decltype(function)>(function) };
 //}
 //
 //void Test()

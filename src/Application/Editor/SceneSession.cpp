@@ -1,3 +1,11 @@
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Math.h"
+#include "Domain/Std/Streams.h"
+#include "Domain/Std/Text.h"
+
 #include "Runtime/SceneData.h"
 #include "Domain/Version.h"
 #include "SceneSession.h"
@@ -16,7 +24,7 @@ namespace FlintEngine::Editor
     }
 
     SceneSession::SceneSession(Runtime::SceneObjects objects, size selected, bool active)
-        : m_objects(std::move(objects))
+        : m_objects(FlintStd::move(objects))
         , m_selected(selected)
         , m_active(active)
     {
@@ -50,23 +58,23 @@ namespace FlintEngine::Editor
 
     UTF8Text SceneSession::Serialize() const
     {
-        std::ostringstream _out;
-        _out.imbue(std::locale::classic());
+        FlintStd::ostringstream _out;
+        _out.imbue(FlintStd::locale::classic());
         _out << "FlintProject " << ProjectVersion.ToString() << ' ' << m_active << ' ' << m_selected << ' '
-             << Objects().size() << '\n' << std::setprecision(9);
+             << Objects().size() << '\n' << FlintStd::setprecision(9);
         for (const auto& object : Objects())
         {
             const auto& _t = object.transform;
-            _out << object.id.View() << ' ' << std::quoted(object.name.View()) << ' '
-                 << std::quoted(object.component.View()) << ' ' << object.depth << ' ' << object.Additional().size();
+            _out << object.id.View() << ' ' << FlintStd::quoted(object.name.View()) << ' '
+                 << FlintStd::quoted(object.component.View()) << ' ' << object.depth << ' ' << object.Additional().size();
             for (const auto& type : object.Additional())
             {
-                _out << ' ' << std::quoted(type.View());
+                _out << ' ' << FlintStd::quoted(type.View());
             }
             _out << ' ' << object.Values().size();
             for (const auto& field : object.Values())
             {
-                _out << ' ' << std::quoted(field.type.View()) << ' ' << std::quoted(field.key.View()) << ' '
+                _out << ' ' << FlintStd::quoted(field.type.View()) << ' ' << FlintStd::quoted(field.key.View()) << ' '
                      << field.value;
             }
             for (const auto& v : { _t.position, _t.rotation, _t.scale })
@@ -75,16 +83,16 @@ namespace FlintEngine::Editor
             }
             _out << '\n';
         }
-        return UTF8Text(_out.str());
+        return UTF8Text(FlintStd::FromNativeString(_out.str()));
     }
 
     SceneSession SceneSession::Restore(const UTF8Text& data)
     {
         auto _scene = Runtime::SceneData::Read(data);
-        return SceneSession(Runtime::SceneObjects(std::move(_scene.objects)), _scene.selected, _scene.active);
+        return SceneSession(Runtime::SceneObjects(FlintStd::move(_scene.objects)), _scene.selected, _scene.active);
     }
 
-    const std::vector<SceneObject>& SceneSession::Objects() const
+    const FlintEngine::List<SceneObject>& SceneSession::Objects() const
     {
         return m_objects.Read();
     }
@@ -98,7 +106,7 @@ namespace FlintEngine::Editor
     {
         if (index >= Objects().size())
         {
-            throw std::out_of_range("Unknown object");
+            throw FlintStd::out_of_range("Unknown object");
         }
         if (m_selected != index)
         {
@@ -109,7 +117,7 @@ namespace FlintEngine::Editor
 
     bool SceneSession::Select(const EntityId& id)
     {
-        const auto _found = std::ranges::find(Objects(), id, &SceneObject::id);
+        const auto _found = FlintStd::ranges::find(Objects(), id, &SceneObject::id);
         if (_found == Objects().end())
         {
             return false;
@@ -121,13 +129,13 @@ namespace FlintEngine::Editor
     bool SceneSession::SetValue(const ComponentValue& field)
     {
         if (!HasSelection() || !Selected().Has(field.type.View()) || field.type == "Transform" ||
-            !Runtime::SceneData::ValidName(field.key) || !std::isfinite(field.value))
+            !Runtime::SceneData::ValidName(field.key) || !FlintStd::isfinite(field.value))
         {
             return false;
         }
         auto _next = Selected();
         auto _data = _next.extra ? *_next.extra : ComponentData{};
-        const auto _it = std::ranges::find_if(_data.values, [&](const auto& item)
+        const auto _it = FlintStd::ranges::find_if(_data.values, [&](const auto& item)
         {
             return item.type == field.type && item.key == field.key;
         });
@@ -143,12 +151,12 @@ namespace FlintEngine::Editor
         {
             return false;
         }
-        _next.SetData(std::move(_data));
+        _next.SetData(FlintStd::move(_data));
         Commit({ m_selected, {}, {}, Operation::Property, Selected().name, field.key, { Selected(), _next } });
         return true;
     }
 
-    bool SceneSession::SetComponent(const UTF8Text& type, bool present, std::span<const ComponentValue> defaults)
+    bool SceneSession::SetComponent(const UTF8Text& type, bool present, FlintStd::span<const ComponentValue> defaults)
     {
         if (!HasSelection() || !Runtime::SceneData::ValidName(type) || type == "Transform" ||
             Selected().Has(type.View()) == present)
@@ -187,7 +195,7 @@ namespace FlintEngine::Editor
         }
         else
         {
-            std::erase(_types, type);
+            FlintStd::erase(_types, type);
         }
         if (present)
         {
@@ -197,8 +205,8 @@ namespace FlintEngine::Editor
             }
             for (const auto& field : defaults)
             {
-                if (field.type != type || !Runtime::SceneData::ValidName(field.key) || !std::isfinite(field.value) ||
-                    std::ranges::any_of(_data.values, [&](const auto& item)
+                if (field.type != type || !Runtime::SceneData::ValidName(field.key) || !FlintStd::isfinite(field.value) ||
+                    FlintStd::ranges::any_of(_data.values, [&](const auto& item)
                     {
                         return item.type == type && item.key == field.key;
                     }))
@@ -210,9 +218,9 @@ namespace FlintEngine::Editor
         }
         else
         {
-            std::erase_if(_data.values, [&](const auto& item) { return item.type == type; });
+            FlintStd::erase_if(_data.values, [&](const auto& item) { return item.type == type; });
         }
-        _next.SetData(std::move(_data));
+        _next.SetData(FlintStd::move(_data));
         Commit({ m_selected, {}, {}, Operation::Components, Selected().name, type, { Selected(), _next } });
         return true;
     }
@@ -260,21 +268,21 @@ namespace FlintEngine::Editor
             return;
         }
         const auto _end = BranchEnd();
-        std::vector<SceneObject> _branch(Objects().begin() + m_selected, Objects().begin() + _end);
+        FlintEngine::List<SceneObject> _branch(Objects().begin() + m_selected, Objects().begin() + _end);
         auto& _name = _branch.front().name;
         if (_name.View().size() <= 121)
         {
             _name = _name + UTF8Text(" (Copy)");
         }
-        Commit({ _end, {}, {}, Operation::Duplicate, _name, {}, std::move(_branch), m_selected });
+        Commit({ _end, {}, {}, Operation::Duplicate, _name, {}, FlintStd::move(_branch), m_selected });
     }
 
     void SceneSession::Remove()
     {
         if (HasSelection())
         {
-            std::vector<SceneObject> _branch(Objects().begin() + m_selected, Objects().begin() + BranchEnd());
-            Commit({ m_selected, {}, {}, Operation::Delete, Selected().name, {}, std::move(_branch), m_selected });
+            FlintEngine::List<SceneObject> _branch(Objects().begin() + m_selected, Objects().begin() + BranchEnd());
+            Commit({ m_selected, {}, {}, Operation::Delete, Selected().name, {}, FlintStd::move(_branch), m_selected });
         }
     }
 
@@ -294,22 +302,22 @@ namespace FlintEngine::Editor
             {
                 return;
             }
-            std::set<EntityId> _ids;
+            FlintStd::set<EntityId> _ids;
             for (const auto& object : Objects())
             {
                 _ids.insert(object.id);
             }
-            m_nextId = std::max(m_nextId, Objects().size());
+            m_nextId = FlintStd::max(m_nextId, Objects().size());
             for (auto& object : edit.branch)
             {
                 do
                 {
-                    object.id = UTF8Text("object" + std::to_string(++m_nextId));
+                    object.id = UTF8Text("object" + FlintStd::to_string(++m_nextId));
                 } while (_ids.contains(object.id));
             }
         }
         m_history.resize(m_cursor);
-        m_history.push_back(std::move(edit));
+        m_history.push_back(FlintStd::move(edit));
         Redo();
     }
 
@@ -332,7 +340,7 @@ namespace FlintEngine::Editor
                 _objects.erase(_objects.begin() + edit.object, _objects.begin() + edit.object + edit.branch.size());
                 m_selected = !forward            ? edit.previous
                              : _objects.empty() ? 0
-                                                 : std::min(edit.object, _objects.size() - 1);
+                                                 : FlintStd::min(edit.object, _objects.size() - 1);
             }
             break;
         case Operation::Property:
@@ -352,7 +360,7 @@ namespace FlintEngine::Editor
     {
         if (cursor > m_history.size())
         {
-            throw std::out_of_range("Unknown history position");
+            throw FlintStd::out_of_range("Unknown history position");
         }
         while (m_cursor > cursor)
         {

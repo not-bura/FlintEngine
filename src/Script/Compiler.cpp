@@ -1,3 +1,11 @@
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Filesystem.h"
+#include "Domain/Std/Math.h"
+#include "Domain/Std/Streams.h"
+#include "Domain/Std/Text.h"
+
 #include "Assembly.h"
 #include "SceneApi.h"
 #include "Jit.h"
@@ -14,34 +22,34 @@ namespace FlintEngine::Script
 {
     class Compiler
     {
-        using Text = std::string_view;
+        using Text = FlintStd::string_view;
         struct Value
         {
             ui1 reg;
             Text type;
         };
-        using Fields = std::vector<std::pair<Text, Text>>;
-        std::vector<Text> m_names;
+        using Fields = FlintEngine::List<FlintStd::pair<Text, Text>>;
+        FlintEngine::List<Text> m_names;
         Text m_callback, m_return;
-        std::map<Text, std::pair<Text, Text>> m_signatures;
-        std::map<std::string, SceneField> m_fields;
-        std::map<std::string, SceneField> m_components;
+        FlintStd::map<Text, FlintStd::pair<Text, Text>> m_signatures;
+        FlintStd::map<FlintStd::string, SceneField> m_fields;
+        FlintStd::map<FlintStd::string, SceneField> m_components;
         Text m_rest;
         size m_length;
-        std::string m_bytes;
-        std::map<Text, Fields> m_structs;
-        std::map<Text, std::map<Text, si4>> m_enums;
-        std::map<Text, ui4> m_symbols;
-        std::map<std::string, Value> m_vars;
-        std::vector<Instruction> m_body;
-        std::vector<Instruction> m_constants;
+        FlintStd::string m_bytes;
+        FlintStd::map<Text, Fields> m_structs;
+        FlintStd::map<Text, FlintStd::map<Text, si4>> m_enums;
+        FlintStd::map<Text, ui4> m_symbols;
+        FlintStd::map<FlintStd::string, Value> m_vars;
+        FlintEngine::List<Instruction> m_body;
+        FlintEngine::List<Instruction> m_constants;
         ui4 m_next{};
         void Check(bool valid) const
         {
             if (!valid)
             {
-                throw std::runtime_error("Syntax, type or limit error at byte " +
-                                         std::to_string(m_length - m_rest.size()));
+                throw FlintStd::runtime_error(("Syntax, type or limit error at byte " +
+                                         FlintStd::to_string(m_length - m_rest.size())).c_str());
             }
         }
         void Skip()
@@ -73,8 +81,8 @@ namespace FlintEngine::Script
             {
                 return false;
             }
-            if (Letter(token.front()) && m_rest.size() > token.size() &&
-                (Letter(m_rest[token.size()]) || Digit(m_rest[token.size()])))
+            if (Letter(token.ByteAt(0)) && m_rest.size() > token.size() &&
+                (Letter(m_rest.ByteAt(token.size())) || Digit(m_rest.ByteAt(token.size()))))
             {
                 return false;
             }
@@ -88,9 +96,9 @@ namespace FlintEngine::Script
         Text Id()
         {
             Skip();
-            Check(!m_rest.empty() && Letter(m_rest.front()));
+            Check(!m_rest.empty() && Letter(m_rest.ByteAt(0)));
             size _n = 1;
-            while (_n < m_rest.size() && (Letter(m_rest[_n]) || Digit(m_rest[_n])))
+            while (_n < m_rest.size() && (Letter(m_rest.ByteAt(_n)) || Digit(m_rest.ByteAt(_n))))
             {
                 ++_n;
             }
@@ -101,7 +109,7 @@ namespace FlintEngine::Script
         }
         void Name(Text name)
         {
-            m_bytes.push_back(static_cast<char>(name.size()));
+            m_bytes.push_back(static_cast<UTF8Byte>(name.size()));
             m_bytes.append(name);
         }
         void Symbol(Text name)
@@ -152,13 +160,13 @@ namespace FlintEngine::Script
             }
             if (type == "Key")
             {
-                if (name.size() == 1 && name[0] >= 'A' && name[0] <= 'Z')
+                if (name.size() == 1 && name.ByteAt(0) >= 'A' && name.ByteAt(0) <= 'Z')
                 {
-                    return name[0];
+                    return name.ByteAt(0);
                 }
-                if (name.size() == 2 && name[0] == 'D' && Digit(name[1]))
+                if (name.size() == 2 && name.ByteAt(0) == 'D' && Digit(name.ByteAt(1)))
                 {
-                    return name[1];
+                    return name.ByteAt(1);
                 }
             }
             for (const auto& _item : SceneConstants)
@@ -170,9 +178,9 @@ namespace FlintEngine::Script
             }
             return -1;
         }
-        std::string Path(Text name)
+        FlintStd::string Path(Text name)
         {
-            std::string _path(name);
+            FlintStd::string _path(name);
             while (Take("."))
             {
                 _path += ".";
@@ -203,7 +211,7 @@ namespace FlintEngine::Script
                 Check(m_structs.at(type).size() <= limit);
                 for (const auto& [_name, _kind] : m_structs.at(type))
                 {
-                    m_fields.emplace(std::string(root) + "." + std::string(_name),
+                    m_fields.emplace(FlintStd::string(root) + "." + FlintStd::string(_name),
                                      SceneField{ callback, _name, input, output, _kind });
                     if (input >= 0)
                     {
@@ -286,7 +294,7 @@ namespace FlintEngine::Script
                 const auto _value = Constant(name, Text(_key).substr(name.size() + 1));
                 if (_value >= 0)
                 {
-                    return Emit(Op::Literal, name, 0, 0, std::bit_cast<ui4>(static_cast<sf4>(_value)));
+                    return Emit(Op::Literal, name, 0, 0, FlintStd::bit_cast<ui4>(static_cast<sf4>(_value)));
                 }
             }
             Check(m_vars.contains(_key));
@@ -328,20 +336,20 @@ namespace FlintEngine::Script
             }
             if (Take("true"))
             {
-                return Emit(Op::Literal, "bool", 0, 0, std::bit_cast<ui4>(1.f));
+                return Emit(Op::Literal, "bool", 0, 0, FlintStd::bit_cast<ui4>(1.f));
             }
             if (Take("false"))
             {
                 return Emit(Op::Literal, "bool");
             }
             Check(!m_rest.empty());
-            if (Digit(m_rest.front()) || m_rest.front() == '.')
+            if (Digit(m_rest.ByteAt(0)) || m_rest.ByteAt(0) == '.')
             {
                 sf4 _x{};
                 auto _result = ParseFloat(m_rest.data(), m_rest.data() + m_rest.size(), _x);
-                Check(_result.ec == std::errc{} && std::isfinite(_x));
+                Check(_result.ec == FlintStd::errc{} && FlintStd::isfinite(_x));
                 m_rest.remove_prefix(_result.ptr - m_rest.data());
-                return Emit(Op::Literal, "float", 0, 0, std::bit_cast<ui4>(_x));
+                return Emit(Op::Literal, "float", 0, 0, FlintStd::bit_cast<ui4>(_x));
             }
             auto _name = Id();
             if (!Take("("))
@@ -386,7 +394,7 @@ namespace FlintEngine::Script
             if ((_name == "read" || _name == "held" || _name == "store") && !m_constants.empty() &&
                 m_constants.back().dst == _x.reg && _x.reg + 1u == m_next)
             {
-                const auto _slot = std::bit_cast<sf4>(m_constants.back().data);
+                const auto _slot = FlintStd::bit_cast<sf4>(m_constants.back().data);
                 Check(_slot >= 0 && _slot < 256 && static_cast<sf4>(static_cast<ui4>(_slot)) == _slot);
                 const auto _index = static_cast<ui4>(_slot);
                 m_constants.pop_back();
@@ -434,7 +442,7 @@ namespace FlintEngine::Script
                 {
                     break;
                 }
-                const auto _c = m_rest.front();
+                const auto _c = m_rest.ByteAt(0);
                 const int _level = (_c == '*' || _c == '/')                               ? 3
                                    : (_c == '+' || _c == '-')                             ? 2
                                    : (_c == '<' || _c == '>' || m_rest.starts_with("==")) ? 1
@@ -448,7 +456,7 @@ namespace FlintEngine::Script
                 Check(!m_structs.contains(_x.type) && _x.type == _y.type && (_c == '=' || _x.type == "float"));
                 if (_c == '>')
                 {
-                    std::swap(_x, _y);
+                    FlintStd::swap(_x, _y);
                 }
                 const auto _op = _c == '+'   ? Op::Add
                                  : _c == '-' ? Op::Sub
@@ -460,7 +468,7 @@ namespace FlintEngine::Script
             }
             return _x;
         }
-        void Declare(std::string key, Text type)
+        void Declare(FlintStd::string key, Text type)
         {
             auto _value = Expr(0);
             Check(_value.type == type && !m_vars.contains(key));
@@ -479,7 +487,7 @@ namespace FlintEngine::Script
             {
                 if (Take("let"))
                 {
-                    std::string _name(Id());
+                    FlintStd::string _name(Id());
                     Need(":");
                     auto _type = Id();
                     Need("=");
@@ -497,7 +505,7 @@ namespace FlintEngine::Script
                                 Need(",");
                             }
                             _first = false;
-                            Declare(_name + "." + std::string(_field), _kind);
+                            Declare(_name + "." + FlintStd::string(_field), _kind);
                         }
                         Need(")");
                     }
@@ -573,7 +581,7 @@ namespace FlintEngine::Script
                 }
                 Need(";");
             }
-            m_vars = std::move(_outer);
+            m_vars = FlintStd::move(_outer);
         }
 
     public:
@@ -582,7 +590,7 @@ namespace FlintEngine::Script
             , m_length(source.size())
         {
         }
-        std::string Build()
+        FlintStd::string Build()
         {
             constexpr auto _version = AssemblyVersion.LittleEndian();
             m_bytes.append(reinterpret_cast<const char*>(_version.data()), _version.size());
@@ -599,10 +607,10 @@ namespace FlintEngine::Script
                 Name(_name);
             }
             Check(m_symbols.size() < 256);
-            m_bytes[_importOffset] = static_cast<char>(m_symbols.size());
+            m_bytes.ByteAt(_importOffset) = static_cast<UTF8Byte>(m_symbols.size());
             const auto _countOffset = m_bytes.size();
             m_bytes.push_back(0);
-            std::set<Text> _components;
+            FlintStd::set<Text> _components;
             while (Take("component"))
             {
                 const auto _type = Id();
@@ -612,7 +620,7 @@ namespace FlintEngine::Script
                 {
                     Check(m_components.size() < MaxBindings);
                     const auto _index = static_cast<si4>(m_components.size());
-                    const auto _name = std::string(_alias) + "." + std::string(key);
+                    const auto _name = FlintStd::string(_alias) + "." + FlintStd::string(key);
                     const auto _output = key == "present" ? -1 : static_cast<si4>(EntityOutputs) + _index;
                     Check(m_components
                               .emplace(_name, SceneField{ "UpdateEntity", key, static_cast<si4>(EntityInputs) + _index,
@@ -632,7 +640,7 @@ namespace FlintEngine::Script
                     _bind(_key, "float");
                 }
             }
-            m_bytes[_countOffset] = static_cast<char>(m_components.size());
+            m_bytes.ByteAt(_countOffset) = static_cast<UTF8Byte>(m_components.size());
             while (Take("enum"))
             {
                 const auto _type = Id();
@@ -651,7 +659,7 @@ namespace FlintEngine::Script
                 auto _type = Id();
                 Check(!IsScalar(_type) && !m_structs.contains(_type));
                 Need("{");
-                std::set<Text> _names;
+                FlintStd::set<Text> _names;
                 while (!Take("}"))
                 {
                     auto _field = Id();
@@ -680,7 +688,7 @@ namespace FlintEngine::Script
                 m_body.clear();
                 m_constants.clear();
                 m_next = 0;
-                m_vars.emplace(std::string(_arg), Allocate(_argType));
+                m_vars.emplace(FlintStd::string(_arg), Allocate(_argType));
                 Block(0);
                 for (auto& _i : m_body)
                 {
@@ -693,7 +701,7 @@ namespace FlintEngine::Script
                 m_body.insert(m_body.begin(), m_constants.begin(), m_constants.end());
                 Check(!m_body.empty() && m_body.back().op == Op::Return && m_body.size() < 65536);
                 Symbol(_name);
-                m_signatures.emplace(_name, std::pair{ _argType, m_return });
+                m_signatures.emplace(_name, FlintStd::pair{ _argType, m_return });
                 const auto _count = static_cast<ui2>(m_body.size());
                 m_bytes.append(reinterpret_cast<const char*>(&_count), 2);
                 m_bytes.append(reinterpret_cast<const char*>(m_body.data()), m_body.size() * sizeof(Instruction));
@@ -716,42 +724,42 @@ namespace FlintEngine::Script
 int main(int argc, char** argv)
 {
     using namespace FlintEngine::Script;
-    if (argc == 2 && std::string_view(argv[1]) == "--version")
+    if (argc == 2 && FlintStd::string_view(argv[1]) == "--version")
     {
-        std::cout << "FlintScript " << FlintEngine::ScriptVersion.ToString()
+        FlintStd::cout << "FlintScript " << FlintEngine::ScriptVersion.ToString()
                   << " | Assembly " << FlintEngine::AssemblyVersion.ToString()
                   << " | Native ABI " << FlintEngine::NativeVersion.ToString() << '\n';
         return 0;
     }
     try
     {
-        if (argc == 4 && std::string_view(argv[1]) == "pack")
+        if (argc == 4 && FlintStd::string_view(argv[1]) == "pack")
         {
             Assembly::Package(argv[2], argv[3]);
             return 0;
         }
-        if (argc == 4 && (std::string_view(argv[1]) == "native" || std::string_view(argv[1]) == "scene-native"))
+        if (argc == 4 && (FlintStd::string_view(argv[1]) == "native" || FlintStd::string_view(argv[1]) == "scene-native"))
         {
-            EmitNative(Assembly::Load(argv[2]), argv[3], std::string_view(argv[1]) == "scene-native");
+            EmitNative(Assembly::Load(argv[2]), argv[3], FlintStd::string_view(argv[1]) == "scene-native");
             return 0;
         }
-        if (argc == 4 && std::string_view(argv[1]) == "build")
+        if (argc == 4 && FlintStd::string_view(argv[1]) == "build")
         {
-            const std::filesystem::path _source(argv[2]);
-            const std::filesystem::path _output(argv[3]);
-            const auto _length = std::filesystem::file_size(_source);
+            const FlintStd::filesystem::path _source(argv[2]);
+            const FlintStd::filesystem::path _output(argv[3]);
+            const auto _length = FlintStd::filesystem::file_size(_source);
             const bool _graph = _source.extension() == ".fgraph";
             const bool _emitSource = _graph && _output.extension() == ".fscript";
             if ((!_graph && _source.extension() != ".fscript") ||
                 (!_emitSource && _output.extension() != ".fassembly") || _length > MaxBytes)
             {
-                throw std::runtime_error(
+                throw FlintStd::runtime_error(
                     "Expected .fscript or .fgraph -> .fassembly, or .fgraph -> .fscript (max 1 MiB)");
             }
-            std::ifstream _input(_source, std::ios::binary);
-            _input.exceptions(std::ios::badbit | std::ios::failbit);
-            std::string _text(_length, ' ');
-            _input.read(_text.data(), _text.size());
+            FlintStd::ifstream _input(_source, FlintStd::ios::binary);
+            _input.exceptions(FlintStd::ios::badbit | FlintStd::ios::failbit);
+            FlintStd::string _text(_length, ' ');
+            _input.read(_text.Bytes(), _text.size());
             if (_graph)
             {
                 _text = LowerGraph(_text);
@@ -759,43 +767,43 @@ int main(int argc, char** argv)
             auto _bytes = Compiler(_text).Build();
             if (_emitSource)
             {
-                _bytes = std::move(_text);
+                _bytes = FlintStd::move(_text);
             }
-            std::ofstream _file(_output, std::ios::binary);
-            _file.exceptions(std::ios::badbit | std::ios::failbit);
-            _file.write(_bytes.data(), _bytes.size());
+            FlintStd::ofstream _file(_output, FlintStd::ios::binary);
+            _file.exceptions(FlintStd::ios::badbit | FlintStd::ios::failbit);
+            _file.write(_bytes.Bytes(), _bytes.size());
             _file.close();
             return 0;
         }
-        if (argc == 5 && (std::string_view(argv[1]) == "run" || std::string_view(argv[1]) == "jit"))
+        if (argc == 5 && (FlintStd::string_view(argv[1]) == "run" || FlintStd::string_view(argv[1]) == "jit"))
         {
             const auto _assembly = Assembly::Load(argv[2]);
-            const std::string_view _arg(argv[4]);
+            const FlintStd::string_view _arg(argv[4]);
             sf4 _value{};
             const auto _end = _arg.data() + _arg.size();
             const auto _result = ParseFloat(_arg.data(), _end, _value);
-            if (_result.ec == std::errc{} && _result.ptr == _end)
+            if (_result.ec == FlintStd::errc{} && _result.ptr == _end)
             {
-                if (std::string_view(argv[1]) == "jit")
+                if (FlintStd::string_view(argv[1]) == "jit")
                 {
 #ifdef FLINT_SCRIPT_JIT
-                    std::cout << JitFunction(_assembly.Find(argv[3]))(_value) << std::endl;
+                    FlintStd::cout << JitFunction(_assembly.Find(argv[3]))(_value) << FlintStd::endl;
                     return 0;
 #else
-                    throw std::runtime_error("Build with FLINT_SCRIPT_JIT=ON");
+                    throw FlintStd::runtime_error("Build with FLINT_SCRIPT_JIT=ON");
 #endif
                 }
-                std::cout << Execute(_assembly.Find(argv[3]), _value) << '\n';
+                FlintStd::cout << Execute(_assembly.Find(argv[3]), _value) << '\n';
                 return 0;
             }
         }
-        throw std::runtime_error(
+        throw FlintStd::runtime_error(
             "fscript build source.fscript|source.fgraph output.fassembly | native|scene-native file.fassembly output.cpp | "
             "run|jit file.fassembly name number | pack file.fassembly folder");
     }
-    catch (const std::exception& error)
+    catch (const FlintStd::exception& error)
     {
-        std::cerr << error.what() << '\n';
+        FlintStd::cerr << error.what() << '\n';
         return 1;
     }
 }

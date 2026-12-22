@@ -1,4 +1,9 @@
 #pragma once
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Math.h"
+
 #include "Presentation/Scene/SceneView.h"
 #include "SceneGeometry.h"
 #include "Infrastructure/GL/Renderer2D.h"
@@ -19,8 +24,8 @@ namespace FlintEngine::Presentation
 
     struct PlayerBatch
     {
-        std::vector<BatchVertex> vertices;
-        std::array<sf4, 4> parameters{};
+        FlintEngine::List<BatchVertex> vertices;
+        FlintEngine::Array<sf4, 4> parameters{};
     };
 
     struct PlayerFrame
@@ -38,11 +43,11 @@ namespace FlintEngine::Presentation
         Runtime::Scene2D m_shapes;
         Renderer2D m_draw;
         PlayerFrame m_frame;
-        std::array<MeshData, 3> m_solids;
-        std::vector<Matrix4x4> m_grid;
-        std::vector<Vector3> m_terrain;
-        std::array<Color01, 6> m_colors;
-        std::vector<Color01> m_palette;
+        FlintEngine::Array<MeshData, 3> m_solids;
+        FlintEngine::List<Matrix4x4> m_grid;
+        FlintEngine::List<Vector3> m_terrain;
+        FlintEngine::Array<Color01, 6> m_colors;
+        FlintEngine::List<Color01> m_palette;
         sf4 m_last{};
 
         void MeshBatch(si4 width, si4 height)
@@ -53,13 +58,13 @@ namespace FlintEngine::Presentation
                 if (m_view.Objects()[i].Has("Camera"))
                 {
                     const auto _pose = m_view.Pose(i);
-                    constexpr auto _rad = std::numbers::pi_v<float> / 180;
+                    constexpr auto _rad = FlintStd::numbers::pi_v<float> / 180;
                     _camera = { _pose.position.X, _pose.position.Y, _pose.position.Z,
                                 _pose.rotation.Y * _rad, _pose.rotation.X * _rad };
                     break;
                 }
             }
-            const auto _f = 1.f / std::tan(_camera.verticalFov * 0.5f);
+            const auto _f = 1.f / FlintStd::tan(_camera.verticalFov * 0.5f);
             constexpr sf4 _near = 0.1f, _far = 1000.f;
             auto& _batch = m_frame.mesh;
             _batch.parameters = { _f * height / width, -_f, _far / (_far - _near), -_far * _near / (_far - _near) };
@@ -74,7 +79,7 @@ namespace FlintEngine::Presentation
                                      2, 3, 7, 2, 7, 6, 0, 4, 5, 0, 5, 1 };
             const auto _cube = [&](const Matrix4x4& matrix)
             {
-                for (ui4 j = 0; j < std::size(_corners); ++j)
+                for (ui4 j = 0; j < FlintStd::size(_corners); ++j)
                 {
                     const auto _k = _corners[j];
                     const Vector3 _point{ _k & 1 ? 1.f : -1.f, _k & 2 ? 1.f : -1.f, _k & 4 ? 1.f : -1.f };
@@ -93,7 +98,7 @@ namespace FlintEngine::Presentation
                     const auto _matrix = _grid.MultiplyAffine(instance);
                     const auto& _m = _matrix.values;
                     // NOTE: Cull boxes fully behind the camera before expanding them into the batch.
-                    if (_m[14] + std::abs(_m[2]) + std::abs(_m[6]) + std::abs(_m[10]) >= _near)
+                    if (_m[14] + FlintStd::abs(_m[2]) + FlintStd::abs(_m[6]) + FlintStd::abs(_m[10]) >= _near)
                     {
                         _cube(_matrix);
                     }
@@ -137,8 +142,8 @@ namespace FlintEngine::Presentation
 
     public:
         PlayerScene(Runtime::SceneData data, Runtime::SceneProgram program)
-            : m_source(std::move(data.objects))
-            , m_program(std::move(program))
+            : m_source(FlintStd::move(data.objects))
+            , m_program(FlintStd::move(program))
             , m_update(m_program.BindContext("UpdateEntity"))
             , m_shapes(m_source.Read())
             , m_colors{ Color01{ 0.3f, 0.7f, 1, 1 }, Color01{ 1, 0.5f, 0.2f, 1 }, Color01{ 0.2f, 0.8f, 0.7f, 1 },
@@ -179,8 +184,8 @@ namespace FlintEngine::Presentation
         {
             if (m_update)
             {
-                const std::array<ui1, 256> _keys{};
-                m_view.Animate(m_update, seconds, std::min(seconds - m_last, 0.1f), _keys);
+                const FlintEngine::Array<ui1, 256> _keys{};
+                m_view.Animate(m_update, seconds, FlintStd::min(seconds - m_last, 0.1f), _keys);
                 m_shapes.Sync(m_view.Objects(), m_view.transforms);
             }
             m_last = seconds;

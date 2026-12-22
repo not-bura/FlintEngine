@@ -1,31 +1,42 @@
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Filesystem.h"
+#include "Domain/Std/Text.h"
+
 #include "Path.h"
 #include <stdexcept>
 
 namespace FlintEngine
 {
-    static UTF8Text Bytes(const std::u8string& value)
+    static UTF8Text Bytes(const FlintStd::u8string& value)
     {
-        return UTF8Text(std::string(reinterpret_cast<const char*>(value.data()), value.size()));
+        return UTF8Text(FlintStd::string(reinterpret_cast<const char*>(value.data()), value.size()));
     }
 
-    Path::Path(std::filesystem::path value)
-        : m_value(std::move(value))
+    Path::Path(FlintStd::filesystem::path value)
+        : m_value(FlintStd::move(value))
     {
-        if (m_value.native().find(std::filesystem::path::value_type{}) != std::filesystem::path::string_type::npos)
+        if (m_value.native().find(FlintStd::filesystem::path::value_type{}) != FlintStd::filesystem::path::string_type::npos)
         {
-            throw std::invalid_argument("Embedded null in path");
+            throw FlintStd::invalid_argument("Embedded null in path");
         }
     }
 
-    Path Path::FromNative(std::filesystem::path value)
+    Path Path::FromNative(FlintStd::filesystem::path value)
     {
-        return Path(std::move(value));
+        return Path(FlintStd::move(value));
     }
 
     Path Path::FromUTF8(const UTF8Text& text)
     {
         const auto _bytes = text.View();
-        return Path(std::u8string(_bytes.begin(), _bytes.end()));
+        FlintStd::u8string _native;
+        _native.reserve(_bytes.ByteLength());
+        for (::size i = 0; i < _bytes.ByteLength(); ++i)
+        {
+            _native.push_back(_bytes.ByteAt(i));
+        }
+        return Path(_native);
     }
 
     Path Path::Parent() const
@@ -38,7 +49,7 @@ namespace FlintEngine
         const auto _child = FromUTF8(child);
         if (_child.m_value.has_root_path())
         {
-            throw std::invalid_argument("Expected a relative path");
+            throw FlintStd::invalid_argument("Expected a relative path");
         }
         return Path(m_value / _child.m_value);
     }

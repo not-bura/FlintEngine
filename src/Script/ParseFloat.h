@@ -1,4 +1,7 @@
 #pragma once
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Text.h"
+
 #include <cerrno>
 #include <charconv>
 #include <cstdlib>
@@ -7,11 +10,11 @@
 namespace FlintEngine::Script
 {
     template<class T>
-    std::from_chars_result ParseFloat(const char* begin, const char* end, T& value)
+    FlintStd::from_chars_result ParseFloat(const char* begin, const char* end, T& value)
     {
-        if constexpr (requires { std::from_chars(begin, end, value); })
+        if constexpr (requires { FlintStd::from_chars(begin, end, value); })
         {
-            return std::from_chars(begin, end, value);
+            return FlintStd::from_chars(begin, end, value);
         }
         else
         {
@@ -24,20 +27,20 @@ namespace FlintEngine::Script
             }
             if (_stop == begin || *begin == '+')
             {
-                return { begin, std::errc::invalid_argument };
+                return { begin, FlintStd::errc::invalid_argument };
             }
-            const std::string _number(begin, _stop);
+            const FlintStd::string _number(begin, _stop);
             char* _tail{};
             errno = 0;
-            const auto _result = std::strtof(_number.c_str(), &_tail);
+            const auto _result = FlintStd::strtof(_number.c_str(), &_tail);
             const auto _consumed = _tail - _number.c_str();
             if (!_consumed)
             {
-                return { begin, std::errc::invalid_argument };
+                return { begin, FlintStd::errc::invalid_argument };
             }
             if (errno == ERANGE && !_result)
             {
-                return { begin + _consumed, std::errc::result_out_of_range };
+                return { begin + _consumed, FlintStd::errc::result_out_of_range };
             }
             value = _result;
             return { begin + _consumed, {} };

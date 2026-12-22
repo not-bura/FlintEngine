@@ -1,5 +1,9 @@
 #pragma once
 
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Memory.h"
+
 #include "Buffer.h"
 #include "../Renderer3D.h"
 #include "../GraphicsSettings.h"
@@ -14,19 +18,19 @@ namespace FlintEngine::Vulkan
         float center[4]{};
         float extent[4]{};
 
-        explicit Bounds(std::span<const Vertex3D> vertices)
+        explicit Bounds(FlintStd::span<const Vertex3D> vertices)
         {
             auto _min = vertices.front().position;
             auto _max = _min;
             for (const auto& vertex : vertices)
             {
                 const auto& _p = vertex.position;
-                _min.X = std::min(_min.X, _p.X);
-                _min.Y = std::min(_min.Y, _p.Y);
-                _min.Z = std::min(_min.Z, _p.Z);
-                _max.X = std::max(_max.X, _p.X);
-                _max.Y = std::max(_max.Y, _p.Y);
-                _max.Z = std::max(_max.Z, _p.Z);
+                _min.X = FlintStd::min(_min.X, _p.X);
+                _min.Y = FlintStd::min(_min.Y, _p.Y);
+                _min.Z = FlintStd::min(_min.Z, _p.Z);
+                _max.X = FlintStd::max(_max.X, _p.X);
+                _max.Y = FlintStd::max(_max.Y, _p.Y);
+                _max.Z = FlintStd::max(_max.Z, _p.Z);
             }
             center[0] = (_min.X + _max.X) * 0.5f;
             center[1] = (_min.Y + _max.Y) * 0.5f;
@@ -41,19 +45,19 @@ namespace FlintEngine::Vulkan
     {
         ui4 count;
         Buffer models;
-        std::unique_ptr<Buffer> staging;
+        FlintStd::unique_ptr<Buffer> staging;
 
-        InstanceData(vk::PhysicalDevice gpu, vk::Device device, std::span<const Matrix4x4> models)
+        InstanceData(vk::PhysicalDevice gpu, vk::Device device, FlintStd::span<const Matrix4x4> models)
             : count(ui4(models.size()))
             , models(gpu, device, models.size_bytes(),
                        vk::BufferUsageFlagBits::eStorageBuffer | vk::BufferUsageFlagBits::eTransferDst,
                        vk::MemoryPropertyFlagBits::eDeviceLocal)
         {
-            staging = std::make_unique<Buffer>(
+            staging = FlintStd::make_unique<Buffer>(
                 gpu, device, models.size_bytes(), vk::BufferUsageFlagBits::eTransferSrc,
                 vk::MemoryPropertyFlagBits::eHostCoherent | vk::MemoryPropertyFlagBits::eHostVisible);
             auto* _mapped = device.mapMemory(*staging->memory, 0, models.size_bytes());
-            std::memcpy(_mapped, models.data(), models.size_bytes());
+            FlintStd::memcpy(_mapped, models.data(), models.size_bytes());
             device.unmapMemory(*staging->memory);
         }
     };
@@ -77,7 +81,7 @@ namespace FlintEngine::Vulkan
         static constexpr auto storage = vk::DescriptorType::eStorageBuffer;
         vk::UniqueDescriptorPool pool;
         vk::DescriptorSet set;
-        std::unique_ptr<Buffer> visible;
+        FlintStd::unique_ptr<Buffer> visible;
         UploadBuffer commands;
         ui4 capacity = 0;
         ui4 count = 0;
@@ -107,14 +111,14 @@ namespace FlintEngine::Vulkan
             count = data.count;
             if (count > capacity)
             {
-                visible = std::make_unique<Buffer>(gpu, device, 2ull * count * sizeof(ui4),
+                visible = FlintStd::make_unique<Buffer>(gpu, device, 2ull * count * sizeof(ui4),
                                                      vk::BufferUsageFlagBits::eStorageBuffer,
                                                      vk::MemoryPropertyFlagBits::eDeviceLocal);
                 capacity = count;
             }
 
             const VkDrawIndexedIndirectCommand _draws[]{ { indexCount, 0, 0, 0, 0 }, { indexCount, 0, 0, 0, 0 } };
-            commands.Upload(gpu, device, std::span<const VkDrawIndexedIndirectCommand>(_draws),
+            commands.Upload(gpu, device, FlintStd::span<const VkDrawIndexedIndirectCommand>(_draws),
                               vk::BufferUsageFlagBits::eIndirectBuffer | vk::BufferUsageFlagBits::eStorageBuffer);
             Bind(device, *data.models.buffer, *visible->buffer, *commands.buffer);
         }
@@ -126,9 +130,9 @@ namespace FlintEngine::Vulkan
         vk::UniqueDescriptorSetLayout layout;
         vk::UniquePipelineLayout computeLayout;
         vk::UniquePipeline pipeline;
-        std::unique_ptr<Buffer> dummy;
-        std::unique_ptr<InstanceBatch> direct;
-        std::vector<InstanceBatch> batches;
+        FlintStd::unique_ptr<Buffer> dummy;
+        FlintStd::unique_ptr<InstanceBatch> direct;
+        FlintEngine::List<InstanceBatch> batches;
 #ifdef _DEBUG
         ui4 submitted = 0;
 #endif
@@ -144,9 +148,9 @@ namespace FlintEngine::Vulkan
             layout = device.createDescriptorSetLayoutUnique({ {}, 3, _bindings });
 
             // NOTE: Direct draws never read the buffers but share the same vertex shader interface.
-            dummy = std::make_unique<Buffer>(gpu, device, sizeof(Matrix4x4), vk::BufferUsageFlagBits::eStorageBuffer,
+            dummy = FlintStd::make_unique<Buffer>(gpu, device, sizeof(Matrix4x4), vk::BufferUsageFlagBits::eStorageBuffer,
                                                vk::MemoryPropertyFlagBits::eDeviceLocal);
-            direct = std::make_unique<InstanceBatch>(device, *layout);
+            direct = FlintStd::make_unique<InstanceBatch>(device, *layout);
             direct->Bind(device, *dummy->buffer, *dummy->buffer, *dummy->buffer);
 
             constexpr ui4 _code[] =
@@ -170,7 +174,7 @@ namespace FlintEngine::Vulkan
             {
                 const auto& _batch = batches[i];
                 VkDrawIndexedIndirectCommand _draws[2];
-                std::memcpy(_draws, _batch.commands.mapped, sizeof(_draws));
+                FlintStd::memcpy(_draws, _batch.commands.mapped, sizeof(_draws));
                 display.instances += _batch.count;
                 display.visibleInstances += _draws[0].instanceCount;
                 display.shadowInstances += _draws[1].instanceCount;

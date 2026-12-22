@@ -1,3 +1,9 @@
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Math.h"
+#include "Domain/Std/Text.h"
+#include "Domain/Std/Values.h"
+
 #include "Scene2D.h"
 #include <cmath>
 #include <algorithm>
@@ -5,18 +11,18 @@
 
 namespace FlintEngine::Runtime
 {
-    Scene2D::Scene2D(std::span<const SceneObject> objects)
+    Scene2D::Scene2D(FlintStd::span<const SceneObject> objects)
     {
         Update(objects);
     }
 
-    void Scene2D::Update(std::span<const SceneObject> objects)
+    void Scene2D::Update(FlintStd::span<const SceneObject> objects)
     {
         m_transforms.Update(objects);
         Sync(objects, m_transforms);
     }
 
-    void Scene2D::Sync(std::span<const SceneObject> objects, const WorldTransforms& transforms)
+    void Scene2D::Sync(FlintStd::span<const SceneObject> objects, const WorldTransforms& transforms)
     {
         size _count = 0;
         bool _camera = false;
@@ -28,11 +34,11 @@ namespace FlintEngine::Runtime
             if (!_camera && _object.Has("Camera"))
             {
                 m_camera =
-                    Matrix3x3::Rotation(std::atan2(_m[1], _m[0])) * Matrix3x3::Translation(-50 * _m[12], 50 * _m[13]);
+                    Matrix3x3::Rotation(FlintStd::atan2(_m[1], _m[0])) * Matrix3x3::Translation(-50 * _m[12], 50 * _m[13]);
                 _camera = true;
             }
 
-            const auto _append = [&](std::string_view kind)
+            const auto _append = [&](FlintStd::string_view kind)
             {
                 const auto _shape = ResolveShape(kind);
                 if (_shape == Shape::None)
@@ -44,7 +50,7 @@ namespace FlintEngine::Runtime
                 for (const auto& _field : _object.Values())
                 {
                     if (_field.type == kind && _field.key == "Palette" && _field.value >= 1 && _field.value <= 256 &&
-                        std::floor(_field.value) == _field.value)
+                        FlintStd::floor(_field.value) == _field.value)
                     {
                         _slot = static_cast<ui4>(_field.value) - 1;
                     }
@@ -75,11 +81,11 @@ namespace FlintEngine::Runtime
 
     Matrix3x3 Scene2D::View(si4 width, si4 height) const
     {
-        const float _fit = (std::min)(width / 960.f, height / 540.f);
+        const float _fit = (FlintStd::min)(width / 960.f, height / 540.f);
         return Matrix3x3::Translation(width * 0.5f, height * 0.5f) * Matrix3x3::Scale(_fit, _fit) * m_camera;
     }
 
-    std::optional<size> Scene2D::Pick(si4 x, si4 y, si4 width, si4 height) const
+    FlintStd::optional<size> Scene2D::Pick(si4 x, si4 y, si4 width, si4 height) const
     {
         if (width <= 0 || height <= 0 || x < 0 || y < 0 || x >= width || y >= height)
         {
@@ -100,7 +106,7 @@ namespace FlintEngine::Runtime
             const auto _dy = static_cast<float>(y) - _m[7];
             const auto _u = (_dx * _m[4] - _dy * _m[3]) / _det;
             const auto _v = (_dy * _m[0] - _dx * _m[1]) / _det;
-            if (!(std::abs(_u) <= 1 && std::abs(_v) <= 1))
+            if (!(FlintStd::abs(_u) <= 1 && FlintStd::abs(_v) <= 1))
             {
                 continue;
             }
@@ -108,7 +114,7 @@ namespace FlintEngine::Runtime
             {
                 continue;
             }
-            if (it->shape == Shape::Triangle && 2 * std::abs(_u) > 1 + _v)
+            if (it->shape == Shape::Triangle && 2 * FlintStd::abs(_u) > 1 + _v)
             {
                 continue;
             }

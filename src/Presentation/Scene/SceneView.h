@@ -1,4 +1,7 @@
 #pragma once
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Memory.h"
+
 #include "Runtime/SceneObjects.h"
 #include <array>
 #include "Runtime/SceneProgram.h"
@@ -9,19 +12,19 @@ namespace FlintEngine::Presentation
     struct SceneView
     {
         const Runtime::SceneObjects& source;
-        std::vector<SceneObject> animated;
-        std::vector<std::shared_ptr<ComponentData>> overrides;
-        std::vector<Script::Context::Field> fields;
-        void Animate(const Runtime::SceneProgram::Callback& update, sf4 seconds, sf4 delta, std::span<const ui1> keys);
-        const std::vector<SceneObject>& Objects() const
+        FlintEngine::List<SceneObject> animated;
+        FlintEngine::List<FlintStd::shared_ptr<ComponentData>> overrides;
+        FlintEngine::List<Script::Context::Field> fields;
+        void Animate(const Runtime::SceneProgram::Callback& update, sf4 seconds, sf4 delta, FlintStd::span<const ui1> keys);
+        const FlintEngine::List<SceneObject>& Objects() const
         {
             return animated.empty() ? source.Read() : animated;
         }
         Runtime::WorldTransforms transforms;
-        std::vector<size> meshes, floors, grids, terrain;
-        std::array<std::vector<size>, 3> primitives;
+        FlintEngine::List<size> meshes, floors, grids, terrain;
+        FlintEngine::Array<FlintEngine::List<size>, 3> primitives;
         void Sync(const Runtime::SceneProgram& program);
-        std::vector<si4> bindings;
+        FlintEngine::List<si4> bindings;
         size stride = 0;
         bool named = false;
 

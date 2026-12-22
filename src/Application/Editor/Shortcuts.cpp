@@ -1,3 +1,11 @@
+#include "Domain/Std/Algorithm.h"
+#include "Domain/Std/Containers.h"
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Streams.h"
+#include "Domain/Std/Text.h"
+#include "Domain/Std/Values.h"
+
 #include "Shortcuts.h"
 #include "Domain/Version.h"
 #include <algorithm>
@@ -33,8 +41,8 @@ namespace FlintEngine::Editor
 
     void Shortcuts::Initialize(Path personal, Path editor)
     {
-        Load(Layer::Editor, std::move(editor));
-        Load(Layer::Personal, std::move(personal));
+        Load(Layer::Editor, FlintStd::move(editor));
+        Load(Layer::Personal, FlintStd::move(personal));
         SetProject({});
     }
 
@@ -63,13 +71,13 @@ namespace FlintEngine::Editor
 
     namespace
     {
-        template <typename T> void ReadFlag(std::istream& input, const std::string& tag, T& settings)
+        template <typename T> void ReadFlag(FlintStd::istream& input, const FlintStd::string& tag, T& settings)
         {
             ui4 _index{};
-            std::string _id, _key;
+            FlintStd::string _id, _key;
             if (!(input >> _index) || _index >= settings.size())
             {
-                throw std::runtime_error("Invalid shortcut layer");
+                throw FlintStd::runtime_error("Invalid shortcut layer");
             }
             auto& _entry = settings[_index];
             if (tag == "off")
@@ -86,7 +94,7 @@ namespace FlintEngine::Editor
             }
             else
             {
-                throw std::runtime_error("Unknown shortcut preference");
+                throw FlintStd::runtime_error("Unknown shortcut preference");
             }
         }
     }
@@ -96,18 +104,18 @@ namespace FlintEngine::Editor
         if (m_storage.Exists(path))
         {
             const auto _data = m_storage.Read(path);
-            std::istringstream _in{ std::string(_data.View()) };
-            std::string _tag, _version;
+            FlintStd::istringstream _in{ FlintStd::NativeString(_data.View()) };
+            FlintStd::string _tag, _version;
             if (!(_in >> _tag >> _version) || _tag != "FlintShortcutUser" || Version::Parse(_version) != ShortcutUserVersion)
             {
-                throw std::runtime_error("Invalid user shortcut preferences");
+                throw FlintStd::runtime_error("Invalid user shortcut preferences");
             }
             UserSettings _next{};
             while (_in >> _tag)
             {
                 ReadFlag(_in, _tag, _next);
             }
-            m_user = std::move(_next);
+            m_user = FlintStd::move(_next);
         }
         m_userPath = path;
     }
@@ -115,16 +123,16 @@ namespace FlintEngine::Editor
     void Shortcuts::Load(Layer layer, Path path)
     {
         Settings _next;
-        _next.path = std::move(path);
+        _next.path = FlintStd::move(path);
         if (m_storage.Exists(_next.path))
         {
             const auto _data = m_storage.Read(_next.path);
-            std::istringstream _in{ std::string(_data.View()) };
-            std::string _tag, _id, _key;
-            std::string _version;
+            FlintStd::istringstream _in{ FlintStd::NativeString(_data.View()) };
+            FlintStd::string _tag, _id, _key;
+            FlintStd::string _version;
             if (!(_in >> _tag >> _version) || _tag != "FlintShortcuts" || Version::Parse(_version) != ShortcutsVersion)
             {
-                throw std::runtime_error("Invalid shortcut file");
+                throw FlintStd::runtime_error("Invalid shortcut file");
             }
             while (_in >> _tag)
             {
@@ -141,7 +149,7 @@ namespace FlintEngine::Editor
                 {
                     if (!(_in >> _id >> _key))
                     {
-                        throw std::runtime_error("Invalid shortcut assignment");
+                        throw FlintStd::runtime_error("Invalid shortcut assignment");
                     }
                     const UTF8Text _command(_id);
                     auto [_entry, _inserted] = _next.keys.try_emplace(_command);
@@ -156,26 +164,26 @@ namespace FlintEngine::Editor
                     const UTF8Text _binding(_key);
                     if (_tag == "drop")
                     {
-                        std::erase(_list, _binding);
+                        FlintStd::erase(_list, _binding);
                     }
-                    else if (_key != "-" && std::ranges::find(_list, _binding) == _list.end())
+                    else if (_key != "-" && FlintStd::ranges::find(_list, _binding) == _list.end())
                     {
                         _list.push_back(_binding);
                     }
                 }
                 else
                 {
-                    throw std::runtime_error("Invalid shortcut setting");
+                    throw FlintStd::runtime_error("Invalid shortcut setting");
                 }
             }
         }
-        At(layer) = std::move(_next);
+        At(layer) = FlintStd::move(_next);
     }
 
     void Shortcuts::Save(Layer layer) const
     {
         const auto& _settings = At(layer);
-        std::ostringstream _out;
+        FlintStd::ostringstream _out;
         _out << "FlintShortcuts " << ShortcutsVersion.ToString() << '\n';
         for (const auto& [id, keys] : _settings.keys)
         {
@@ -196,18 +204,18 @@ namespace FlintEngine::Editor
             {
                 for (const auto& key : *_base)
                 {
-                    if (std::ranges::find(keys, key) != keys.end())
+                    if (FlintStd::ranges::find(keys, key) != keys.end())
                     {
                         _retained.push_back(key);
                     }
                 }
             }
-            const bool _delta = !_retained.empty() && std::equal(_retained.begin(), _retained.end(), keys.begin());
+            const bool _delta = !_retained.empty() && FlintStd::equal(_retained.begin(), _retained.end(), keys.begin());
             if (_delta)
             {
                 for (const auto& key : *_base)
                 {
-                    if (std::ranges::find(keys, key) == keys.end())
+                    if (FlintStd::ranges::find(keys, key) == keys.end())
                     {
                         _out << "drop " << id.View() << ' ' << key.View() << '\n';
                     }
@@ -218,16 +226,16 @@ namespace FlintEngine::Editor
                 _out << (_delta ? "add " : "bind ") << id.View() << ' ' << keys[i].View() << '\n';
             }
         }
-        m_storage.Write(_settings.path, UTF8Text(_out.str()), true);
+        m_storage.Write(_settings.path, UTF8Text(FlintStd::FromNativeString(_out.str())), true);
     }
 
     void Shortcuts::SaveUser(const Path& path, const UserSettings& settings) const
     {
         if (path.Empty())
         {
-            throw std::runtime_error("User preferences unavailable");
+            throw FlintStd::runtime_error("User preferences unavailable");
         }
-        std::ostringstream _out;
+        FlintStd::ostringstream _out;
         _out << "FlintShortcutUser " << ShortcutUserVersion.ToString() << '\n';
         for (ui4 i = 0; i < settings.size(); ++i)
         {
@@ -245,13 +253,13 @@ namespace FlintEngine::Editor
                 _out << "mute " << i << ' ' << id.View() << ' ' << key.View() << '\n';
             }
         }
-        m_storage.Write(path, UTF8Text(_out.str()), true);
+        m_storage.Write(path, UTF8Text(FlintStd::FromNativeString(_out.str())), true);
     }
 
     void Shortcuts::CommitUser(UserSettings next)
     {
         SaveUser(m_userPath, next);
-        m_user = std::move(next);
+        m_user = FlintStd::move(next);
     }
 
     bool Shortcuts::Available(Layer layer) const
@@ -282,7 +290,7 @@ namespace FlintEngine::Editor
         return _found == _keys.end() ? nullptr : &_found->second;
     }
 
-    std::optional<Shortcuts::Layer> Shortcuts::ActiveLayer(const UTF8Text& id) const
+    FlintStd::optional<Shortcuts::Layer> Shortcuts::ActiveLayer(const UTF8Text& id) const
     {
         for (auto layer : Layers)
         {
@@ -309,7 +317,7 @@ namespace FlintEngine::Editor
             }
             for (const auto& [other, keys] : At(scope).keys)
             {
-                if (other != id && std::ranges::find(keys, key) != keys.end() && ActiveLayer(other) == scope &&
+                if (other != id && FlintStd::ranges::find(keys, key) != keys.end() && ActiveLayer(other) == scope &&
                     !Muted(scope, other, key))
                 {
                     return true;
@@ -341,7 +349,7 @@ namespace FlintEngine::Editor
         auto& _flags = _next.at(static_cast<ui4>(layer));
         _flags.enabled = !_flags.enabled;
         _flags.exceptions.clear();
-        CommitUser(std::move(_next));
+        CommitUser(FlintStd::move(_next));
     }
 
     void Shortcuts::Toggle(Layer layer, const UTF8Text& id)
@@ -352,7 +360,7 @@ namespace FlintEngine::Editor
         {
             _exceptions.insert(id);
         }
-        CommitUser(std::move(_next));
+        CommitUser(FlintStd::move(_next));
     }
 
     void Shortcuts::ToggleKey(Layer layer, const UTF8Text& id, const UTF8Text& key)
@@ -363,26 +371,26 @@ namespace FlintEngine::Editor
         {
             _muted.emplace(id, key);
         }
-        CommitUser(std::move(_next));
+        CommitUser(FlintStd::move(_next));
     }
 
-    void Shortcuts::Assign(Layer layer, const UTF8Text& id, std::optional<UTF8Text> key)
+    void Shortcuts::Assign(Layer layer, const UTF8Text& id, FlintStd::optional<UTF8Text> key)
     {
         if (!key)
         {
-            Store(layer, id, std::nullopt);
+            Store(layer, id, FlintStd::nullopt);
             return;
         }
         Store(layer, id, key->Empty() ? Keys{} : Keys{ *key });
     }
 
-    void Shortcuts::EditKey(Layer layer, const UTF8Text& id, size index, std::optional<UTF8Text> key)
+    void Shortcuts::EditKey(Layer layer, const UTF8Text& id, size index, FlintStd::optional<UTF8Text> key)
     {
         const auto* _old = Get(layer, id);
         auto _list = _old ? *_old : Keys{};
         if (index > _list.size())
         {
-            throw std::out_of_range("Invalid shortcut index");
+            throw FlintStd::out_of_range("Invalid shortcut index");
         }
         if (!key)
         {
@@ -393,10 +401,10 @@ namespace FlintEngine::Editor
         }
         else
         {
-            const auto _match = std::ranges::find(_list, *key);
+            const auto _match = FlintStd::ranges::find(_list, *key);
             if (key->Empty() || (_match != _list.end() && _match != _list.begin() + index))
             {
-                throw std::runtime_error("Key already registered");
+                throw FlintStd::runtime_error("Key already registered");
             }
             if (index == _list.size())
             {
@@ -407,14 +415,14 @@ namespace FlintEngine::Editor
                 _list[index] = *key;
             }
         }
-        Store(layer, id, _list.empty() ? std::nullopt : std::optional{ std::move(_list) });
+        Store(layer, id, _list.empty() ? FlintStd::nullopt : FlintStd::optional{ FlintStd::move(_list) });
     }
 
-    void Shortcuts::Store(Layer layer, const UTF8Text& id, std::optional<Keys> key)
+    void Shortcuts::Store(Layer layer, const UTF8Text& id, FlintStd::optional<Keys> key)
     {
         if (layer == Layer::Default || !Available(layer))
         {
-            throw std::runtime_error("Read-only shortcut layer");
+            throw FlintStd::runtime_error("Read-only shortcut layer");
         }
         auto& _keys = At(layer).keys;
         if (key)
@@ -423,9 +431,9 @@ namespace FlintEngine::Editor
             {
                 for (const auto& binding : bindings)
                 {
-                    if (other != id && std::ranges::find(*key, binding) != key->end())
+                    if (other != id && FlintStd::ranges::find(*key, binding) != key->end())
                     {
-                        throw std::runtime_error("Key already assigned in this layer");
+                        throw FlintStd::runtime_error("Key already assigned in this layer");
                     }
                 }
             }
@@ -433,7 +441,7 @@ namespace FlintEngine::Editor
         auto _before = _keys;
         if (key)
         {
-            _keys.insert_or_assign(id, std::move(*key));
+            _keys.insert_or_assign(id, FlintStd::move(*key));
         }
         else
         {
@@ -445,7 +453,7 @@ namespace FlintEngine::Editor
         }
         catch (...)
         {
-            _keys = std::move(_before);
+            _keys = FlintStd::move(_before);
             throw;
         }
     }

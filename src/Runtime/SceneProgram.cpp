@@ -1,3 +1,9 @@
+#include "Domain/Std/Core.h"
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Filesystem.h"
+#include "Domain/Std/Math.h"
+#include "Domain/Std/Text.h"
+
 #include "SceneProgram.h"
 #include "Script/Jit.h"
 #include <cmath>
@@ -9,17 +15,17 @@ namespace FlintEngine::Runtime
     {
         sf4 Checked(sf4 value)
         {
-            if (!std::isfinite(value))
+            if (!FlintStd::isfinite(value))
             {
-                throw std::runtime_error("Non-finite scene parameter");
+                throw FlintStd::runtime_error("Non-finite scene parameter");
             }
             return value;
         }
     }
-    std::string SceneProgram::Module(const SceneObjects& source)
+    FlintStd::string SceneProgram::Module(const SceneObjects& source)
     {
-        std::string _name;
-        const auto _read = [&](std::string_view type)
+        FlintStd::string _name;
+        const auto _read = [&](FlintStd::string_view type)
         {
             if (!type.starts_with("Script "))
             {
@@ -28,11 +34,11 @@ namespace FlintEngine::Runtime
             const auto _id = type.substr(7);
             if (!_name.empty() || _id.empty() ||
                 _id.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789") !=
-                    std::string_view::npos)
+                    FlintStd::string_view::npos)
             {
-                throw std::runtime_error("Expected a single scene script identifier");
+                throw FlintStd::runtime_error("Expected a single scene script identifier");
             }
-            _name = _id;
+            _name = FlintStd::string(_id);
         };
         for (const auto& _object : source.Read())
         {
@@ -44,43 +50,43 @@ namespace FlintEngine::Runtime
         }
         return _name;
     }
-    SceneProgram::SceneProgram(const SceneObjects& source, const std::filesystem::path& library)
+    SceneProgram::SceneProgram(const SceneObjects& source, const FlintStd::filesystem::path& library)
         : m_name(Module(source))
     {
         if (!Empty())
         {
-            m_assembly = Script::Assembly::Load(library / (m_name + ".fassembly"));
+            m_assembly = Script::Assembly::Load(library / FlintStd::NativeString(m_name + ".fassembly"));
         }
     }
     bool SceneProgram::Matches(const SceneObjects& source) const
     {
         return Module(source) == m_name;
     }
-    sf4 SceneProgram::Value(std::string_view name, sf4 fallback, sf4 input) const
+    sf4 SceneProgram::Value(FlintStd::string_view name, sf4 fallback, sf4 input) const
     {
         const auto* _fn = m_assembly.Lookup(name);
         return _fn ? Checked(Script::Execute(*_fn, input)) : fallback;
     }
-    ui4 SceneProgram::Count(std::string_view name, ui4 fallback, ui4 maximum) const
+    ui4 SceneProgram::Count(FlintStd::string_view name, ui4 fallback, ui4 maximum) const
     {
         const auto _v = Value(name, static_cast<sf4>(fallback));
-        if (_v < 0 || _v > maximum || _v != std::floor(_v))
+        if (_v < 0 || _v > maximum || _v != FlintStd::floor(_v))
         {
-            throw std::runtime_error("Invalid count: " + std::string(name));
+            throw FlintStd::runtime_error(("Invalid count: " + FlintStd::string(name)).c_str());
         }
         return static_cast<ui4>(_v);
     }
-    SceneProgram::Curve SceneProgram::Bind(std::string_view name, sf4 fallback) const
+    SceneProgram::Curve SceneProgram::Bind(FlintStd::string_view name, sf4 fallback) const
     {
         auto _callback = BindContext(name);
         if (!_callback)
         {
             return [fallback](sf4) { return fallback; };
         }
-        return [_callback = std::move(_callback)](sf4 x) { return _callback(x, {}); };
+        return [_callback = FlintStd::move(_callback)](sf4 x) { return _callback(x, {}); };
     }
 
-    SceneProgram::Callback SceneProgram::BindContext(std::string_view name) const
+    SceneProgram::Callback SceneProgram::BindContext(FlintStd::string_view name) const
     {
         const auto* _fn = m_assembly.Lookup(name);
         if (!_fn)
@@ -97,7 +103,7 @@ namespace FlintEngine::Runtime
             return [_code = Script::JitFunction(*_fn)](sf4 x, Script::Context context)
             { return Checked(_code(x, context)); };
         }
-        catch (const std::runtime_error&)
+        catch (const FlintStd::runtime_error&)
         {
             // Oversized expressions can still execute in the interpreter.
         }

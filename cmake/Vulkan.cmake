@@ -7,6 +7,7 @@ endforeach()
 
 function(flint_renderer target shaders_target)
     add_library(${target} STATIC EXCLUDE_FROM_ALL
+        src/Infrastructure/GL/DynamicGraph.cpp
         src/Infrastructure/GL/Renderer2D.cpp
         src/Infrastructure/GL/Vulkan/GL.cpp
         src/Infrastructure/GL/Vulkan/RenderContext.cpp

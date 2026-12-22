@@ -1,9 +1,11 @@
 #pragma once
+#include "Domain/Std/Containers.h"
+
 #include "Application/Editor/CustomProperty.h"
 #include "Domain/IO/Path.h"
 
 namespace FlintEngine::Editor
 {
-    std::vector<CustomProperty> LoadComponents(const Path& directory);
-    std::span<const CustomProperty> Components();
+    FlintEngine::List<CustomProperty> LoadComponents(const Path& directory);
+    FlintStd::span<const CustomProperty> Components();
 }

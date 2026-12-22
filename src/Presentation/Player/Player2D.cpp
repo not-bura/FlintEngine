@@ -1,3 +1,7 @@
+#include "Domain/Std/Errors.h"
+#include "Domain/Std/Math.h"
+#include "Domain/Std/Values.h"
+
 #include "Script/NativeApi.h"
 #include "Player.h"
 #ifdef FLINT_SCRIPT
@@ -22,7 +26,7 @@ namespace FlintEngine
         const Runtime::Scene2D _scene(scene.objects);
         if (!_scene.Count())
         {
-            throw std::runtime_error("This player requires a scene with 2D shapes.");
+            throw FlintStd::runtime_error("This player requires a scene with 2D shapes.");
         }
         const auto _handle = window.NativeHandle();
         RenderContext _context(_handle);
@@ -32,7 +36,7 @@ namespace FlintEngine
         const auto _start = GetTickCount64();
 #ifndef FLINT_SCRIPT_AOT
         const auto _path = IO::ExecutableDirectory().Join(UTF8Text("Game.fassembly"));
-        const auto _load = [&]() -> std::function<sf4(sf4)>
+        const auto _load = [&]() -> FlintStd::function<sf4(sf4)>
         {
             const auto _assembly = Script::Assembly::Load(_path.Native());
             const auto& _fn = _assembly.Find("BackgroundBlue");
@@ -41,7 +45,7 @@ namespace FlintEngine
             {
                 return Script::JitFunction(_fn);
             }
-            catch (const std::runtime_error& error)
+            catch (const FlintStd::runtime_error& error)
             {
                 OutputDebugStringA(error.what());
             }
@@ -75,7 +79,7 @@ namespace FlintEngine
                 {
                     _blue = _load();
                 }
-                catch (const std::exception& error)
+                catch (const FlintStd::exception& error)
                 {
                     OutputDebugStringA(error.what());
                 }
@@ -83,7 +87,7 @@ namespace FlintEngine
             _held = _reload;
             const auto _value = _blue(_seconds);
 #endif
-            if (std::isfinite(_value))
+            if (FlintStd::isfinite(_value))
             {
                 _color = _value;
             }

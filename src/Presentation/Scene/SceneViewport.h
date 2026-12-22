@@ -1,4 +1,6 @@
 #pragma once
+#include "Domain/Std/Memory.h"
+
 #include "Runtime/Viewport.h"
 #include "Runtime/SceneProgram.h"
 
@@ -10,7 +12,7 @@ namespace FlintEngine::Presentation
     {
     private:
         struct Impl;
-        std::unique_ptr<Impl> m_impl;
+        FlintStd::unique_ptr<Impl> m_impl;
 
     public:
         SceneViewport(HWND window, const Runtime::SceneObjects& source, bool embedded,

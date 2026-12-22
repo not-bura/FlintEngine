@@ -1,4 +1,6 @@
 #pragma once
+#include "Domain/Std/Math.h"
+
 #include "Domain/Scene/SceneObject.h"
 #include <cmath>
 
@@ -14,7 +16,7 @@ namespace FlintEngine::Editor
 
         bool Accepts(double value) const
         {
-            return value >= minimum && value <= maximum && (kind == "float" || std::trunc(value) == value);
+            return value >= minimum && value <= maximum && (kind == "float" || FlintStd::trunc(value) == value);
         }
 
         sf4 Read(const SceneObject& object) const
