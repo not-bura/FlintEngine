@@ -23,5 +23,5 @@ jobs:
           persist-credentials: false
       - name: Configure without Vulkan SDK
         run: cmake --preset windows-x64 -DFLINT_BUILD_EDITOR=OFF -DFLINT_BUILD_PLAYER=OFF -DBUILD_TESTING=ON
-      - run: cmake --build --preset ${{ matrix.preset }} --parallel 4
+      - run: cmake --build --preset ${{ matrix.preset }}
       - run: ctest --preset ${{ matrix.preset }} --no-tests=error
