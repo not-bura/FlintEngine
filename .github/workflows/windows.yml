@@ -1,0 +1,27 @@
+name: Windows
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-2025-vs2026
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [windows-debug, windows-release]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Configure without Vulkan SDK
+        run: cmake --preset windows-x64 -DFLINT_BUILD_EDITOR=OFF -DFLINT_BUILD_PLAYER=OFF -DBUILD_TESTING=ON
+      - run: cmake --build --preset ${{ matrix.preset }} --parallel 4
+      - run: ctest --preset ${{ matrix.preset }} --no-tests=error

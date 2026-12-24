@@ -3,6 +3,8 @@ Windows の通常構成は編集用の `editor.exe` と自動化用の `cli.exe`
 
 [ツールの依存関係・機能追加・配布方法](docs/architecture.md)
 
+[ブランチ運用とリリース手順](docs/Branching.md)
+
 ## Windows クイックスタート
 
 Visual Studio 2026 の C++ デスクトップ開発と CMake ツールを導入し、リポジトリ直下で実行します。既定の Editor は Vulkan SDK を使用します。実行には Vulkan 1.3 と Dynamic Rendering に対応した GPU とドライバーが必要です。CLI 単独のビルドには Vulkan SDK は不要です。
