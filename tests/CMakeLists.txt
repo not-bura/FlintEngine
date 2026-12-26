@@ -6,6 +6,8 @@ function(flint_test name)
     set_tests_properties(${name} PROPERTIES TIMEOUT 15)
 endfunction()
 
+flint_test(FTextureTest FlintCore)
+
 add_executable(EditorBenchmark EXCLUDE_FROM_ALL EditorBenchmark.cpp)
 target_link_libraries(EditorBenchmark PRIVATE FlintWorkspace)
 
