@@ -2,6 +2,7 @@
 #include "Domain/Std/Containers.h"
 
 #include "Runtime/SceneObjects.h"
+#include "Runtime/WorldDocument.h"
 #include "Domain/UTF8/UTF8Text.h"
 #include <span>
 #include <vector>
@@ -36,6 +37,7 @@ namespace FlintEngine::Editor
 
     private:
         Runtime::SceneObjects m_objects;
+        FlintStd::shared_ptr<const Runtime::WorldDocument> m_world;
         FlintEngine::List<Edit> m_history;
         size m_cursor = 0;
         size m_nextId = 0;
@@ -53,6 +55,10 @@ namespace FlintEngine::Editor
         SceneSession();
         static SceneSession Empty();
         SceneSession ForPlayback() const;
+        const Runtime::WorldDocument* World() const
+        {
+            return m_world.get();
+        }
         bool Active() const
         {
             return m_active;

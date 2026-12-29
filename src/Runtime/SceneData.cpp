@@ -7,6 +7,7 @@
 #include "Domain/Std/Text.h"
 
 #include "SceneData.h"
+#include "WorldDocument.h"
 #include "Domain/Version.h"
 #include <algorithm>
 #include <cmath>
@@ -34,6 +35,10 @@ namespace FlintEngine::Runtime
 
     SceneData SceneData::Read(const UTF8Text& data)
     {
+        if (!data.View().starts_with("FlintProject"))
+        {
+            return WorldDocument::Read(data);
+        }
         SceneData _scene;
         FlintStd::istringstream _in{ FlintStd::NativeString(data.View()) };
         _in.imbue(FlintStd::locale::classic());

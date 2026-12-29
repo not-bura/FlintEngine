@@ -16,7 +16,7 @@ target_compile_definitions(fshader PRIVATE FLINT_GLSLC="${FLINT_GLSLC}" FLINT_CR
 add_executable(Player MACOSX_BUNDLE
     src/Presentation/Player/MetalPlayer.mm
     src/Domain/Math/Vector3.cpp src/Domain/Math/Matrix4x4.cpp src/Domain/UTF8/UTF8Text.cpp
-    src/Runtime/SceneData.cpp src/Runtime/WorldTransforms.cpp src/Runtime/SceneProgram.cpp
+    src/Runtime/WorldDocument.cpp src/Runtime/SceneData.cpp src/Runtime/WorldTransforms.cpp src/Runtime/SceneProgram.cpp
     src/Runtime/Scene2D.cpp src/Runtime/DrawScene2D.cpp src/Presentation/Scene/SceneView.cpp
     src/Infrastructure/GL/Renderer2D.cpp src/Infrastructure/GL/Primitives.cpp src/Script/Assembly.cpp)
 target_compile_options(Player PRIVATE "$<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>")

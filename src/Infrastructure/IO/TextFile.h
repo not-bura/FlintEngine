@@ -5,5 +5,6 @@
 namespace FlintEngine::IO
 {
     Path ExecutableDirectory();
+    Path StartupWorld(const Path& path);
     UTF8Text ReadText(const Path& path);
 }

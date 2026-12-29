@@ -1,13 +1,15 @@
 # FlintEngine
-Windows の通常構成は編集用の `editor.exe` と自動化用の `cli.exe` です。Vulkan 描画デモは任意の `Samples.exe`、Android は Gradle でビルドします。
+Windows の通常構成は編集用の `editor.exe` と自動化用の `cli.exe`、AI 連携用の `flint-mcp.exe` です。Vulkan 描画デモは任意の `Samples.exe`、Android は Gradle でビルドします。
 
 [ツールの依存関係・機能追加・配布方法](docs/architecture.md)
+
+[プロジェクトと World の保存形式・WorldComponent](docs/Worlds.md)
 
 [ブランチ運用とリリース手順](docs/Branching.md)
 
 ## Windows クイックスタート
 
-Visual Studio 2026 の C++ デスクトップ開発と CMake ツールを導入し、リポジトリ直下で実行します。既定の Editor は Vulkan SDK を使用します。実行には Vulkan 1.3 と Dynamic Rendering に対応した GPU とドライバーが必要です。CLI 単独のビルドには Vulkan SDK は不要です。
+Visual Studio 2026 の C++ デスクトップ開発と CMake ツールを導入し、リポジトリ直下で実行します。既定の Editor は Vulkan SDK を使用します。実行には Vulkan 1.3 と Dynamic Rendering に対応した GPU とドライバーが必要です。CLI または MCP 単独のビルドには Vulkan SDK は不要です。
 
 ```powershell
 ./Setup.ps1 -Build
@@ -22,11 +24,34 @@ $bin = "./out/build/windows-x64/bin/Debug"
 | 2D Player | `./Setup.ps1 -Build -App Player -Configuration Release` |
 | サンプル対応 Player | `./Setup.ps1 -Build -App Player -PlayerProfile Scene -Configuration Release` |
 | CLI だけ | `./Setup.ps1 -Build -App CLI` |
-| 両アプリの Release | `./Setup.ps1 -Build -Configuration Release` |
+| MCP だけ | `./Setup.ps1 -Build -App MCP` |
+| 通常構成の Release | `./Setup.ps1 -Build -Configuration Release` |
 | 全ターゲットのビルドとテスト | `./Setup.ps1 -Test` |
 | Vulkan サンプルもビルド | `./Setup.ps1 -Build -Samples` |
 
-`-Test` はEditor、CLI、Player とテストをビルドして CTest を実行します。`-App` は通常の Windows ビルド対象を絞るオプションです。`-Samples` を省いて再構成するとサンプルが外れます。
+`-Test` は Editor、CLI、MCP、Player とテストをビルドして CTest を実行します。`-App` は通常の Windows ビルド対象を絞るオプションです。`-Samples` を省いて再構成するとサンプルが外れます。
+
+### Codex から MCP で操作する
+
+Windows でリポジトリ直下から実行します。[MCP の設計とツール仕様](docs/MCP.md)も参照してください。
+
+```powershell
+./Setup.ps1 -Build -App MCP -Configuration Release
+$server = (Resolve-Path ./out/build/windows-x64/bin/Release/flint-mcp.exe).Path
+codex mcp add flint -- $server (Get-Location).Path
+codex mcp get flint
+```
+
+新しいセッションで「flint で Cube のシーンを調べて」と依頼できます。
+C++ サーバーが標準入出力で通信し、保存済みのファイルを操作します。Node.js、CLI、起動中の Editor は不要です。
+
+- `list_projects`、`version`、`commands` でプロジェクトとワールド、バージョン、コマンドを確認できます。
+- `scene_check`、`scene_inspect` はリポジトリ相対の `path` を受け取ります。`ui_check`、`ui_tree` は `.fview` の `path` を省略できます。
+- `scene_edit` は既存ディレクトリに新規コピーを作成します。ワールドの出力には `.fworld` を使います。
+
+```json
+{"path":"projects/Cube/Cube.flint","output":"out/moved.flint","edits":["select","cube","position","1","0","5"]}
+```
 
 ### CLI の対話モード
 
@@ -432,7 +457,7 @@ ctest --preset windows-release
 cmake --install out/build/windows-x64/obj --config Release --prefix out/build/package
 ~~~
 
-`out/build/windows-x64/` 配下で、Editor と CLI は `bin/<構成>/` に出力します。Visual Studio のプロジェクトファイル、CMake の生成物、ライブラリ、テスト、Player、サンプルは `obj/` にまとめます。`cmake --install` は両アプリと UI 定義だけを指定先にまとめます。CTest は `-DBUILD_TESTING=OFF` で除外できます。Android の APK は Gradle から `android/CMakeLists.txt` を使います。
+`out/build/windows-x64/` 配下で、Editor と CLI は `bin/<構成>/` に出力します。Visual Studio のプロジェクトファイル、CMake の生成物、ライブラリ、テスト、Player、サンプルは `obj/` にまとめます。`cmake --install` はEditor、CLI、MCP と共通アセットだけを指定先にまとめます。CTest は `-DBUILD_TESTING=OFF` で除外できます。Android の APK は Gradle から `android/CMakeLists.txt` を使います。
 
 Ninja を使う場合は、セットアップ後に x64 の開発者用 PowerShell で次を実行します。日本語版 MSVC のヘッダー依存情報を正しく認識できるよう、構成とビルドは UTF-8 のシェルで行います。すでに別のコードページで構成した場合は、初回のみ `cmake --fresh --preset windows-ninja` で再構成してください。
 

@@ -5,12 +5,6 @@
 
 namespace FlintEngine
 {
-    struct UTF8FixedChar
-    {
-    private:
-        ui4 m_value;
-    };
-
     struct UTF8Memory
     {
     private:
@@ -31,8 +25,6 @@ namespace FlintEngine
 
         operator const char* () const noexcept;
 
-        //char8_t* begin() noexcept;
-        //char8_t* end() noexcept;
         const char8_t* begin() const noexcept;
         const char8_t* end() const noexcept;
     };

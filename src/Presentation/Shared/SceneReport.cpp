@@ -36,6 +36,21 @@ namespace FlintEngine::Editor
         {
             output << "null";
         }
+        if (const auto* _document = scene.World())
+        {
+            const auto& _root = _document->root;
+            output << R"(,"world":{"id":)" << std::quoted(_root.Text("id"))
+                   << R"(,"name":)" << std::quoted(_root.Text("name")) << R"(,"components":[)";
+            for (::size i = 0; i < _root.children.size(); ++i)
+            {
+                if (i)
+                {
+                    output << ',';
+                }
+                output << std::quoted(_root.children[i].type);
+            }
+            output << "]}";
+        }
         output << R"(,"properties":{"Transform":[)";
         bool _first = true;
         for (const auto& group : TransformProperties)
