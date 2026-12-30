@@ -54,6 +54,8 @@ namespace FlintEngine
         Transform transform;
         ui4 depth = 0;
         FlintStd::shared_ptr<const ComponentData> extra;
+        // NOTE: Keep source fields through edits, duplication and undo.
+        ::size sourceIndex = 0;
 
         FlintStd::span<const ComponentValue> Values() const
         {

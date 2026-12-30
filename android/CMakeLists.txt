@@ -52,6 +52,7 @@ add_library(flint SHARED
     ../src/Runtime/SceneProgram.cpp
     ../src/Presentation/Scene/SceneView.cpp
     ../src/Infrastructure/GL/Primitives.cpp
+    ../src/Runtime/WorldDocument.cpp
     ../src/Runtime/SceneData.cpp
     ../src/Runtime/Scene2D.cpp
     ../src/Runtime/WorldTransforms.cpp

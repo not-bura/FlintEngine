@@ -1,0 +1,30 @@
+format = 1
+id = "4650db24-07a1-46fd-afc2-d41a5b30db4d"
+name = "Earth"
+
+Physics3D:
+    gravity = [0, -9.81, 0]
+
+Environment:
+    ambient = [0.3, 0.35, 0.4]
+    Fog:
+        enabled = true
+        density = 0.002
+
+Entity "Main Camera":
+    id = "camera"
+    Camera:
+
+Entity "Cube":
+    id = "cube"
+    Transform:
+        position = [0, 0, 5]
+    Cube:
+    Health:
+        points = 100
+
+Entity "Marker":
+    id = "marker"
+    parent = "cube"
+    Transform:
+        position = [0, 2, 0]

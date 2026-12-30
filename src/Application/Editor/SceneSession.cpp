@@ -32,7 +32,9 @@ namespace FlintEngine::Editor
 
     SceneSession SceneSession::ForPlayback() const
     {
-        return SceneSession(m_objects, m_selected, m_active);
+        SceneSession _copy(m_objects, m_selected, m_active);
+        _copy.m_world = m_world;
+        return _copy;
     }
 
     SceneSession SceneSession::Empty()
@@ -58,6 +60,10 @@ namespace FlintEngine::Editor
 
     UTF8Text SceneSession::Serialize() const
     {
+        if (m_world)
+        {
+            return m_world->Write(Objects());
+        }
         FlintStd::ostringstream _out;
         _out.imbue(FlintStd::locale::classic());
         _out << "FlintProject " << ProjectVersion.ToString() << ' ' << m_active << ' ' << m_selected << ' '
@@ -89,7 +95,9 @@ namespace FlintEngine::Editor
     SceneSession SceneSession::Restore(const UTF8Text& data)
     {
         auto _scene = Runtime::SceneData::Read(data);
-        return SceneSession(Runtime::SceneObjects(FlintStd::move(_scene.objects)), _scene.selected, _scene.active);
+        SceneSession _result(Runtime::SceneObjects(FlintStd::move(_scene.objects)), _scene.selected, _scene.active);
+        _result.m_world = FlintStd::move(_scene.world);
+        return _result;
     }
 
     const FlintEngine::List<SceneObject>& SceneSession::Objects() const

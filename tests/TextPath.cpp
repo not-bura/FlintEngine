@@ -6,6 +6,7 @@
 #include "Domain/Std/Text.h"
 
 #include "Domain/IO/Path.h"
+#include "Domain/UTF8/UTF8.h"
 #include <type_traits>
 #include <stdexcept>
 
@@ -33,6 +34,15 @@ static_assert(!FlintStd::is_convertible_v<Path, UTF8Text>);
 
 int main()
 {
+    const UTF8Memory _narrow("あいう");
+    const UTF8Memory _utf8(u8"あいう");
+    const UTF8Memory _prefix("あいう", 6);
+    if (_narrow.end() - _narrow.begin() != 9 || _utf8.end() - _utf8.begin() != 9 ||
+        _prefix.end() - _prefix.begin() != 6 || _prefix[1] != U'い')
+    {
+        return 101;
+    }
+
     UTF8String _kana("あいう");
     UTF8String _appended;
     _appended.push_back(U'い');

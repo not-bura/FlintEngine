@@ -6,6 +6,10 @@
 #include "Domain/Std/Text.h"
 
 #include "ProjectFiles.h"
+#include "Runtime/WorldDocument.h"
+#include <iomanip>
+#include <sstream>
+#include <objbase.h>
 #include "TextFile.h"
 #include <windows.h>
 #include <fstream>
@@ -13,6 +17,46 @@
 
 namespace FlintEngine::IO
 {
+    Path ProjectFiles::CreateProject(const Path& path)
+    {
+        const auto _world = path.Parent().Join(UTF8Text("Assets/Worlds/Main.fworld"));
+        if (Exists(path) || Exists(_world) || Exists(path.Parent().Join(UTF8Text("Config/Application.fconfig"))))
+        {
+            throw FlintStd::runtime_error("Choose a new project folder");
+        }
+        GUID _guid{};
+        wchar_t _id[39]{};
+        if (FAILED(CoCreateGuid(&_guid)) || !StringFromGUID2(_guid, _id, 39))
+        {
+            throw FlintStd::runtime_error("Cannot create world ID");
+        }
+        const auto _name = path.Stem();
+        std::ostringstream _manifest;
+        _manifest << "format = 1\n\nProject:\n    name = " << std::quoted(FlintStd::NativeString(_name.View())) << '\n';
+        const UTF8Text _project(FlintStd::FromNativeString(_manifest.str()));
+        Runtime::WorldDocument::Parse(_project).children.front().Text("name");
+        Runtime::WorldDocument _document;
+        _document.root.Set("format", "1");
+        std::string _uuid = "\"";
+        for (::size i = 1; i <= 36; ++i)
+        {
+            _uuid += static_cast<char>(_id[i]);
+        }
+        _document.root.Set("id", _uuid + "\"");
+        _document.root.Set("name", "\"Main\"");
+        Write(_world, _document.Write({}), false);
+        try
+        {
+            Write(path, _project, false);
+        }
+        catch (...)
+        {
+            Clear(_world);
+            throw;
+        }
+        return _world;
+    }
+
     Path ProjectFiles::RecoveryDirectory()
     {
         return ExecutableDirectory().Join(UTF8Text("Recovery"));

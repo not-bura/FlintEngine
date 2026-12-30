@@ -1,0 +1,4 @@
+format = 1
+
+Startup:
+    world = "Assets/Worlds/Earth.fworld"

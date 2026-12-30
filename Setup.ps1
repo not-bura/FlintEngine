@@ -5,7 +5,7 @@ param(
     [string] $Target = 'Windows',
     [ValidateSet('Debug', 'Release')]
     [string] $Configuration = 'Debug',
-    [ValidateSet('Both', 'Editor', 'CLI', 'Player')]
+    [ValidateSet('Both', 'Editor', 'CLI', 'MCP', 'Player')]
     [string] $App = 'Both',
     [ValidateSet('2D', 'Scene')]
     [string] $PlayerProfile = '2D',
@@ -107,7 +107,7 @@ function Initialize-FlintWindows {
     if (!$vs) { throw $message }
 
     Write-Host "Windows: $vs"
-    $enableEditor = if ($App -in 'CLI', 'Player' -and !$Test) { 'OFF' } else { 'ON' }
+    $enableEditor = if ($App -in 'CLI', 'MCP', 'Player' -and !$Test) { 'OFF' } else { 'ON' }
     $enablePlayer = if ($App -eq 'Player' -or $Test) { 'ON' } else { 'OFF' }
     if ($Samples -or $enablePlayer -eq 'ON' -or $enableEditor -eq 'ON') { Initialize-FlintVulkan }
     $cmake = "$vs\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"
@@ -126,6 +126,7 @@ function Initialize-FlintWindows {
                 $options += '--target'
                 if ($App -in 'Editor', 'Both') { $options += 'Editor' }
                 if ($App -in 'CLI', 'Both') { $options += 'CLI' }
+                if ($App -in 'MCP', 'Both') { $options += 'MCP' }
                 if ($App -eq 'Player') { $options += 'Player' }
                 if ($Samples) { $options += 'Samples' }
             }

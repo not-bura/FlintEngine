@@ -38,6 +38,7 @@ namespace FlintEngine::Editor
         ULONGLONG lastFrame = 0;
         FlintStd::shared_ptr<Panels> panels = FlintStd::make_shared<Panels>();
         FlintEngine::IO::ProjectFiles files;
+        FlintStd::map<FlintStd::filesystem::path, Path> manifests;
         Shortcuts shortcuts{ files };
         PackagePanel packages;
         ShortcutPanel shortcutPanel{ shortcuts };
@@ -239,7 +240,7 @@ namespace FlintEngine::Editor
             }
             try
             {
-                const auto _path = project->File().Parent().Join(UTF8Text("Main.fview"));
+                const auto _path = ProjectFile().Parent().Join(UTF8Text("Main.fview"));
                 projectView = files.Exists(_path) ? LoadLayout(_path) : nullptr;
             }
             catch (const FlintStd::exception& error)
@@ -1033,8 +1034,10 @@ namespace FlintEngine::Editor
             _dialog.lpstrFile = _path.data();
             _dialog.nMaxFile = static_cast<DWORD>(_path.size());
             _dialog.lpstrTitle = _open ? L"Open Project" : _create ? L"New Project" : L"Save Project As";
-            _dialog.lpstrFilter = L"Flint Project (*.flint)\0*.flint\0";
-            _dialog.lpstrDefExt = L"flint";
+            const bool _world = !_create && session.World();
+            _dialog.lpstrFilter = _open ? L"Flint (*.flint, *.fworld)\0*.flint;*.fworld\0"
+                                      : _world ? L"World (*.fworld)\0*.fworld\0" : L"Flint Project (*.flint)\0*.flint\0";
+            _dialog.lpstrDefExt = _world ? L"fworld" : L"flint";
             _dialog.Flags = OFN_EXPLORER | OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST |
                             (_open     ? OFN_FILEMUSTEXIST
                              : _create ? 0
@@ -1048,17 +1051,21 @@ namespace FlintEngine::Editor
                 return;
             }
             const auto _file = Path::FromNative(_path.c_str());
-            if (_wcsicmp(_file.Native().extension().c_str(), L".flint") != 0)
+            if (_wcsicmp(_file.Native().extension().c_str(), _world ? L".fworld" : L".flint") != 0 &&
+                !(_open && _wcsicmp(_file.Native().extension().c_str(), _world ? L".flint" : L".fworld") == 0))
             {
-                throw FlintStd::runtime_error("Choose a .flint project file");
+                throw FlintStd::runtime_error("Choose a matching Flint file extension");
             }
-            if (_open)
+            if (_open || _create)
             {
-                project->Open(_file);
+                OpenProjectFile(_file, _create);
             }
             else
             {
-                project->Save(_file, _create);
+                project->Save(_file);
+            }
+            if (!_open)
+            {
                 panels->Log(UTF8Text(_create ? "Created project" : "Saved project"));
             }
         }
@@ -1358,7 +1365,7 @@ namespace FlintEngine::Editor
                         LoadProjectView(true);
                         try
                         {
-                            shortcuts.SetProject(project->File());
+                            shortcuts.SetProject(ProjectFile());
                         }
                         catch (const FlintStd::exception& error)
                         {
@@ -1597,7 +1604,7 @@ namespace FlintEngine::Editor
                          (message >= WM_KEYFIRST && message <= WM_KEYLAST && message != WM_SYSKEYDOWN) ||
                          message == WM_CONTEXTMENU)
                 {
-                    packages.Sync(project ? project->File() : Path{});
+                    packages.Sync(ProjectFile());
                     packages.removal.Handle(packages.store, _view->tree.BoundsOf("pkgRows"), message, key,
                                             GET_X_LPARAM(data), GET_Y_LPARAM(data), packages.status);
                     InvalidateRect(window, nullptr, FALSE);
@@ -2314,7 +2321,7 @@ namespace FlintEngine::Editor
                 const auto _control = definition->Get(definition->elements[_hit.index.value].id);
                 if (message == WM_LBUTTONDOWN && _control.starts_with("pkg"))
                 {
-                    packages.Sync(project ? project->File() : Path{});
+                    packages.Sync(ProjectFile());
                     packages.Press(window, _control, _x, _y);
                     UpdateViews();
                     return 0;
@@ -2373,7 +2380,7 @@ namespace FlintEngine::Editor
                         _view->Emit(_caption.commands, &shortcutPanel);
                         if (_view->tree.BoundsOf("pkgRows").height > 0)
                         {
-                            packages.Sync(project ? project->File() : Path{});
+                            packages.Sync(ProjectFile());
                             packages.Emit(_caption.commands, _view->tree);
                             if (packages.removal.owner == window)
                             {
@@ -2506,6 +2513,38 @@ namespace FlintEngine::Editor
             return DefWindowProcW(window, message, key, data);
         }
 
+        void OpenProjectFile(const Path& path, bool create = false)
+        {
+            const auto _world = create ? files.CreateProject(path) : IO::StartupWorld(path);
+            project->Open(_world);
+            if (_world != path)
+            {
+                manifests[path.Native().parent_path()] = path;
+            }
+        }
+
+        Path ProjectFile() const
+        {
+            if (!project || project->File().Empty())
+            {
+                return {};
+            }
+            const auto& _file = project->File();
+            if (_file.Native().extension() == L".fworld")
+            {
+                for (auto _dir = _file.Native().parent_path(); !_dir.empty() && _dir != _dir.root_path();
+                     _dir = _dir.parent_path())
+                {
+                    const auto _found = manifests.find(_dir);
+                    if (_found != manifests.end())
+                    {
+                        return _found->second;
+                    }
+                }
+            }
+            return _file;
+        }
+
         bool InitializeProjects(const wchar_t* path)
         {
             try
@@ -2514,7 +2553,7 @@ namespace FlintEngine::Editor
                                                            FlintEngine::IO::ProjectFiles::RecoveryDirectory());
                 if (path)
                 {
-                    project->Open(Path::FromNative(FlintStd::filesystem::absolute(path)));
+                    OpenProjectFile(Path::FromNative(FlintStd::filesystem::absolute(path)));
                 }
                 return true;
             }
@@ -2537,7 +2576,7 @@ namespace FlintEngine::Editor
                 shortcuts.Initialize(PersonalShortcutPath(_settings), _settings.Join(UTF8Text("Shortcuts.cfg")));
                 if (project && !project->File().Empty())
                 {
-                    shortcuts.SetProject(project->File());
+                    shortcuts.SetProject(ProjectFile());
                 }
             }
             catch (const FlintStd::exception& error)

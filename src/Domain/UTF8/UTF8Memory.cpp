@@ -1,31 +1,19 @@
 #include "UTF8.h"
-#include <Domain/Type.h>
 
 using namespace FlintEngine;
 
-namespace
-{
-    static ui4 LengthInternal(const char8_t* source)
-    {
-        return static_cast<ui4>(UTF8StringView(source).ByteLength());
-    }
-}
-
 UTF8Memory::UTF8Memory(const char* source)
-    : m_pointer(reinterpret_cast<const char8_t*>(source))
-    , m_length(LengthInternal(reinterpret_cast<const char8_t*>(source)))
+    : UTF8Memory(reinterpret_cast<const char8_t*>(source))
 {
 }
 
 UTF8Memory::UTF8Memory(const char8_t* source)
-    : m_pointer(source)
-    , m_length(LengthInternal(source))
+    : UTF8Memory(source, static_cast<ui4>(UTF8StringView(source).ByteLength()))
 {
 }
 
 UTF8Memory::UTF8Memory(const char* source, ui4 length)
-    : m_pointer(reinterpret_cast<const char8_t*>(source))
-    , m_length(length)
+    : UTF8Memory(reinterpret_cast<const char8_t*>(source), length)
 {
 }
 
@@ -64,16 +52,6 @@ UTF8Memory::operator const char* () const noexcept
 {
     return reinterpret_cast<const char*>(m_pointer);
 }
-
-//char8_t* UTF8Memory::begin() noexcept
-//{
-//    return m_pointer;
-//}
-//
-//char8_t* UTF8Memory::end() noexcept
-//{
-//    return m_pointer + m_length;
-//}
 
 const char8_t* UTF8Memory::begin() const noexcept
 {

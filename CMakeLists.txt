@@ -54,12 +54,10 @@ endfunction()
 include(cmake/FlintCore.cmake)
 
 add_library(FlintDomain STATIC
-    src/Domain/Collections/Query.cpp
     src/Domain/Math/Matrix4x4.cpp
     src/Domain/Math/Vector2.cpp
     src/Domain/Math/Vector3.cpp
     src/Domain/Math/Vector4.cpp
-    src/Domain/UTF16/UTF16.cpp
     src/Domain/UTF8/UTF8Memory.cpp
     src/Domain/UTF8/UTF8Text.cpp
     src/Domain/IO/Path.cpp
@@ -67,7 +65,7 @@ add_library(FlintDomain STATIC
 flint_headers(FlintDomain Domain)
 target_link_libraries(FlintDomain PUBLIC FlintCore)
 
-add_library(FlintRuntime STATIC src/Runtime/SceneData.cpp src/Runtime/WorldTransforms.cpp)
+add_library(FlintRuntime STATIC src/Runtime/WorldDocument.cpp src/Runtime/SceneData.cpp src/Runtime/WorldTransforms.cpp)
 target_link_libraries(FlintRuntime PUBLIC FlintDomain)
 add_library(FlintApplication STATIC src/Application/Editor/SceneSession.cpp src/Application/Editor/ProjectSession.cpp)
 target_sources(FlintApplication PRIVATE src/Application/Editor/Actions.cpp src/Application/Editor/Shortcuts.cpp)
@@ -75,21 +73,15 @@ flint_headers(FlintApplication Application)
 target_link_libraries(FlintApplication PUBLIC FlintRuntime)
 
 add_library(FlintInfrastructure STATIC
-    src/Infrastructure/IO/Timer.cpp
     src/Infrastructure/IO/TextFile.cpp
     src/Infrastructure/IO/ToolAssets.cpp
     src/Infrastructure/IO/Directory.cpp
     src/Infrastructure/IO/ProjectFiles.cpp
-    src/Infrastructure/VM/Stack.cpp
-    src/Infrastructure/VM/VM.cpp
-    src/Infrastructure/VM/VMCompiler.cpp
 )
 flint_headers(FlintCore Infrastructure/Allocator)
-foreach(directory IN ITEMS IO VM)
-    flint_headers(FlintInfrastructure Infrastructure/${directory})
-endforeach()
+flint_headers(FlintInfrastructure Infrastructure/IO)
 target_compile_definitions(FlintInfrastructure PRIVATE FLINT_ASSETS=L"${CMAKE_SOURCE_DIR}/assets")
-target_link_libraries(FlintInfrastructure PUBLIC FlintDomain)
+target_link_libraries(FlintInfrastructure PUBLIC FlintDomain PRIVATE FlintRuntime ole32)
 set_target_properties(FlintCore FlintDomain FlintApplication FlintInfrastructure PROPERTIES FOLDER "Libraries")
 
 add_library(FlintUI STATIC src/Presentation/UI/UI.cpp)
@@ -99,7 +91,8 @@ target_link_libraries(FlintUI PUBLIC FlintDomain)
 set(editor_layout FLINT_LAYOUT=L"${CMAKE_SOURCE_DIR}/assets/editor/Workspace.fview")
 add_library(FlintToolCore STATIC
     src/Presentation/CLI/Batch.cpp
-    src/Presentation/CLI/SceneReport.cpp
+    src/Presentation/Shared/SceneReport.cpp
+    src/Presentation/Shared/Operations.cpp
     src/Presentation/Editor/ComponentCatalog.cpp
     src/Presentation/Editor/Commands.cpp
     src/Presentation/Editor/LayoutParser.cpp
@@ -277,7 +270,13 @@ if(MSVC AND FLINT_COMPACT_TOOLS)
         endif()
     endforeach()
 endif()
-set(apps CLI)
+add_library(MCPProtocol STATIC src/MCP/Server.cpp)
+target_include_directories(MCPProtocol PUBLIC src third_party)
+install(FILES third_party/nlohmann/LICENSE.MIT DESTINATION licenses/nlohmann COMPONENT MCP)
+add_executable(MCP src/Presentation/MCP/Entry.cpp src/Presentation/MCP/Tools.cpp)
+target_link_libraries(MCP PRIVATE MCPProtocol FlintToolCore FlintInfrastructure)
+set_target_properties(MCP PROPERTIES OUTPUT_NAME flint-mcp)
+set(apps CLI MCP)
 if(TARGET Editor)
     list(APPEND apps Editor)
 endif()

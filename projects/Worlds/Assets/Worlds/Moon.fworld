@@ -1,0 +1,13 @@
+format = 1
+id = "d0cbc5d7-95bc-48a7-b6e2-93b38f0cf871"
+name = "Moon"
+
+Physics3D:
+    gravity = [0, -1.62, 0]
+
+Environment:
+    ambient = [0.05, 0.05, 0.08]
+
+Entity "Main Camera":
+    id = "camera"
+    Camera:

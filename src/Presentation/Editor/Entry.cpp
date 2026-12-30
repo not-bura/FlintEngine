@@ -15,7 +15,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show)
     {
         return FlintEngine::Editor::RunViewPreview(instance, show, __wargv[3]);
     }
-    const bool _project = __argc == 2 && FlintStd::wstring_view(__wargv[1]).ends_with(L".flint");
+    const bool _project = __argc == 2 && (FlintStd::wstring_view(__wargv[1]).ends_with(L".flint") ||
+        FlintStd::wstring_view(__wargv[1]).ends_with(L".fworld"));
     if (__argc > 1 && !_project)
     {
         return FlintEngine::Editor::RunBatch(__argc, __wargv);
