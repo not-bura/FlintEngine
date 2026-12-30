@@ -22,7 +22,8 @@ namespace
         return data[0] | (data[1] << 8);
     }
 
-    bool ProcessBlock(std::span<const ui1> data, ui1 codec, ui4 width, ui4 height, ui4* output, ui4 stride)
+    bool ProcessBlock(std::span<const ui1> data, ui1 codec, ui4 width, ui4 height, ui4* output, ui4 stride,
+        bool inspect)
     {
         ui4 _w = width;
         ui4 _h = height;
@@ -52,6 +53,12 @@ namespace
             {
                 return false;
             }
+            if (!output)
+            {
+                return !inspect || std::all_of(data.begin() + _offset, data.end(),
+                    [_count](ui1 index) { return index < _count; });
+            }
+
             const auto* _indices = data.data() + _offset;
             for (ui4 y = 0; y < height; ++y)
             {
@@ -62,10 +69,7 @@ namespace
                     {
                         return false;
                     }
-                    if (output)
-                    {
-                        std::memcpy(output + y * stride + x, data.data() + 1 + 4 * _index, 4);
-                    }
+                    std::memcpy(output + y * stride + x, data.data() + 1 + 4 * _index, 4);
                 }
             }
             return true;
@@ -81,6 +85,13 @@ namespace
         }
         if (!output)
         {
+            return true;
+        }
+        if (codec == Solid && width == stride)
+        {
+            ui4 _color;
+            std::memcpy(&_color, data.data(), sizeof(_color));
+            std::fill_n(output, width * height, _color);
             return true;
         }
         if (_w == stride && _h == height)
@@ -172,8 +183,8 @@ namespace
                     }
 
                     auto* _output = _write ? pixels.data() + y * _w + x : nullptr;
-                    if ((inspect || _write) && !ProcessBlock(file.subspan(_offset, _length), _codec,
-                        std::min(_step, _w - x), std::min(_step, _h - y), _output, _w))
+                    if (!ProcessBlock(file.subspan(_offset, _length), _codec, std::min(_step, _w - x),
+                        std::min(_step, _h - y), _output, _w, inspect))
                     {
                         return {};
                     }

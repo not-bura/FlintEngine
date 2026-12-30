@@ -22,18 +22,19 @@ def block(image):
     w = period(image[:h], 1)
     if h == w == 1:
         return 1, image[0, 0].tobytes()
-    best = (0, image.tobytes())
-    if 4 + 4 * w * h < image.nbytes:
-        best = (2, struct.pack("<HH", w, h) + image[:h, :w].tobytes())
+    repeat_size = 4 + 4 * w * h
+    best_size = min(image.nbytes, repeat_size)
 
     # Bound sorting scratch space and skip high-color blocks early.
-    if width * height <= 1024 * 1024 and width * height + 9 < len(best[1]):
+    if width * height <= 1024 * 1024 and width * height + 9 < best_size:
         pixels = np.ascontiguousarray(image).view("<u4").reshape(-1)
         if np.unique(pixels[:4096]).size <= 256:
             colors, indices = np.unique(pixels, return_inverse=True)
-            if colors.size <= 256 and 1 + colors.nbytes + indices.size < len(best[1]):
+            if colors.size <= 256 and 1 + colors.nbytes + indices.size < best_size:
                 return 3, bytes([colors.size - 1]) + colors.tobytes() + indices.astype("u1").tobytes()
-    return best
+    if repeat_size < image.nbytes:
+        return 2, struct.pack("<HH", w, h) + image[:h, :w].tobytes()
+    return 0, image.tobytes()
 
 
 def encode(image, mips=(), tiled=False):

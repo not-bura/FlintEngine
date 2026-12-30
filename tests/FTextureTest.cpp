@@ -62,7 +62,7 @@ int main()
             return 7;
         }
     }
-    for (const auto i : { 4, 5, 7, 12, 16, 31 })
+    for (const auto i : { 4, 5, 7, 12, 16, 17, 31 })
     {
         const auto _saved = _levels[i];
         _levels[i] = 255;
@@ -71,6 +71,17 @@ int main()
             return 8;
         }
         _levels[i] = _saved;
+    }
+    constexpr std::array<ui1, 30> _edge = {
+        'F', 'T', 'E', 'X', 2, 1, 255, 1, 129, 0, 1, 0,
+        1, 4, 0, 0, 0, 0, 4, 0, 0, 0,
+        1, 2, 3, 4, 5, 6, 7, 8
+    };
+    std::array<ui4, 129> _row{};
+    if (!FTexture::Decode(_edge, _row) || std::memcmp(&_row[127], &_edge[22], 4) ||
+        std::memcmp(&_row[128], &_edge[26], 4))
+    {
+        return 10;
     }
     constexpr std::array<ui1, 17> _old = { 'F', 'T', 'E', 'X', 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 255 };
     return FTexture::Inspect(_old).width || FTexture::Decode(_old, _small) ? 9 : 0;

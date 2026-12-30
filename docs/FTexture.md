@@ -1,60 +1,55 @@
-# FTexture (.ftexture)
+# FTexture（.ftexture）仕様と使い方
 
-FlintCore and the converter support only .ftexture version 2.
-See the [research roadmap](FTextureRoadmap.md) for future experiments.
+FlintCore と変換ツールはバージョン 2 に対応しています。[開発計画](FTextureRoadmap.md)には今後検証する案をまとめています。
 
-```sh
+## PNG からの変換
+
+リポジトリ直下で実行します。出力を省略すると入力と同じ場所に `input.ftexture` を作成します。既存ファイルは上書きしません。
+
+```powershell
 python -m pip install numpy imagecodecs
 python tools/ftexture.py input.png
 python tools/ftexture.py input.png tiled.ftexture --tiled --mip half.png --mip quarter.png
 ```
 
-The first example creates input.ftexture. Existing files are never overwritten.
-Supply 8-bit RGB or RGBA PNGs. RGB gets alpha 255. Transparent RGB is preserved.
-There is no color conversion or profile storage. Supply prefiltered mip images
-in decreasing resolution. Each dimension halves with floor rounding, minimum 1.
-Stop at or before 1 × 1. Tiling can reduce size for locally simple images but
-adds overhead for uniform or noisy images.
+入力は各チャンネル 8 ビットの RGB または RGBA です。RGB には不透明のアルファ値 255 を付け、透明画素の RGB も保持します。色変換は行わず、カラープロファイルや付加情報は保存しません。
 
-## Reader
+- `--mip` には縮小済みの PNG を大きい順に指定します。各辺は直前の半分を切り捨て、最小値を 1 とします。1 × 1 に達する前に止めても構いません。
+- `--tiled` は各レベルを 128 × 128 画素に分割します。領域ごとに色数が異なる画像では容量を減らせる場合があります。単色画像などでは管理表の分だけ大きくなります。
 
-Link FlintCore and include `Domain/FTexture.h`. Pass the complete file as a
-byte span to `FTexture::Inspect(file)`. This validates all levels including
-palette indices. Reject zero width. For level i below mipCount, allocate
-max(1, width >> i) × max(1, height >> i) ui4 elements within your memory budget.
-Call `FTexture::Decode(file, pixels, i)` with disjoint output. The default
-level is zero. Output is tightly packed, top-down RGBA8 in memory order.
-Decode checks table bounds and the selected level. Discard output on failure.
-There is no checksum. File I/O and GPU upload are caller responsibilities.
+## C++ での読み込み
 
-## Version 2 layout
+`FlintCore` をリンクし、`Domain/FTexture.h` をインクルードします。
 
-All multibyte fields are little endian. No padding, arbitrary boxes or trailing bytes.
+1. ファイル全体のバイト列を `FTexture::Inspect(file)` に渡します。全レベルのパレット添字まで検査し、不正な場合は幅 0 を返します。
+2. `0 <= i < mipCount` のレベルを選びます。必要な画素数は `max(1, width >> i) * max(1, height >> i)` です。メモリ予算を確認してから、入力と重ならない領域にその個数の `ui4` を確保します。
+3. `FTexture::Decode(file, pixels, i)` を呼びます。既定はレベル 0 です。全ブロックの方式と長さを検査し、指定レベルだけを復号します。他のレベルのパレット添字は走査しません。失敗時は途中まで書き込まれた出力を破棄してください。
 
-| Offset | Bytes | Meaning |
+出力は左上から行優先で、メモリ上のバイト順は RGBA8 です。行末に余白はありません。チェックサムはなく、構造上正しい画素の破損は検出できません。ファイルの読み込みと GPU 転送は呼び出し側で行います。
+
+## バージョン 2 のバイナリ構造
+
+整数はリトルエンディアンです。固定ヘッダーは 12 バイトで、パディング、任意の拡張領域、末尾の余分なデータは認めません。
+
+| 位置（バイト） | 長さ | 内容 |
 |---|---|---|
-| 0 | 4 | ASCII FTEX |
-| 4 | 1 | Version 2 |
-| 5 | 1 | Bit 0 enables 128 × 128 tiles. Other bits must be zero |
-| 6 | 1 | Codec ID or 255 for indexed data |
-| 7 | 1 | Level count including base |
-| 8 | 2 | Width, 1–16384 |
-| 10 | 2 | Height, 1–16384 |
+| 0 | 4 | 識別子 `FTEX`（ASCII） |
+| 4 | 1 | バージョン 2 |
+| 5 | 1 | ビット 0 がタイル分割の有無。残りは 0 |
+| 6 | 1 | 圧縮方式 ID。管理表を使う場合は 255 |
+| 7 | 1 | 元画像を含むレベル数（1～15、1 × 1 まで） |
+| 8 | 2 | 幅（1～16384） |
+| 10 | 2 | 高さ（1～16384） |
 
-A single untiled level stores its payload immediately after the header.
-With tiling or multiple levels, codec 255 is mandatory. One combined table
-precedes all payloads. Each record holds a one-byte codec and four-byte payload
-length. Records and payloads follow the same order, starting with level zero,
-then row-major tiles within each level. Untiled levels have one record each.
-Edge tiles use their actual clipped dimensions.
+単一レベルで分割しない場合はヘッダーの直後に画素データを置きます。タイル分割または複数レベルを使う場合は ID を 255 とし、全ブロックの管理表、全ブロックのデータの順に並べます。
 
-| ID | Payload |
+管理表は各ブロックにつき方式 ID が 1 バイト、データ長が 4 バイトです。表とデータはともにレベル 0 から順に、各レベル内は左上から行優先で並べます。未分割なら各レベルが 1 ブロックです。右端と下端は実際の画素数だけ格納します。
+
+| ID | ブロックの内容 |
 |---|---|
-| 0 | Raw RGBA8 |
-| 1 | One RGBA8 color filling the block |
-| 2 | Two uint16 pattern dimensions followed by raw RGBA8 pattern pixels, repeated from the top left and clipped |
-| 3 | One byte for color count minus one, RGBA8 palette, then one byte per pixel indexing the palette |
+| 0 | 非圧縮の RGBA8 |
+| 1 | 全体を塗る RGBA8 画素 1 個 |
+| 2 | 模様の幅と高さを各 2 バイトで記録し、模様の RGBA8 を格納。左上から反復し端で切り取る |
+| 3 | 色数から 1 を引いた値を 1 バイトで記録し、RGBA8 パレット、各画素の 1 バイト添字の順に格納 |
 
-The encoder searches exact divisor periods and tries palettes on blocks up to
-one megapixel. A complex image can cost four bytes per pixel plus overhead.
-No JPEG XL performance advantage is assumed.
+変換時は各辺を割り切れる周期を探索します。パレット探索は最大 1,048,576 画素のブロックに限ります。候補のうち小さいものを選びますが、複雑な画像では 1 画素 4 バイトに管理情報が加わります。

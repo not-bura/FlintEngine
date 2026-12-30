@@ -1,144 +1,40 @@
-# FTexture research roadmap
+# FTexture の開発計画
 
-The [implemented v2 layout](FTexture.md) is authoritative. The following research targets include future versions. Incompatible changes require a version bump.
+現在のファイル構造は [バージョン 2 の仕様](FTexture.md) に従います。以下は検証計画です。既存データの解釈が変わる場合はバージョンを上げます。汎用の拡張領域は設けません。
 
-## What counts as a win
+## JPEG XL との比較
 
-The target is a smaller file and faster time to a usable texture at equal or
-better quality **from the same encoded file**. Also track encode cost, decode
-cost, peak memory and feature coverage. Keep every loss visible. A single
-counterexample defeats a claim of universal superiority. A test suite can
-establish a result only for the measured inputs, machines and configurations.
+同じ品質を満たす **同一の出力ファイル** で、容量と読み込み時間を同時に減らすことを目標にします。最小容量と最速の結果を別々のファイルから採用すると、配布時の性能を判断できません。
 
-Use two independent scorecards.
+| 比較対象 | 条件 | 測定項目 |
+|---|---|---|
+| 画像単体 | チャンネル、精度、色の解釈、必要なメタデータ、出力配置を統一。事前確保した CPU メモリへ復号 | ファイル全体の容量、変換時間、復号時間、最大作業メモリ、測定可能なら消費電力と電力量 |
+| エンジン | 同じ領域、ミップ、最終 GPU 形式、描画品質で比較 | 配布・展開後の容量、読み出し量、最初のミップが使えるまでの時間、GPU 転送完了時間、CPU 時間、描画停止時間、一時領域と VRAM の最大使用量 |
 
-1. **Image codec** — single image, same channels, sample precision, color
-   interpretation and metadata. Measure complete bytes, encode time, decode to
-   the same preallocated pixel layout, peak working memory and energy where
-   supported. No GPU or precomputed mip advantage here.
-2. **Engine delivery** — identical requested mip levels, regions, final GPU
-   format, sampler behavior and visual quality. Measure package bytes, installed
-   bytes including caches, bytes read, request to first usable mip, request to
-   full GPU completion, CPU time, render-thread stalls, staging peak and VRAM.
-   Include transcoding, mip generation and upload on either side when required.
-   Allow both sides prebuilt mip chains and caches and charge for them.
+画像単体の評価では GPU 転送や事前生成ミップによる短縮を含めません。エンジン評価では双方に事前生成やキャッシュを認め、保存容量、形式変換、ミップ生成、転送の負担を計上します。最初の表示は JPEG XL の段階的な復号も含め、同じ解像度と品質で比べます。
 
-For each scorecard report per-image ratios FTEX / JXL, per-class geometric
-means, worst cases, total bytes and simultaneous win rate. No weighted score.
-Provisional engineering gate for each class on each target device: at least
-10% smaller and 20% faster geometric means for size and full decode or load,
-with at least 90% simultaneous wins. Require no quality failures. Report any
-regression in encode time, memory, tail latency or feature coverage separately.
-Reserve “wins on every metric” for strict wins on every cost with equal or
-better fidelity and full coverage. Ties and missing results do not qualify.
+分類・端末ごとの暫定目標は、JPEG XL に対する比率の幾何平均で容量 10% 減、復号または全体の読み込み時間 20% 減、両方で勝つ画像が 90% 以上、品質違反ゼロです。画像別の比率、合計容量、最悪値、変換時間やメモリの悪化も公開します。同点、未測定、未対応は勝ちに含めません。測定した範囲を超えて優位性を主張しません。
 
-## Format boundaries
+## 再現条件と品質
 
-- Keep the FTEX magic and version byte. Reject unsupported
-  versions. A newer asset cannot require a legacy reader to reinterpret its bytes.
-- One source asset produces independently selectable builds. **Portable**
-  decodes to CPU pixels. **Native** stores platform-specific GPU blocks, with
-  BC or ASTC as candidates. Select by actual device support during cooking and
-  loading. Provide a portable build for unsupported targets. Count every variant
-  shipped together. GPU block compression is lossy relative to original pixels
-  unless exact reconstruction is verified.
-- Compact single-image layout for small assets. Omit the directory when one
-  payload suffices. Indexed layout for streaming. Little-endian header carries
-  flags, dimensions, sample layout, transfer function, alpha association,
-  semantic usage, mip count and directory location. Include required color
-  profiles explicitly. Use checked 64-bit file offsets and lengths.
-- Group directory entries by mip, coarse to fine. Each gives a logical tile
-  coordinate, codec, byte range, decoded length and checksum. Derive edge
-  extents from mip dimensions. Pack small mips together. Store tile-local
-  predictors and tables so random access needs no preceding tile. Exact duplicate
-  tiles may reference the same payload range with identical descriptors.
-  No reference chains. Test whole mip, 64, 128 and 256 pixel tiles, including
-  index and alignment overhead. Keep the winner per asset.
-- Validate dimensions, mip counts, tile coverage, ranges, overlap, decoded
-  sizes and allocation limits before scheduling. Reject unknown required fields,
-  invalid checksums and truncated streams. Never publish incomplete mip levels.
-  Bound scratch memory and concurrent reads. Test malformed inputs and fuzz
-  the standalone reader before loading untrusted assets.
+- 入力のハッシュ、用途、利用許諾、寸法、評価区分を記録します。UI、文字、ドット絵、反復模様、写真、レンダー画像、ベースカラー、法線、マスク、HDR、階調、ノイズ、奇数寸法、透明境界を含めます。既存の PNG 4 枚は動作確認用です。本評価は分類ごとに独立した画像 30 枚以上を目指し、同じ原画の派生物は調整用と評価用に分散させません。
+- [libjxl](https://github.com/libjxl/libjxl) の版、コンパイラ、最適化、CPU 命令、スレッド数、OS、ストレージ、GPU ドライバーを固定します。双方をネイティブ実装で測り、実行コマンドを残します。圧縮の探索量や復号速度の設定を変え、同じ変換時間での比較と、品質を満たす最小・最速の JPEG XL との比較を分けます。
+- 単一スレッドと固定ワーカー数で測ります。ウォームアップ後に順序を無作為化し、各条件で 50 回以上測定して中央値、95 パーセンタイル、信頼区間を示します。メモリ上、ファイルキャッシュあり、キャッシュなしを分け、確認できない条件は未測定とします。
+- 可逆では透明画素の RGB を含む全サンプルと必須メタデータの一致を検証します。保持できない情報は未対応として記録します。
+- 非可逆では複数の品質水準で同容量時の品質と同品質時の容量を比較します。[libjxl の計測ツール](https://github.com/libjxl/libjxl/blob/main/doc/benchmarking.md)による Butteraugli、明暗背景への合成、法線の角度誤差、マスクの閾値反転を用途別に使います。許容値を先に決め、照明とミップを変えた描画や方式名を伏せた目視評価も行います。
 
-## Encoding decisions
+## 実装の順序
 
-1. Preserve the source and its usage declaration. Separate color, normal,
-   scalar mask, packed material channels and HDR. Generate color mips in
-   linear light with alpha-aware filtering. Renormalize normal vectors.
-   Preserve alpha-test coverage when requested. Keep generated mips out of
-   the single-image comparison.
-2. Establish a lossless RGBA8 baseline. Always try raw and exact repeats,
-   including clipped periods. Try palette indices with bit packing and runs
-   for sparse content. For continuous tones compare reversible channel
-   differences, left/top/gradient prediction, signed residual mapping and
-   contextual entropy coding. Measure fast byte compression and rANS as
-   alternatives. Charge for tables and mode signaling. Verify decoded bytes
-   including RGB beneath zero alpha before accepting a candidate.
-3. Add lossy candidates only after lossless validation. Compare transform
-   residuals with quantization against GPU blocks at matched rendered quality.
-   Keep a lossless fallback for text, IDs and critical masks. Do not silently
-   change channel precision, alpha or color space.
-4. Discard candidates that violate quality, memory or target support. Keep
-   candidates for which no other candidate improves one cost without worsening
-   another. Choose the smallest meeting the target load budget. If none fits,
-   report a budget miss and retain the fastest valid candidate. Recheck the
-   assembled file on hardware. Record cooking time including candidate search.
-   Treat v2 as a separate baseline to catch tiny-image header regressions.
+1. **比較環境を用意する。** 現行版の得意・不得意を再現し、小画像のヘッダー負担も記録します。失敗例ごとに容量や時間を最も消費した処理を特定します。
+2. **可逆圧縮を改善する。** RGB の可逆差分、左・上・勾配予測、符号付き残差の変換、文脈別の符号化を試します。高速なバイト圧縮と rANS を比較し、管理表や復号の負担を含めて効果のない方式は外します。画素の往復試験、破損入力の試験、ファジングを行います。
+3. **部分読み込みを検証する。** ミップ全体と 64・128・256 画素のタイルを比較します。小さいミップの集約、低解像度優先、同一ブロックの共有も候補です。共有時は参照の連鎖を禁止します。位置と長さは 64 ビットで検査し、重複範囲、欠落、破損、過大な割り当てを拒否します。チェックサムの費用も測ります。
+4. **GPU 転送を検証する。** CPU で復号できる形式と、端末に合わせた BC・ASTC 形式を Windows とモバイルで比較します。複数形式を同梱する場合は全容量を計上します。GPU ブロック圧縮は画素一致が確認できない限り非可逆として扱います。
+5. **非可逆圧縮と表現範囲を検証する。** 変換係数の量子化と GPU 形式を描画品質で比較します。文字、識別値、厳密なマスクには可逆方式を残します。高ビット深度、広色域、HDR、アニメーション、レイヤー、追加チャンネル、段階表示、JPEG の完全復元は [JPEG XL の機能](https://jpeg.org/jpegxl/) と個別に照合します。
 
-## Loading contract
+## 変換と読み込みの責務
 
-Keep parsing and CPU reconstruction independent of graphics APIs in FlintCore.
-The I/O layer reads the header and required directory ranges, then coalesces
-adjacent requests. The renderer supplies format support, row pitch, staging
-alignment and a memory budget. Decode directly into caller-owned staging rows
-where possible. Native payloads skip pixel reconstruction but still require
-transfer and synchronization. Expose a mip only after its GPU fence completes.
-Cancel stale reads and release staging storage after the last dependent fence.
-Integrate one backend first, then repeat tests on each supported backend.
+原画像と用途を保持します。ミップの自動生成を導入する場合、色は線形光でアルファを考慮して縮小し、法線は再正規化します。必要に応じてアルファテストを通過する面積を保ちます。精度や色空間を暗黙に変えません。
 
-## Reproducible evaluation
+将来の変換器では品質・メモリ・端末条件を満たす候補から、読み込み時間の予算内で最小のものを選びます。予算を超える場合はその旨を記録して最速の有効候補を残します。探索時間も変換コストに含め、完成ファイルを実機で再測定します。
 
-- Freeze a manifest with source hashes, usage, licensing, splits and sizes.
-  Include UI and fonts, pixel art, repeating patterns, photos, rendered scenes,
-  base color, normal maps, masks, HDR, gradients, noise, odd dimensions and
-  transparent edges. Include the four repository PNGs as smoke tests. Aim for
-  at least 30 independent held-out assets per class. Keep crops and derivatives
-  of a source in one split. Tune on development data only.
-- Pin a release of [libjxl](https://github.com/libjxl/libjxl), compiler,
-  optimization, CPU features, thread counts, OS, storage and GPU driver.
-  Use native harnesses for both. Sweep encoder effort and decoding-speed
-  settings, publish commands and retain the size/speed frontier. Compare at
-  matched encode budgets and separately against the smallest and fastest
-  qualifying JXL files. Mark incomparable points explicitly.
-- Lossless requires exact sample and metadata round trips. For lossy tests
-  compare quality at equal bytes and bytes at equal quality over several
-  operating points. Use the [libjxl benchmark tools](https://github.com/libjxl/libjxl/blob/main/doc/benchmarking.md)
-  for perceptual metrics such as Butteraugli on color images. Check alpha
-  composites over light and dark backgrounds, angular error for normals,
-  per-channel error and threshold flips for masks, and rendered comparisons
-  across lighting and mip transitions. Define tolerances per usage before
-  opening the held-out set. Include blinded visual review.
-- Run single-thread and fixed worker-pool tests. Warm up, interleave formats
-  in randomized order and collect at least 50 timed trials per condition.
-  Report median, p95 and confidence intervals. Flag inconclusive differences.
-  Separate warm memory, warm filesystem and verified cold storage. Label
-  unavailable cold-cache measurements. Include progressive JXL decoding for
-  first-visible comparisons at matched resolution and quality.
-
-## Milestones and stop conditions
-
-1. Build the native comparison harness and corpus manifest. Reproduce v2
-   strengths and losses before attributing speedups to new codecs.
-2. Prototype portable lossless modes and measure per-class failures. Drop
-   modes whose gains disappear after header or decode costs. Freeze the
-   portable subset only after independent round-trip and corruption tests.
-3. Compare indexed streaming and native builds on Windows and mobile hardware.
-   Keep GPU delivery claims separate from image codec results.
-4. Add lossy coding, high bit depth, wide gamut and HDR. Track animation,
-   layers, extra channels, progressive display and exact JPEG reconstruction
-   against the [JPEG XL feature set](https://jpeg.org/jpegxl/). Mark missing
-   capabilities as gaps. Require separate conformance tests for each.
-
-When a class fails, publish the failing examples and investigate the dominant
-cost before adding another mode. Keep experimental versions out of shipped
-assets until their reader, writer and compatibility tests agree.
+FlintCore は構造解析と CPU 復号を担当します。I/O 層は隣接する読み出しをまとめ、描画側は対応形式、行間隔、配置制約、メモリ予算を渡します。可能なら転送用領域へ直接復号します。同時読み出し数を制限し、不要な要求は取り消します。GPU の完了通知後にミップを公開し、最後の転送が終わってから一時領域を解放します。

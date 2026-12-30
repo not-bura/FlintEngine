@@ -5,6 +5,8 @@ Windows の通常構成は編集用の `editor.exe` と自動化用の `cli.exe`
 
 [ブランチ運用とリリース手順](docs/Branching.md)
 
+[FTexture の変換方法とファイル仕様](docs/FTexture.md)
+
 ## Windows クイックスタート
 
 Visual Studio 2026 の C++ デスクトップ開発と CMake ツールを導入し、リポジトリ直下で実行します。既定の Editor は Vulkan SDK を使用します。実行には Vulkan 1.3 と Dynamic Rendering に対応した GPU とドライバーが必要です。CLI 単独のビルドには Vulkan SDK は不要です。
@@ -937,6 +939,17 @@ _pipeline.SetOpaquePass([_mesh](Renderer3D& draw)
 
 Matrix4x4 は列優先の 4×4 行列で、モデル座標をカメラ座標に変換します。+Y が上、+Z が前です。
 draw.camera の垂直視野角はラジアンで、既定値は約 60 度、近面は 0.1、遠面は 1000 です。
+
+## FTexture への変換
+
+8 ビットの RGB・RGBA PNG を、画素値を保ったまま `.ftexture` に変換できます。リポジトリ直下で次のコマンドを実行すると、入力と同じ場所に `input.ftexture` を作成します。
+
+```powershell
+python -m pip install numpy imagecodecs
+python tools/ftexture.py input.png
+```
+
+単色や繰り返し模様に向いています。写真などは非圧縮で格納され、元の PNG より大きくなる場合があります。現在は FlintCore での CPU 復号まで対応しています。[タイル分割・ミップ指定と C++ の読み込み手順](docs/FTexture.md)も参照してください。
 
 ## 3D マテリアルとテクスチャ
 
