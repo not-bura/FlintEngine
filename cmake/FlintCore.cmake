@@ -1,5 +1,6 @@
 set(flint_core_src "${CMAKE_CURRENT_LIST_DIR}/../src")
 add_library(FlintCore STATIC
+    "${flint_core_src}/Domain/FTexture.cpp"
     "${flint_core_src}/Domain/Std/Streams.cpp"
     "${flint_core_src}/Domain/Std/Text.cpp"
     "${flint_core_src}/Domain/UTF8/UTF8String.cpp"
