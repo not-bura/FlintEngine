@@ -19,7 +19,7 @@ namespace FlintEngine
             const auto _proc = wglGetProcAddress(name);
             if (!_proc || reinterpret_cast<uintptr_t>(_proc) <= 3 || reinterpret_cast<intptr_t>(_proc) == -1)
             {
-                throw FlintStd::runtime_error((FlintStd::string("OpenGL 4.5 required: ") + name).c_str());
+                throw FlintStd::runtime_error((UTF8String("OpenGL 4.5 required: ") + name).c_str());
             }
             return reinterpret_cast<Function*>(_proc);
         }
@@ -28,7 +28,7 @@ namespace FlintEngine
         {
             HWND window;
             HDC dc;
-            HGLRC context{};
+            HGLRC context = nullptr;
 
             explicit Surface(HWND handle)
                 : window(handle)
@@ -120,13 +120,13 @@ namespace FlintEngine
         class OpenGLPlayer
         {
             Surface m_surface;
-            GLuint m_flat{}, m_mesh{};
+            GLuint m_flat = 0, m_mesh = 0;
             void (*m_use)(GLuint){};
             void (*m_data)(GLenum, ptrdiff_t, const void*, GLenum){};
             void (*m_attribute)(GLuint, GLint, GLenum, GLboolean, GLsizei, const void*){};
-            static constexpr GLenum ArrayBuffer = 0x8892;
-            static constexpr GLenum UniformBuffer = 0x8A11;
-            static constexpr GLenum StreamDraw = 0x88E0;
+            static constexpr GLenum ARRAY_BUFFER = 0x8892;
+            static constexpr GLenum UNIFORM_BUFFER = 0x8A11;
+            static constexpr GLenum STREAM_DRAW = 0x88E0;
 
             void Draw(GLuint program, const PlayerBatch& batch)
             {
@@ -135,8 +135,8 @@ namespace FlintEngine
                     return;
                 }
                 m_use(program);
-                m_data(UniformBuffer, sizeof(batch.parameters), batch.parameters.data(), StreamDraw);
-                m_data(ArrayBuffer, batch.vertices.size() * sizeof(BatchVertex), batch.vertices.data(), StreamDraw);
+                m_data(UNIFORM_BUFFER, sizeof(batch.parameters), batch.parameters.data(), STREAM_DRAW);
+                m_data(ARRAY_BUFFER, batch.vertices.size() * sizeof(BatchVertex), batch.vertices.data(), STREAM_DRAW);
                 m_attribute(0, program == m_flat ? 2 : 3, GL_FLOAT, GL_FALSE, sizeof(BatchVertex), nullptr);
                 glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(batch.vertices.size()));
             }
@@ -155,8 +155,8 @@ namespace FlintEngine
                 Load<void(GLsizei, GLuint*)>("glGenVertexArrays")(1, &_vao);
                 Load<void(GLuint)>("glBindVertexArray")(_vao);
                 Load<void(GLsizei, GLuint*)>("glGenBuffers")(2, _buffers);
-                Load<void(GLenum, GLuint)>("glBindBuffer")(ArrayBuffer, _buffers[0]);
-                Load<void(GLenum, GLuint, GLuint)>("glBindBufferBase")(UniformBuffer, 0, _buffers[1]);
+                Load<void(GLenum, GLuint)>("glBindBuffer")(ARRAY_BUFFER, _buffers[0]);
+                Load<void(GLenum, GLuint, GLuint)>("glBindBufferBase")(UNIFORM_BUFFER, 0, _buffers[1]);
                 const auto _enable = Load<void(GLuint)>("glEnableVertexAttribArray");
                 _enable(0);
                 _enable(1);

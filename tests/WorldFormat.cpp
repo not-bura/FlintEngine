@@ -1,4 +1,4 @@
-#include "Runtime/WorldDocument.h"
+#include "Application/Scene/WorldDocument.h"
 #include "Application/Editor/SceneSession.h"
 #include "Infrastructure/IO/ProjectFiles.h"
 #include "Infrastructure/IO/TextFile.h"
@@ -22,7 +22,7 @@ namespace
         try
         {
             Editor::SceneSession::Restore(
-                UTF8Text(FlintStd::string("format = 1\nid = \"w\"\nname = \"Example\"\n") + input));
+                UTF8Text(UTF8String("format = 1\nid = \"w\"\nname = \"Example\"\n") + input));
         }
         catch (const std::runtime_error&)
         {
@@ -81,9 +81,9 @@ Environment:
     _session.Duplicate();
     _session.Undo();
     const auto _saved = _session.Snapshot();
-    Check(_saved.View().find("points = 90") != FlintStd::string_view::npos);
-    Check(_saved.View().find("Sound \"B\"") != FlintStd::string_view::npos);
-    Check(_saved.View().find("component(\"p\", 1)") != FlintStd::string_view::npos);
+    Check(_saved.View().find("points = 90") != UTF8StringView::NPOS);
+    Check(_saved.View().find("Sound \"B\"") != UTF8StringView::NPOS);
+    Check(_saved.View().find("component(\"p\", 1)") != UTF8StringView::NPOS);
     Check(Editor::SceneSession::Restore(_saved).Snapshot() == _saved);
     Reject("Bad:\n  x = 1");
     Reject("Bad:\n    x = 1\n    x = 2");

@@ -1,4 +1,5 @@
 #pragma once
+#include "Domain/IO/Path.h"
 
 #include "Domain/Std/Filesystem.h"
 
@@ -8,5 +9,5 @@
 namespace FlintEngine
 {
     using ObjMesh = MeshData;
-    ObjMesh LoadObj(const FlintStd::filesystem::path& path);
+    ObjMesh LoadObj(const Path& path);
 }

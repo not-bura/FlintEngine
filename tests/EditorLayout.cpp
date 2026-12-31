@@ -70,7 +70,7 @@ int main()
     FlintEngine::Editor::SceneSession _session;
     FlintEngine::Editor::Workspace _editor(_source, _session);
     auto& _workspace = _editor.tree;
-    const auto _find = [&](FlintStd::string_view name)
+    const auto _find = [&](FlintEngine::UTF8StringView name)
     {
         for (ui4 i = 0; i < _source->elements.size(); ++i)
         {
@@ -83,7 +83,7 @@ int main()
         }
         throw FlintStd::runtime_error("Missing workspace element");
     };
-    const auto _bounds = [&](FlintStd::string_view name) { return _workspace.Bounds(_find(name).index); };
+    const auto _bounds = [&](FlintEngine::UTF8StringView name) { return _workspace.Bounds(_find(name).index); };
     _editor.Arrange({ 0, 0, 1280, 800 });
     if (!_bounds("grid").height || _bounds("game").height || _bounds("console").height ||
         _bounds("inspector").height <= _bounds("hierarchy").height)

@@ -41,18 +41,18 @@ namespace FlintEngine
 
 namespace FlintStd
 {
-    istream& getline(istream& input, string& value);
-    inline auto quoted(string_view value)
+    istream& getline(istream& input, FlintEngine::UTF8String& value);
+    inline auto quoted(FlintEngine::UTF8StringView value)
     {
         return std::quoted(std::string_view(value.data(), value.size()));
     }
 
     struct QuotedString
     {
-        string& value;
+        FlintEngine::UTF8String& value;
     };
 
-    QuotedString quoted(string& value);
+    QuotedString quoted(FlintEngine::UTF8String& value);
     ostream& operator<<(ostream& output, QuotedString field);
     istream& operator>>(istream& input, QuotedString field);
 }

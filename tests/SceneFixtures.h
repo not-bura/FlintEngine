@@ -8,7 +8,7 @@
 
 namespace FlintEngine::Samples
 {
-    inline constexpr FlintEngine::Array<FlintStd::string_view, 9> SampleComponents{
+    inline constexpr FlintEngine::Array<FlintEngine::UTF8StringView, 9> SAMPLE_COMPONENTS{
         "Script Shapes2D", "Script Cube",      "Script Mixed",      "Script Terrain", "Script City",
         "Script Cornell",  "Script StudioPBR", "Script StudioToon", "Script Android"
     };

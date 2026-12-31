@@ -47,7 +47,7 @@ namespace FlintEngine
             constexpr bool operator==(const Iterator&) const noexcept = default;
         };
 
-        static constexpr ::size npos = static_cast<::size>(-1);
+        static constexpr ::size NPOS = static_cast<::size>(-1);
         constexpr UTF8StringView() noexcept = default;
         constexpr UTF8StringView(const char* source, ::size length) noexcept
             : m_pointer(source)
@@ -101,7 +101,7 @@ namespace FlintEngine
             m_length -= count;
         }
 
-        constexpr UTF8StringView substr(::size offset, ::size count = npos) const;
+        constexpr UTF8StringView substr(::size offset, ::size count = NPOS) const;
 
         constexpr int Compare(UTF8StringView other) const noexcept;
 

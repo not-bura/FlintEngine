@@ -22,7 +22,7 @@ namespace FlintEngine::UI
 
     struct Index
     {
-        ui4 value = ~ui4{};
+        ui4 value = ~ui4(0);
         bool operator==(const Index&) const = default;
     };
 
@@ -84,8 +84,8 @@ namespace FlintEngine::UI
         FlintEngine::List<Property> properties;
         FlintEngine::List<Shadow> shadows;
 
-        StringId AddString(FlintStd::string text);
-        FlintStd::string_view Get(StringId id) const;
+        StringId AddString(UTF8String text);
+        UTF8StringView Get(StringId id) const;
     };
 
     struct Style
@@ -177,7 +177,7 @@ namespace FlintEngine::UI
     private:
         struct Layout
         {
-            Rect bounds{};
+            Rect bounds{ 0, 0, 0, 0 };
             si4 free = 0, flexible = 0, offset = 0;
         };
 
@@ -187,7 +187,7 @@ namespace FlintEngine::UI
         FlintEngine::List<Corner> m_corners;
         FlintEngine::List<DropShadow> m_shadows;
         si4 Radius(size index) const;
-        FlintStd::map<FlintStd::string_view, Index, FlintStd::less<>> m_ids;
+        FlintStd::map<UTF8StringView, Index, FlintStd::less<>> m_ids;
         FlintEngine::List<bool> m_templates;
         FlintEngine::List<Layout> m_layouts;
         void ArrangeRange(Rect bounds, size first, size end);
@@ -201,8 +201,8 @@ namespace FlintEngine::UI
         ElementHandle Handle(Index index) const;
         State* Resolve(ElementHandle handle);
         Rect Bounds(Index index) const;
-        Rect BoundsOf(FlintStd::string_view id) const;
-        PaintStyle StyleOf(FlintStd::string_view id) const;
+        Rect BoundsOf(UTF8StringView id) const;
+        PaintStyle StyleOf(UTF8StringView id) const;
         void Arrange(Rect bounds);
 
         template<class PlaceChildren>

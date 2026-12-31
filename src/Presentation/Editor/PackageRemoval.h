@@ -11,7 +11,7 @@ namespace FlintEngine::Editor
     {
         HWND owner = nullptr;
         PackageStore::File root;
-        FlintStd::string id, version;
+        UTF8String id, version;
         bool confirm = false;
 
         struct Layout
@@ -22,6 +22,6 @@ namespace FlintEngine::Editor
         static Layout Arrange(UI::Rect area);
         void Emit(UI::DrawCommandBuffer& buffer, UI::Rect area) const;
         void Handle(PackageStore& store, UI::Rect area, UINT message, WPARAM key, si4 x, si4 y,
-                    FlintStd::string& status);
+                    UTF8String& status);
     };
 }

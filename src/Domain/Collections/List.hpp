@@ -13,8 +13,10 @@
 
 namespace FlintEngine
 {
-    template <class T, class A = OSAllocator> class List
+    template <class T, class A = OSAllocator>
+    class List
     {
+    private:
         using Traits = AllocatorTraits<A>;
 #ifdef _MSC_VER
         [[msvc::no_unique_address]]
@@ -22,7 +24,7 @@ namespace FlintEngine
         [[no_unique_address]]
 #endif
         Traits m_allocator;
-        T* m_data = nullptr;
+        T* m_buffer = nullptr;
         ::size m_size = 0;
         ::size m_capacity = 0;
 
@@ -51,6 +53,7 @@ namespace FlintEngine
     public:
         using value_type = T;
         List() noexcept = default;
+
         explicit List(Traits allocator) noexcept
             : m_allocator(allocator)
         {
@@ -60,6 +63,7 @@ namespace FlintEngine
         {
             reserve(capacity);
         }
+
         static List WithSize(::size count, Traits allocator = {})
         {
             List _result(allocator);
@@ -70,14 +74,16 @@ namespace FlintEngine
         {
             return List(allocator);
         }
+
         T* Pointer() noexcept
         {
-            return data();
+            return m_buffer;
         }
         const T* Pointer() const noexcept
         {
-            return data();
+            return m_buffer;
         }
+
         ::size Count() const noexcept
         {
             return size();
@@ -86,6 +92,7 @@ namespace FlintEngine
         {
             return capacity();
         }
+
         void Add(const T& value)
         {
             push_back(value);
@@ -99,7 +106,7 @@ namespace FlintEngine
             : List(allocator)
         {
             reserve(count);
-            std::uninitialized_fill_n(m_data, count, value);
+            std::uninitialized_fill_n(m_buffer, count, value);
             m_size = count;
         }
         template <std::input_iterator I>
@@ -121,65 +128,72 @@ namespace FlintEngine
         {
             swap(other);
         }
-        List& operator=(const List& other)
+
+        List& operator = (const List& other)
         {
             if (this != &other)
             {
-                List(other.begin(), other.end(), m_allocator).swap(*this);
+                List(other.begin(), other.end(), m_allocator)
+                    .swap(*this);
             }
             return *this;
         }
-        List& operator=(List&& other) noexcept
+        List& operator = (List&& other) noexcept
         {
             List(std::move(other)).swap(*this);
             return *this;
         }
-        List& operator=(std::initializer_list<T> values)
+        List& operator = (std::initializer_list<T> values)
         {
             List other(values.begin(), values.end(), m_allocator);
             swap(other);
             return *this;
         }
+
         ~List()
         {
             clear();
-            if (m_data)
+            if (m_buffer)
             {
-                m_allocator.Free(m_data, m_capacity * sizeof(T), alignof(T));
+                m_allocator.Free(m_buffer, m_capacity * sizeof(T), alignof(T));
             }
         }
 
         void swap(List& other) noexcept
         {
             std::swap(m_allocator, other.m_allocator);
-            std::swap(m_data, other.m_data);
+            std::swap(m_buffer, other.m_buffer);
             std::swap(m_size, other.m_size);
             std::swap(m_capacity, other.m_capacity);
         }
+
         T* data() noexcept
         {
-            return m_data;
+            return m_buffer;
         }
         const T* data() const noexcept
         {
-            return m_data;
+            return m_buffer;
         }
+
         T* begin() noexcept
         {
-            return m_data;
+            return m_buffer;
         }
         const T* begin() const noexcept
         {
-            return m_data;
+            return m_buffer;
         }
+
         T* end() noexcept
         {
-            return m_data + m_size;
+            return m_buffer + m_size;
         }
         const T* end() const noexcept
         {
-            return m_data + m_size;
+            return m_buffer + m_size;
         }
+
         auto rbegin() const noexcept
         {
             return std::make_reverse_iterator(end());
@@ -188,6 +202,7 @@ namespace FlintEngine
         {
             return std::make_reverse_iterator(begin());
         }
+
         ::size size() const noexcept
         {
             return m_size;
@@ -200,13 +215,13 @@ namespace FlintEngine
         {
             return !m_size;
         }
-        T& operator[](::size index) noexcept
+        T& operator [] (::size index) noexcept
         {
-            return m_data[index];
+            return m_buffer[index];
         }
-        const T& operator[](::size index) const noexcept
+        const T& operator [] (::size index) const noexcept
         {
-            return m_data[index];
+            return m_buffer[index];
         }
         const T& at(::size index) const
         {
@@ -214,41 +229,44 @@ namespace FlintEngine
             {
                 throw std::out_of_range("List index");
             }
-            return m_data[index];
+            return m_buffer[index];
         }
         T& at(::size index)
         {
             return const_cast<T&>(std::as_const(*this).at(index));
         }
+
         T& front() noexcept
         {
-            return *m_data;
+            return *m_buffer;
         }
         const T& front() const noexcept
         {
-            return *m_data;
+            return *m_buffer;
         }
+
         T& back() noexcept
         {
-            return m_data[m_size - 1];
+            return m_buffer[m_size - 1];
         }
         const T& back() const noexcept
         {
-            return m_data[m_size - 1];
+            return m_buffer[m_size - 1];
         }
-        bool operator==(const List& other) const
+
+        bool operator == (const List& other) const
         {
             return size() == other.size() && std::equal(begin(), end(), other.begin());
         }
 
         void clear() noexcept
         {
-            std::destroy_n(m_data, m_size);
+            std::destroy_n(m_buffer, m_size);
             m_size = 0;
         }
         void pop_back() noexcept
         {
-            std::destroy_at(m_data + --m_size);
+            std::destroy_at(m_buffer + --m_size);
         }
         void reserve(::size count)
         {
@@ -261,8 +279,8 @@ namespace FlintEngine
                 throw std::length_error("List capacity");
             }
             List _next(m_allocator);
-            _next.m_data = static_cast<T*>(m_allocator.Allocate(count * sizeof(T), alignof(T)));
-            if (!_next.m_data)
+            _next.m_buffer = static_cast<T*>(m_allocator.Allocate(count * sizeof(T), alignof(T)));
+            if (!_next.m_buffer)
             {
                 throw std::bad_alloc();
             }
@@ -270,6 +288,7 @@ namespace FlintEngine
             Relocate(_next);
             swap(_next);
         }
+
         void resize(::size count)
         {
             if (count < m_size)
@@ -286,6 +305,7 @@ namespace FlintEngine
             }
             m_size = count;
         }
+
         void assign(::size count, const T& value)
         {
             if (count > m_capacity)
@@ -293,7 +313,9 @@ namespace FlintEngine
                 List(count, value, m_allocator).swap(*this);
                 return;
             }
-            std::fill_n(m_data, (std::min)(m_size, count), value);
+
+            std::fill_n(m_buffer, (std::min)(m_size, count), value);
+
             if (count > m_size)
             {
                 std::uninitialized_fill_n(end(), count - m_size, value);
@@ -302,10 +324,12 @@ namespace FlintEngine
             {
                 std::destroy(begin() + count, end());
             }
+
             m_size = count;
         }
 
-        template <class... Args> T& emplace_back(Args&&... args)
+        template <class... Args>
+        T& emplace_back(Args&&... args)
         {
             if (m_size == m_capacity)
             {
@@ -322,6 +346,7 @@ namespace FlintEngine
             ++m_size;
             return back();
         }
+
         void push_back(const T& value)
         {
             emplace_back(value);
@@ -345,6 +370,7 @@ namespace FlintEngine
         {
             return erase(pos, pos + 1);
         }
+
         T* insert(T* pos, T value)
         {
             const auto _offset = pos - begin();
@@ -352,7 +378,8 @@ namespace FlintEngine
             std::rotate(begin() + _offset, end() - 1, end());
             return begin() + _offset;
         }
-        template <std::input_iterator I> T* insert(T* pos, I first, I last)
+        template <std::input_iterator I>
+        T* insert(T* pos, I first, I last)
         {
             const auto _offset = pos - begin();
             const auto _old = size();
@@ -368,10 +395,12 @@ namespace FlintEngine
             {
                 emplace_back(*first);
             }
+
             if (static_cast<::size>(_offset) != _old)
             {
                 std::rotate(begin() + _offset, begin() + _old, end());
             }
+
             return begin() + _offset;
         }
         T* insert(T* pos, std::initializer_list<T> values)
@@ -379,20 +408,26 @@ namespace FlintEngine
             return insert(pos, values.begin(), values.end());
         }
     };
-
 }
 
 namespace FlintStd
 {
-    template <class T, class A, class Predicate> ::size erase_if(FlintEngine::List<T, A>& values, Predicate predicate)
+    template <class T, class A, class Predicate>
+    ::size erase_if(FlintEngine::List<T, A>& values, Predicate predicate)
     {
         auto* _first = std::remove_if(values.begin(), values.end(), predicate);
         const auto _count = values.end() - _first;
         values.erase(_first, values.end());
         return _count;
     }
-    template <class T, class A, class U> ::size erase(FlintEngine::List<T, A>& values, const U& value)
+
+    template <class T, class A, class U>
+    ::size erase(FlintEngine::List<T, A>& values, const U& value)
     {
-        return erase_if(values, [&](const T& item) { return item == value; });
+        return erase_if(values, [&](const T& item)
+            {
+                return item == value;
+            }
+        );
     }
 }

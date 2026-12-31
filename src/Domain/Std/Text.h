@@ -14,19 +14,17 @@ namespace FlintStd
     using std::printf;
     using std::snprintf;
     using std::stoi;
-    using string = FlintEngine::UTF8String;
-    using string_view = FlintEngine::UTF8StringView;
     using std::strtof;
 
-    std::string NativeString(string_view text);
+    std::string NativeString(FlintEngine::UTF8StringView text);
 
-    string FromNativeString(const std::string& text);
+    FlintEngine::UTF8String FromNativeString(const std::string& text);
 
-    template <std::integral T> string to_string(T value)
+    template <std::integral T> FlintEngine::UTF8String to_string(T value)
     {
         char _buffer[32];
         const auto _end = std::to_chars(_buffer, _buffer + sizeof(_buffer), value).ptr;
-        return string(_buffer, static_cast<::size>(_end - _buffer));
+        return FlintEngine::UTF8String(_buffer, static_cast<::size>(_end - _buffer));
     }
     using std::to_wstring;
     using std::u8string;

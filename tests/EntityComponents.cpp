@@ -2,7 +2,7 @@
 #include "Domain/Std/Math.h"
 
 #include "Application/Editor/SceneSession.h"
-#include "Runtime/WorldTransforms.h"
+#include "Domain/Scene/WorldTransforms.h"
 #include <cmath>
 #include <stdexcept>
 

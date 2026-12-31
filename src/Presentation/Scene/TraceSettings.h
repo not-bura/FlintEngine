@@ -1,4 +1,5 @@
 #pragma once
+#include "Domain/IO/Path.h"
 
 #include "Domain/Std/Containers.h"
 #include "Domain/Std/Filesystem.h"
@@ -13,11 +14,11 @@ namespace FlintEngine::Presentation
 {
     struct TraceSettings
     {
-        Camera3D camera{};
-        FlintEngine::Array<sf4, 14> parameters{};
+        Camera3D camera{ 0.f, 0.f, 0.f, 0.f, 0.f, 1.04719755f };
+        FlintEngine::Array<sf4, 14> parameters = decltype(parameters)::Filled(0.f);
         ui4 sampleLimit = 1;
         FlintStd::shared_ptr<const FlintEngine::List<ui4>> kernel;
-        void Load(const FlintStd::filesystem::path& path);
+        void Load(const Path& path);
         TraceScene Dispatch() const;
         bool IsValid() const noexcept
         {

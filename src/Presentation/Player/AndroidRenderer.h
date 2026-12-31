@@ -7,7 +7,7 @@
 #include "Presentation/Scene/SceneView.h"
 #include "Infrastructure/GL/Camera3D.h"
 #include "Infrastructure/GL/Primitives.h"
-#include "Runtime/Scene2D.h"
+#include "Presentation/Scene/Scene2D.h"
 #include <EGL/egl.h>
 #include <GLES3/gl3.h>
 #include <android/native_window.h>
@@ -20,18 +20,18 @@ namespace FlintEngine::Presentation
         EGLDisplay m_display = EGL_NO_DISPLAY;
         EGLContext m_context = EGL_NO_CONTEXT;
         EGLSurface m_surface = EGL_NO_SURFACE;
-        GLuint m_program{}, m_flat{};
-        GLint m_model{}, m_projection{}, m_tint{}, m_flatModel{}, m_scale{};
+        GLuint m_program = 0, m_flat = 0;
+        GLint m_model = 0, m_projection = 0, m_tint = 0, m_flatModel = 0, m_scale = 0;
         struct Mesh
         {
-            GLuint buffer{};
-            GLsizei count{};
+            GLuint buffer = 0;
+            GLsizei count = 0;
         };
         Mesh m_cube, m_floor, m_rect, m_triangle, m_circle, m_terrain;
-        GLuint m_grid{};
-        GLsizei m_instances{};
-        FlintEngine::Array<Mesh, 3> m_solids{};
-        FlintEngine::Array<Vector3, 6> m_faces{};
+        GLuint m_grid = 0;
+        GLsizei m_instances = 0;
+        FlintEngine::Array<Mesh, 3> m_solids = decltype(m_solids)::Filled(Mesh{ 0, 0 });
+        FlintEngine::Array<Vector3, 6> m_faces = decltype(m_faces)::Filled(Vector3(0.f, 0.f, 0.f));
         sf4 m_gray = 0.55f;
 
         static GLuint Shader(GLenum type, const char* source)
@@ -120,10 +120,10 @@ namespace FlintEngine::Presentation
             const auto _face = program.BindContext("FaceColor");
             m_gray = program.Value("FloorIntensity", 0.55f);
             FlintEngine::List<Vector3> _cube;
-            constexpr ui4 _corners[]{ 0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5,
+            constexpr ui4 CORNERS[]{ 0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5,
                                      0, 2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3,
                                      2, 3, 7, 2, 7, 6, 0, 4, 5, 0, 5, 1 };
-            for (auto i : _corners)
+            for (auto i : CORNERS)
             {
                 _cube.emplace_back(i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1);
             }
@@ -259,18 +259,18 @@ namespace FlintEngine::Presentation
                 if (scene.Objects()[i].Has("Camera"))
                 {
                     const auto _pose = scene.Pose(i);
-                    constexpr auto _rad = FlintStd::numbers::pi_v<float> / 180;
+                    constexpr auto RAD = FlintStd::numbers::pi_v<float> / 180;
                     _camera = { _pose.position.X, _pose.position.Y, _pose.position.Z,
-                                _pose.rotation.Y * _rad, _pose.rotation.X * _rad };
+                                _pose.rotation.Y * RAD, _pose.rotation.X * RAD };
                     break;
                 }
             }
             // NOTE: Flint cameras look along positive Z. GLES clips Z between -W and W.
             const auto _f = 1.f / FlintStd::tan(_camera.verticalFov * 0.5f);
-            constexpr float _near = 0.1f, _far = 1000.f;
+            constexpr float NEAR_PLANE = 0.1f, FAR_PLANE = 1000.f;
             const Matrix4x4 _perspective{ { _f * _height / _width, 0, 0, 0, 0, _f, 0, 0,
-                                           0, 0, (_far + _near) / (_far - _near), 1,
-                                           0, 0, -2 * _far * _near / (_far - _near), 0 } };
+                                           0, 0, (FAR_PLANE + NEAR_PLANE) / (FAR_PLANE - NEAR_PLANE), 1,
+                                           0, 0, -2 * FAR_PLANE * NEAR_PLANE / (FAR_PLANE - NEAR_PLANE), 0 } };
             glEnable(GL_DEPTH_TEST);
             glUseProgram(m_program);
             glUniformMatrix4fv(m_projection, 1, GL_FALSE, _perspective.values);

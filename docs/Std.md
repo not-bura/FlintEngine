@@ -2,15 +2,15 @@
 
 初回移行で src、tests、tools の177ファイルを対象に145種類、計2,678件を移行した。うち Query.cpp の2件はコメント内の例。名前空間は先頭の名前で集計し、別名経由の呼び出しは含めない。
 
-利用側は必要な Domain/Std/*.h を直接 include し、FlintStd から参照する。Array、span、List、string、string_view は独自実装を使う。独自実装に移す際は、対象の宣言を置き換え、利用中のメンバーと外部 API 境界の互換性を確認する。
+エンジンの型は Array、List、Span、UTF8String、UTF8StringView、Path を直接使う。標準ライブラリとの変換や共通関数には Domain/Std の該当ヘッダーを使う。ファイル操作の境界では Path::FromNative と Native() で変換する。
 
 ## 共通実装のリンク
 
-文字列、標準ライブラリとの変換、アロケーターの実装は [FlintCore](../cmake/FlintCore.cmake) にまとめる。FlintDomain と FlintScript はこの依存を利用側に伝える。単独のツールやプラットフォーム別のビルドで直接使う場合は FlintCore をリンクする。宣言は .h、通常の実装は .cpp に置く。テンプレートや定数式で利用側に公開する必要がある定義を分ける場合は、.h の末尾で対応する .hpp を読み込む。
+パス、文字列、標準ライブラリとの変換、アロケーターの実装は [FlintCore](../cmake/FlintCore.cmake) にまとめる。FlintDomain と FlintScript はこの依存を利用側に伝える。単独のツールやプラットフォーム別のビルドで直接使う場合は FlintCore をリンクする。宣言は .h、通常の実装は .cpp に置く。テンプレートや定数式で利用側に公開する必要がある定義を分ける場合は、.h の末尾で対応する .hpp を読み込む。
 
 ## 文字列の独自実装
 
-[Text.h](../src/Domain/Std/Text.h) の `FlintStd::string` と `FlintStd::string_view` は、プロジェクトの所有型と参照型を指す。添字、範囲 for、Length() はコードポイント単位。ByteAt()、ByteLength()、size()、検索結果、substr の位置と長さはバイト単位。初回調査の件数は下の分類表に残している。
+UTF8String は所有型、UTF8StringView は参照型。添字、範囲 for、Length() はコードポイント単位。ByteAt()、ByteLength()、size()、検索結果、substr の位置と長さはバイト単位。初回調査の件数は下の分類表に残している。
 
 | 型 | 役割と操作 | 利用例 |
 | --- | --- | --- |
@@ -28,16 +28,17 @@
 
 ## 配列と連続領域の独自実装
 
-[Array.hpp](../src/Domain/Collections/Array.hpp) と [List.hpp](../src/Domain/Collections/List.hpp) は FlintEngine 名前空間で定義し、Domain/Collections.h から利用する。FlintStd::span は [Sequence.h](../src/Domain/Std/Sequence.h) に残す。分類別の参照件数は初回調査時の値。
+Array、List、[Span](../src/Domain/Collections/Span.hpp) は FlintEngine 名前空間で定義し、Domain/Collections.h から利用する。
 
 | 型 | 対応する操作 | 主な利用箇所 |
 | --- | --- | --- |
-| `Array<T, N>` | 集成体初期化、型推論、定数式、添字、at、data、size、begin/end、辞書順比較 | RenderGraph の定数式、Shortcuts の設定、ObjMesh のキー、JIT の bit_cast |
-| `span<T>` | ポインターと長さ、連続領域からの型推論、const への変換、添字、front/back、data、size、size_bytes、empty、begin/end、first、subspan（実行時オフセット、テンプレート引数） | SceneView の入出力、SceneViewport の部分範囲、Vulkan のバッファ転送 |
+| `Array<T, N>` | 要素を列挙するコンストラクター、型推論、定数式、添字、at、data、size、begin/end、辞書順比較 | RenderGraph の定数式、Shortcuts の設定、ObjMesh のキー、JIT の bit_cast |
+| `Span<T>` | ポインターと長さ、Pointer、Length、連続領域からの型推論、const への変換、添字、front/back、data、size、size_bytes、empty、begin/end、first、subspan（実行時オフセット、テンプレート引数） | SceneView の入出力、SceneViewport の部分範囲、Vulkan のバッファ転送 |
 | `List<T>` | 個数、初期値、範囲、初期化リスト、コピー、ムーブ、比較、添字、at、front/back、data、size、empty、capacity、begin/end、逆順走査、reserve、resize、assign、clear、swap、push_back、emplace_back、pop_back、insert、erase、erase_if | SceneSession の枝の移動、Renderer2D の頂点追加、Docking のタブ削除、WorldTransforms の範囲検査 |
 
-- `Array<T, N>` は正の固定長で要素を直接保持する。`Array<T>` は実行時に長さを決め、以後は伸縮しない。
-- `span` は動的な長さを持つ非所有ビュー。元の領域の寿命と部分範囲の妥当性は呼び出し側が保証する。元の List の再確保後はビューを作り直す。
+- `Array<T, N>` は正の固定長で、非公開の配列に要素を直接保持する。例えば `Array<ui1, 3>{ 1, 2 }` の末尾は 0 になる。算術型の要素数超過は定数式ではコンパイルエラーになり、実行時には `std::length_error` を送出する。その他の型では引数の数をコンパイル時に制限する。
+- `Array<T>` は実行時に長さを決め、以後は伸縮しない。
+- `Span` は動的な長さを持つ非所有ビュー。元の領域の寿命と部分範囲の妥当性は呼び出し側が保証する。元の List の再確保後はビューを作り直す。
 - `List` は容量を原則2倍に拡張する。領域の確保には指定した Allocator を使い、要素の構築・破棄と移動には標準の低水準関数とアルゴリズムを使う。bool も1要素ずつ保持する。範囲挿入の入力は別の領域を前提にする。
 - Vulkan のスワップチェーン画像は API の戻り値から範囲コピーする。クリア色は Vulkan のフィールドに直接書き込む。
 
@@ -65,7 +66,7 @@ _indices.Add(3);
 alignas(64) ui1 _buffer[4096]{};
 FlintEngine::ArenaAllocator _arena(_buffer, sizeof(_buffer));
 {
-    FlintEngine::Array<ui4, FlintEngine::DynamicExtent, FlintEngine::ArenaAllocator> _scratch(256, _arena);
+    FlintEngine::Array<ui4, FlintEngine::DYNAMIC_EXTENT, FlintEngine::ArenaAllocator> _scratch(256, _arena);
     FlintEngine::List<ui4, FlintEngine::ArenaAllocator> _visible(128, _arena);
     _visible.Add(7);
     auto _flags = FlintEngine::List<bool, FlintEngine::ArenaAllocator>::WithSize(128, _arena);

@@ -15,10 +15,10 @@ target_compile_definitions(fshader PRIVATE FLINT_GLSLC="${FLINT_GLSLC}" FLINT_CR
 
 add_executable(Player MACOSX_BUNDLE
     src/Presentation/Player/MetalPlayer.mm
-    src/Domain/Math/Vector3.cpp src/Domain/Math/Matrix4x4.cpp src/Domain/UTF8/UTF8Text.cpp
-    src/Runtime/WorldDocument.cpp src/Runtime/SceneData.cpp src/Runtime/WorldTransforms.cpp src/Runtime/SceneProgram.cpp
-    src/Runtime/Scene2D.cpp src/Runtime/DrawScene2D.cpp src/Presentation/Scene/SceneView.cpp
-    src/Infrastructure/GL/Renderer2D.cpp src/Infrastructure/GL/Primitives.cpp src/Script/Assembly.cpp)
+    src/Domain/Math/Vector3.cpp src/Domain/Math/Matrix4x4.cpp
+    src/Infrastructure/IO/SceneSerializer.cpp src/Infrastructure/IO/WorldDocument.cpp src/Domain/Scene/SceneData.cpp src/Domain/Scene/WorldTransforms.cpp src/Application/Scene/SceneProgram.cpp
+    src/Presentation/Scene/Scene2D.cpp src/Presentation/Scene/DrawScene2D.cpp src/Presentation/Scene/SceneView.cpp
+    src/Infrastructure/GL/Renderer2D.cpp src/Infrastructure/GL/Primitives.cpp src/Domain/Script/Assembly.cpp src/Infrastructure/Script/AssemblyLoader.cpp)
 target_compile_options(Player PRIVATE "$<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>")
 target_link_libraries(Player PRIVATE FlintCore "-framework Cocoa" "-framework Metal" "-framework MetalKit" "-framework QuartzCore")
 include(cmake/PlayerShaders.cmake)
@@ -35,7 +35,7 @@ file(GLOB game_script CONFIGURE_DEPENDS "${project_dir}/Game.fscript")
 option(FLINT_SCRIPT_AOT "Compile trusted Player scripts to native code" OFF)
 include(cmake/FlintNative.cmake)
 if(game_script)
-    add_executable(fscript src/Script/Compiler.cpp src/Script/Graph.cpp src/Script/Native.cpp src/Script/Assembly.cpp)
+    add_executable(fscript src/Presentation/Script/Entry.cpp src/Application/Script/Compiler.cpp src/Domain/Script/Graph/Graph.cpp src/Infrastructure/Script/Native.cpp src/Domain/Script/Assembly.cpp src/Infrastructure/Script/AssemblyLoader.cpp)
     target_link_libraries(fscript PRIVATE FlintCore)
 endif()
 if(FLINT_SCRIPT_AOT)

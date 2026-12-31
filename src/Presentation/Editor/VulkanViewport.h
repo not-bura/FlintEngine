@@ -4,7 +4,7 @@
 #include "Domain/Std/Values.h"
 
 #include "Layout.h"
-#include "Runtime/Viewport.h"
+#include "Presentation/Scene/Viewport.h"
 #include <map>
 
 namespace FlintEngine::Editor
@@ -14,7 +14,7 @@ namespace FlintEngine::Editor
     struct GamePlayback
     {
         SceneSession scene = SceneSession::Empty();
-        Runtime::Simulation world;
+        Runtime::ViewportState world;
         bool paused = false;
         ui8 generation = 0;
         ui8 steps = 0;
@@ -34,8 +34,8 @@ namespace FlintEngine::Editor
         FlintStd::unique_ptr<Runtime::Viewport> m_runtime;
         FlintStd::shared_ptr<const UI::Definition> m_view;
         FlintStd::unique_ptr<ViewCanvas> m_canvas;
-        UI::Rect m_bounds{};
-        RECT m_outline{};
+        UI::Rect m_bounds{ 0, 0, 0, 0 };
+        RECT m_outline{ 0, 0, 0, 0 };
         UTF8Text m_snapshot;
         ui8 m_generation = 0;
         ui8 m_steps = 0;

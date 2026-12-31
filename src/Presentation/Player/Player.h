@@ -2,7 +2,7 @@
 #include "Domain/Std/Values.h"
 
 #include "Presentation/GUI.h"
-#include "Runtime/SceneData.h"
+#include "Domain/Scene/SceneData.h"
 
 namespace FlintEngine
 {

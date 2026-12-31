@@ -1,10 +1,10 @@
 #pragma once
+#include "Domain/Collections/Span.hpp"
 #include "Domain/Std/Containers.h"
 
-#include "Runtime/SceneObjects.h"
-#include "Runtime/WorldDocument.h"
+#include "Application/Scene/SceneObjects.h"
+#include "Application/Scene/WorldDocument.h"
 #include "Domain/UTF8/UTF8Text.h"
-#include <span>
 #include <vector>
 
 namespace FlintEngine::Editor
@@ -83,14 +83,14 @@ namespace FlintEngine::Editor
         }
         void Select(size index);
         bool Select(const EntityId& id);
-        bool SetComponent(const UTF8Text& type, bool present, FlintStd::span<const ComponentValue> defaults = {});
+        bool SetComponent(const UTF8Text& type, bool present, Span<const ComponentValue> defaults = {});
         bool SetValue(const ComponentValue& field);
         void Create(bool child = false);
         void Duplicate();
         void Remove();
         void Rename(const UTF8Text& name);
         void Change(const Transform& transform, Operation operation = Operation::Transform);
-        FlintStd::span<const Edit> History() const
+        Span<const Edit> History() const
         {
             return m_history;
         }

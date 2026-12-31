@@ -1,4 +1,5 @@
 #include "Domain/Type.h"
+#include "Domain/Collections/Span.hpp"
 #include "Domain/Std/Containers.h"
 #include "Domain/Std/Errors.h"
 #include "Domain/Std/Math.h"
@@ -23,8 +24,8 @@ namespace FlintEngine
 
     RenderContext::~RenderContext() = default;
 
-    bool RenderContext::Render(Color01, FlintStd::span<const Renderer2D>, CompositeEffect, FlintStd::span<const Renderer2D>,
-                               const Renderer3D* scene, const TraceScene*, FlintStd::span<const PostPass> passes,
+    bool RenderContext::Render(Color01, Span<const Renderer2D>, CompositeEffect, Span<const Renderer2D>,
+                               const Renderer3D* scene, const TraceScene*, Span<const PostPass> passes,
                                RenderGraph::DynamicGraph*, const MaskBatch*)
     {
         if (passes.empty())
@@ -59,8 +60,8 @@ static void CheckMesh(const MeshData& mesh, ui4 triangles)
 static void CheckGraph()
 {
     using namespace RenderGraph;
-    constexpr auto _half = TargetSize{ .divisor = 2 }.Resolve(801, 601);
-    static_assert(_half.width == 401 && _half.height == 301);
+    constexpr auto HALF_SIZE = TargetSize{ .divisor = 2 }.Resolve(801, 601);
+    static_assert(HALF_SIZE.width == 401 && HALF_SIZE.height == 301);
     static_assert(TargetSize{ 256, 128 }.Resolve(800, 600).height == 128);
     static_assert(!TargetSize{ 0, 128 }.IsValid() && !TargetSize{ 0, 0, 0 }.IsValid());
 
@@ -143,8 +144,8 @@ static void CheckGraph()
 #ifdef _DEBUG
     assert(_linear[4].name == "Composite");
     const auto _report = _graph.Describe(false, 801, 601);
-    assert(_report.find("401 x 301") != FlintStd::string::npos);
-    assert(_report.find("4 intermediate textures / 2 Vulkan images") != FlintStd::string::npos);
+    assert(_report.find("401 x 301") != UTF8String::NPOS);
+    assert(_report.find("4 intermediate textures / 2 Vulkan images") != UTF8String::NPOS);
 #endif
 
     _record(true);
@@ -213,21 +214,21 @@ static void CheckRendererLists()
 
 static void CheckMatrices()
 {
-    constexpr auto _ui = Matrix3x3::Translation(7, 9) * Matrix3x3::Scale(2, -3);
-    static_assert(_ui.TransformPoint({ 2, 4 }).x == 11 && _ui.TransformPoint({ 2, 4 }).y == -3);
-    static_assert(_ui.TransformDirection({ 2, 4 }).y == -12);
-    constexpr auto _model = Matrix4x4::Translation(1, 2, 3) * Matrix4x4::Scale(2, 3, 4);
-    static_assert(_model.IsAffine() && _model.values[5] == 3 && _model.values[14] == 3);
+    constexpr auto UI_PASS = Matrix3x3::Translation(7, 9) * Matrix3x3::Scale(2, -3);
+    static_assert(UI_PASS.TransformPoint({ 2, 4 }).x == 11 && UI_PASS.TransformPoint({ 2, 4 }).y == -3);
+    static_assert(UI_PASS.TransformDirection({ 2, 4 }).y == -12);
+    constexpr auto MODEL = Matrix4x4::Translation(1, 2, 3) * Matrix4x4::Scale(2, 3, 4);
+    static_assert(MODEL.IsAffine() && MODEL.values[5] == 3 && MODEL.values[14] == 3);
 
     const auto _near = [](float a, float b) { return FlintStd::abs(a - b) < 0.00001f; };
-    constexpr float _quarter = FlintStd::numbers::pi_v<float> / 2;
-    const auto _rotated = Matrix3x3::Rotation(_quarter).TransformPoint({ 1, 0 });
+    constexpr float QUARTER = FlintStd::numbers::pi_v<float> / 2;
+    const auto _rotated = Matrix3x3::Rotation(QUARTER).TransformPoint({ 1, 0 });
     assert(_near(_rotated.x, 0) && _near(_rotated.y, 1));
-    assert(_near(Matrix4x4::RotationX(_quarter).TransformPoint({ 0, 1, 0 }).Z, 1));
-    assert(_near(Matrix4x4::RotationY(_quarter).TransformPoint({ 0, 0, 1 }).X, 1));
-    assert(_near(Matrix4x4::RotationZ(_quarter).TransformPoint({ 1, 0, 0 }).Y, 1));
-    assert(_model.TransformDirection({ 1, 1, 1 }).Z == 4);
-    assert(_model.TransformPoint({ 1, 1, 1 }).Z == 7);
+    assert(_near(Matrix4x4::RotationX(QUARTER).TransformPoint({ 0, 1, 0 }).Z, 1));
+    assert(_near(Matrix4x4::RotationY(QUARTER).TransformPoint({ 0, 0, 1 }).X, 1));
+    assert(_near(Matrix4x4::RotationZ(QUARTER).TransformPoint({ 1, 0, 0 }).Y, 1));
+    assert(MODEL.TransformDirection({ 1, 1, 1 }).Z == 4);
+    assert(MODEL.TransformPoint({ 1, 1, 1 }).Z == 7);
 
     for (int i = 0; i < 256; ++i)
     {
@@ -236,7 +237,7 @@ static void CheckMatrices()
         const auto _view = _camera.View();
         const auto _origin = _view.TransformPoint({ _t, 3, -5 });
         assert(_near(_origin.X, 0) && _near(_origin.Y, 0) && _near(_origin.Z, 0));
-        const auto _matrix = Matrix4x4::RotationY(_t) * _model;
+        const auto _matrix = Matrix4x4::RotationY(_t) * MODEL;
         const auto _reference = _view * _matrix;
         const auto _actual = _view.MultiplyAffine(_matrix);
         assert(_actual.IsAffine());

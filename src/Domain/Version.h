@@ -63,12 +63,12 @@ namespace FlintEngine
             return Version(_value);
         }
 
-        FlintStd::string ToString() const
+        UTF8String ToString() const
         {
             return FlintStd::to_string(Major()) + "." + FlintStd::to_string(Minor()) + "." + FlintStd::to_string(Patch());
         }
 
-        static FlintStd::optional<Version> Parse(FlintStd::string_view text)
+        static FlintStd::optional<Version> Parse(UTF8StringView text)
         {
             const auto _read = [&](auto& part, bool last)
             {
@@ -115,12 +115,12 @@ namespace FlintEngine
 #define FLINT_NATIVE_MAJOR 0
 #define FLINT_NATIVE_MINOR 1
 #define FLINT_NATIVE_PATCH 0
-    inline constexpr Version NativeVersion{ FLINT_NATIVE_MAJOR, FLINT_NATIVE_MINOR, FLINT_NATIVE_PATCH };
-    inline constexpr Version EngineVersion{ 0, 1, 0 };
-    inline constexpr Version ScriptVersion{ 0, 1, 0 };
-    inline constexpr Version AssemblyVersion{ 0, 1, 0 };
-    inline constexpr Version ProjectVersion{ 0, 1, 0 };
-    inline constexpr Version SceneReportVersion{ 0, 1, 0 };
-    inline constexpr Version ShortcutsVersion{ 0, 1, 0 };
-    inline constexpr Version ShortcutUserVersion{ 0, 1, 0 };
+    inline constexpr Version NATIVE_VERSION{ FLINT_NATIVE_MAJOR, FLINT_NATIVE_MINOR, FLINT_NATIVE_PATCH };
+    inline constexpr Version ENGINE_VERSION{ 0, 1, 0 };
+    inline constexpr Version SCRIPT_VERSION{ 0, 1, 0 };
+    inline constexpr Version ASSEMBLY_VERSION{ 0, 1, 0 };
+    inline constexpr Version PROJECT_VERSION{ 0, 1, 0 };
+    inline constexpr Version SCENE_REPORT_VERSION{ 0, 1, 0 };
+    inline constexpr Version SHORTCUTS_VERSION{ 0, 1, 0 };
+    inline constexpr Version SHORTCUT_USER_VERSION{ 0, 1, 0 };
 }

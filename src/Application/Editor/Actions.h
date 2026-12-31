@@ -1,4 +1,5 @@
 #pragma once
+#include "Domain/Collections/Span.hpp"
 #include "Domain/Std/Algorithm.h"
 #include "Domain/Std/Containers.h"
 #include "Domain/Std/Text.h"
@@ -6,7 +7,6 @@
 #include "CustomProperty.h"
 #include "Domain/Type.h"
 #include "Domain/UTF8/UTF8Text.h"
-#include <span>
 #include <iterator>
 #include <string_view>
 
@@ -61,13 +61,13 @@ namespace FlintEngine::Editor
     {
         Action action;
         ActionKind kind;
-        FlintStd::string_view operation;
-        FlintStd::string_view builtin{};
+        UTF8StringView operation;
+        UTF8StringView builtin = "";
         ui4 arguments = 0;
     };
 
     // NOTE: Empty operation names are reserved for contextual actions.
-    inline constexpr ActionInfo Actions[]{
+    inline constexpr ActionInfo ACTIONS[]{
         { Action::None, ActionKind::Window, "" },
         { Action::Undo, ActionKind::Edit, "Undo", "undo" },
         { Action::Redo, ActionKind::Edit, "Redo", "redo" },
@@ -103,12 +103,12 @@ namespace FlintEngine::Editor
         { Action::SetProperty, ActionKind::Edit, "SetProperty", {}, 3 }
     };
 
-    static_assert(FlintStd::size(Actions) == static_cast<size>(Action::Count));
+    static_assert(FlintStd::size(ACTIONS) == static_cast<size>(Action::Count));
     static_assert([]()
     {
-        for (size i = 0; i < FlintStd::size(Actions); ++i)
+        for (size i = 0; i < FlintStd::size(ACTIONS); ++i)
         {
-            if (static_cast<size>(Actions[i].action) != i)
+            if (static_cast<size>(ACTIONS[i].action) != i)
             {
                 return false;
             }
@@ -118,15 +118,15 @@ namespace FlintEngine::Editor
 
     constexpr bool IsQuery(Action action)
     {
-        return Actions[static_cast<size>(action)].kind == ActionKind::Query;
+        return ACTIONS[static_cast<size>(action)].kind == ActionKind::Query;
     }
 
     constexpr bool IsEdit(Action action)
     {
-        return Actions[static_cast<size>(action)].kind == ActionKind::Edit;
+        return ACTIONS[static_cast<size>(action)].kind == ActionKind::Edit;
     }
 
     class SceneSession;
-    bool ApplyEdit(SceneSession& session, Action action, FlintStd::span<const UTF8Text> args = {},
-                   FlintStd::span<const CustomProperty> fields = {});
+    bool ApplyEdit(SceneSession& session, Action action, Span<const UTF8Text> args = {},
+                   Span<const CustomProperty> fields = {});
 }

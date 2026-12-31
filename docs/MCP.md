@@ -13,8 +13,8 @@ Editor ────────── Presentation/Editor ───────�
                                                                               └─ SceneSession
 ```
 
-- [MCPProtocol](../src/MCP/Server.h) は JSON-RPC の解釈、バージョン判定、ツール登録、入力スキーマ生成、検証と応答を担当する。入出力は `Serve`、1 件の処理は `Server::Handle` に分ける。JSON は [nlohmann/json 3.12.0](https://github.com/nlohmann/json/releases/tag/v3.12.0) を同梱する。[MIT ライセンス](../third_party/nlohmann/LICENSE.MIT) は配布物にも含める。
-- [Presentation/MCP](../src/Presentation/MCP/Tools.cpp) が公開する操作を明示的に選び、JSON の値をエンジンの文字列とパスに変換する。CLI のプロセス起動やシェル展開は行わない。
+- [MCPProtocol](../src/Presentation/MCP/Server.h) は JSON-RPC の解釈、バージョン判定、ツール登録、入力スキーマ生成、検証と応答を担当する。入出力は `Serve`、1 件の処理は `Server::Handle` に分ける。JSON の解析と出力には Windows SDK の Windows.Data.Json を使う。
+- [Presentation/MCP](../src/Presentation/MCP/Tools.cpp) が公開する操作を明示的に選び、検証済みの引数をエンジンの文字列とパスに変換する。CLI のプロセス起動やシェル展開は行わない。
 - [Presentation/Shared](../src/Presentation/Shared/Operations.cpp) が CLI と MCP の照会、編集トークンの解釈、レポート出力を共有する。出力先は呼び出し側から渡し、標準出力に診断文を混ぜない。
 - 編集の意味と履歴は [ApplyEdit](../src/Application/Editor/Actions.cpp) と [SceneSession](../src/Application/Editor/SceneSession.h) に集約する。各リクエストでファイルからセッションを復元する。選択と Undo 履歴は同じ `scene_edit` 内で有効。
 

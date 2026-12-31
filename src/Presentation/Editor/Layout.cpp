@@ -303,7 +303,7 @@ namespace FlintEngine::Editor
             const auto& _node = _nodes[i];
             const auto& _id = m_source->Get(_node.id);
             auto& _state = *tree.Resolve(tree.Handle({ i }));
-            const auto _label = [&](FlintStd::string text)
+            const auto _label = [&](UTF8String text)
             { _state.text = FlintStd::make_shared<const UTF8Text>(FlintStd::move(text)); };
             if (_id == "commandInput")
             {
@@ -355,7 +355,7 @@ namespace FlintEngine::Editor
         }
         if (auto* _label = tree.Resolve(m_component))
         {
-            FlintStd::string _types(_selected.component.View());
+            UTF8String _types(_selected.component.View());
             for (const auto& type : _selected.Additional())
             {
                 _types += ", ";
@@ -438,7 +438,7 @@ namespace FlintEngine::Editor
             {
                 --_end;
             }
-            m_input = m_replace ? UTF8Text{} : UTF8Text(FlintStd::string(_bytes.substr(0, _end)));
+            m_input = m_replace ? UTF8Text{} : UTF8Text(UTF8String(_bytes.substr(0, _end)));
             m_replace = false;
             Refresh();
         }
@@ -460,10 +460,10 @@ namespace FlintEngine::Editor
         Refresh();
     }
 
-    void Workspace::RunEdit(FlintStd::string_view line)
+    void Workspace::RunEdit(UTF8StringView line)
     {
         FlintStd::istringstream _input{ FlintStd::NativeString(line) };
-        FlintStd::string _id, _arg;
+        UTF8String _id, _arg;
         _input >> _id;
         const auto _entry = catalog->find(_id);
         if (_entry == catalog->end() || !IsEdit(_entry->second))
@@ -503,7 +503,7 @@ namespace FlintEngine::Editor
         }
         auto _line = m_input.View();
         const auto _start = _line.find_first_not_of(' ');
-        if (_start == FlintStd::string_view::npos)
+        if (_start == UTF8StringView::NPOS)
         {
             BeginEdit(m_command);
             return;
@@ -529,7 +529,7 @@ namespace FlintEngine::Editor
             }
             else if (_line.starts_with("echo "))
             {
-                panels->Log(UTF8Text(FlintStd::string(_line.substr(5))));
+                panels->Log(UTF8Text(UTF8String(_line.substr(5))));
             }
             else if (_line == "scene")
             {

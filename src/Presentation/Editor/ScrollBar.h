@@ -9,7 +9,7 @@ namespace FlintEngine::Editor
 {
     struct ScrollBar
     {
-        static constexpr si4 Width = 10;
+        static constexpr si4 WIDTH = 10;
         UI::Rect track, thumb;
         si4 first, range;
 
@@ -28,23 +28,23 @@ namespace FlintEngine::Editor
         static si4 Emit(UI::DrawCommandBuffer& buffer, const UI::Tree& tree, FlintEngine::List<ScrollBar>* bars,
                         UI::Rect bounds, size capacity, size count, size first)
         {
-            if (!capacity || count <= capacity || bounds.width <= Width || bounds.height < 2)
+            if (!capacity || count <= capacity || bounds.width <= WIDTH || bounds.height < 2)
             {
                 return 0;
             }
-            bounds.x += bounds.width - Width;
-            bounds.width = Width;
+            bounds.x += bounds.width - WIDTH;
+            bounds.width = WIDTH;
             const auto _height =
                 FlintStd::min(bounds.height - 1, FlintStd::max(16, static_cast<si4>(bounds.height * capacity / count)));
             const auto _offset = static_cast<si4>((bounds.height - _height) * first / (count - capacity));
-            const UI::Rect _thumb{ bounds.x + 2, bounds.y + _offset, Width - 4, _height };
+            const UI::Rect _thumb{ bounds.x + 2, bounds.y + _offset, WIDTH - 4, _height };
             buffer.Add(bounds, tree.StyleOf("menubar"));
             buffer.Add(_thumb, tree.StyleOf("historyThumb"));
             if (bars)
             {
                 bars->push_back({ bounds, _thumb, static_cast<si4>(first), static_cast<si4>(count - capacity) });
             }
-            return Width;
+            return WIDTH;
         }
     };
 }

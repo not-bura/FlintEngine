@@ -27,6 +27,11 @@ set(requests [=[invalid
 {"jsonrpc":"2.0","id":17,"method":"tools/call","params":{"name":"ui_check"}}
 {"jsonrpc":"2.0","id":18,"method":"tools/call","params":{"name":"ui_tree"}}
 {"jsonrpc":"2.0","id":"last","method":"unknown"}
+{"jsonrpc":2,"id":20,"method":"ping"}
+{"jsonrpc":"2.0","id":21,"method":"ping","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":1}}}
+{"jsonrpc":"2.0","id":1.5,"method":"ping"}
+{"jsonrpc":"2.0","id":9007199254740993,"method":"ping","params":{"nested":{"id":0}}}
+{"jsonrpc":"2.0","id":"雪⛄","method":"ping"}
 ]=])
 string(CONFIGURE "${requests}" requests @ONLY)
 file(WRITE "${root}/input.jsonl" "${requests}")
@@ -34,7 +39,7 @@ execute_process(COMMAND "${server}" "${root}" INPUT_FILE "${root}/input.jsonl"
     OUTPUT_FILE "${root}/output.jsonl" COMMAND_ERROR_IS_FATAL ANY)
 file(STRINGS "${root}/output.jsonl" replies ENCODING UTF-8)
 list(LENGTH replies count)
-if(NOT count EQUAL 20)
+if(NOT count EQUAL 25)
     message(FATAL_ERROR "Unexpected response count: ${count}")
 endif()
 function(check index pattern)
@@ -63,4 +68,9 @@ check(17 OK result content 0 text)
 check(18 inspector result content 0 text)
 check(19 last id)
 check(19 -32601 error code)
+check(20 -32600 error code)
+check(21 -32022 error code)
+check(22 -32600 error code)
+check(23 "^9007199254740993$" id)
+check(24 "^雪⛄$" id)
 file(REMOVE "${root}/${copy}")

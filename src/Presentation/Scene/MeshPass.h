@@ -3,7 +3,7 @@
 #include "Domain/Std/Containers.h"
 
 #include "SceneView.h"
-#include "Runtime/SceneProgram.h"
+#include "Application/Scene/SceneProgram.h"
 #include "Infrastructure/GL/Camera3D.h"
 #include <span>
 #include "Infrastructure/GL/RenderContext.h"

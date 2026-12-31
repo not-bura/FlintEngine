@@ -27,7 +27,7 @@ namespace FlintEngine::Editor
         const auto& _card = _layout.card;
         const Color32 _surface{ 39, 46, 56, 255 }, _text{ 226, 232, 240, 255 };
         const Color32 _focus{ 122, 219, 229, 255 };
-        const auto _draw = [&](UI::Rect bounds, Color32 background, Color32 color, FlintStd::string label)
+        const auto _draw = [&](UI::Rect bounds, Color32 background, Color32 color, UTF8String label)
         {
             UI::Style _style;
             _style.background = background;
@@ -41,7 +41,7 @@ namespace FlintEngine::Editor
             return;
         }
         _draw(_card, _surface, _text, "");
-        const auto _line = [&](si4 y, Color32 color, FlintStd::string label)
+        const auto _line = [&](si4 y, Color32 color, UTF8String label)
         { _draw({ _card.x + 14, _card.y + y, _card.width - 28, 23 }, _surface, color, FlintStd::move(label)); };
         _line(6, _text, "Remove from project?");
         _line(32, _focus, id + (version.empty() ? "" : "  " + version));
@@ -56,7 +56,7 @@ namespace FlintEngine::Editor
     }
 
     void PackageRemoval::Handle(PackageStore& store, UI::Rect area, UINT message, WPARAM key, si4 x, si4 y,
-                                FlintStd::string& status)
+                                UTF8String& status)
     {
         if (!owner)
         {

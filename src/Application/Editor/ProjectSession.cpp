@@ -119,7 +119,7 @@ namespace FlintEngine::Editor
                 const auto _data = m_storage.Read(_draft);
                 if (_data.View().starts_with(_saved.View()))
                 {
-                    _scene = SceneSession::Restore(UTF8Text(FlintStd::string(_data.View().substr(_saved.View().size()))));
+                    _scene = SceneSession::Restore(UTF8Text(UTF8String(_data.View().substr(_saved.View().size()))));
                     _valid = true;
                 }
             }

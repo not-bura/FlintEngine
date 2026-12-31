@@ -14,7 +14,7 @@ foreach(target IN LISTS app_targets)
     endif()
 endforeach()
 
-list(REMOVE_ITEM targets ${app_targets} ScriptBench BenchNative ScriptJitTests JitFixtures)
+list(REMOVE_ITEM targets ${app_targets} ScriptBench BenchNative ScriptJITTests JITFixtures)
 list(APPEND targets ZERO_CHECK)
 foreach(target IN LISTS targets)
     string(APPEND engine_projects "        <Project Path=\"obj/${target}.vcxproj\"/>\n")

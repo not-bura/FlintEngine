@@ -1,4 +1,5 @@
 #include "Domain/Std/Containers.h"
+#include "Domain/Collections/Span.hpp"
 #include "Domain/Std/Errors.h"
 #include "Domain/Std/Memory.h"
 #include "Domain/Std/Text.h"
@@ -34,7 +35,7 @@ namespace FlintEngine
             ComPtr<ID3D11PixelShader> pixel;
             ComPtr<ID3D11DepthStencilState> depth;
 
-            void Create(ID3D11Device* device, FlintStd::span<const ui1> vs, FlintStd::span<const ui1> ps, bool mesh)
+            void Create(ID3D11Device* device, Span<const ui1> vs, Span<const ui1> ps, bool mesh)
             {
                 Check(device->CreateVertexShader(vs.data(), vs.size(), nullptr, &vertex));
                 Check(device->CreatePixelShader(ps.data(), ps.size(), nullptr, &pixel));
@@ -62,8 +63,8 @@ namespace FlintEngine
             ComPtr<ID3D11DepthStencilView> m_depth;
             ComPtr<ID3D11Buffer> m_vertices, m_params;
             Pipeline m_flat, m_mesh;
-            si4 m_width{}, m_height{};
-            size m_capacity{};
+            si4 m_width = 0, m_height = 0;
+            size m_capacity = 0;
 
             void Resize(si4 width, si4 height)
             {

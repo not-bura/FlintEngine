@@ -31,26 +31,26 @@ namespace
 {
     struct Program
     {
-        FlintStd::string vertex, fragment;
+        FlintEngine::UTF8String vertex, fragment;
     };
 
     Program Compile(FlintStd::istream& input, bool gles)
     {
-        const FlintStd::string _header = gles ? "#version 300 es\nprecision highp float;\nprecision highp int;\n"
+        const FlintEngine::UTF8String _header = gles ? "#version 300 es\nprecision highp float;\nprecision highp int;\n"
                                          : "#version 450\n#extension GL_GOOGLE_include_directive : require\n";
         Program _program{ _header, _header };
-        FlintStd::string _parameters;
-        FlintStd::set<FlintStd::string> _names;
-        FlintStd::set<FlintStd::pair<FlintStd::string, ui4>> _slots;
-        FlintStd::string* _stage = nullptr;
+        FlintEngine::UTF8String _parameters;
+        FlintStd::set<FlintEngine::UTF8String> _names;
+        FlintStd::set<FlintStd::pair<FlintEngine::UTF8String, ui4>> _slots;
+        FlintEngine::UTF8String* _stage = nullptr;
         bool _version = false, _body = false, _output = false;
         ui4 _number = 0;
-        const auto _error = [&](FlintStd::string message)
+        const auto _error = [&](FlintEngine::UTF8String message)
         {
             throw FlintStd::runtime_error((FlintStd::to_string(_number) + ": " + message).c_str());
         };
 
-        for (FlintStd::string _line; FlintStd::getline(input, _line);)
+        for (FlintEngine::UTF8String _line; FlintStd::getline(input, _line);)
         {
             ++_number;
             if (_line.ends_with('\r'))
@@ -58,7 +58,7 @@ namespace
                 _line.pop_back();
             }
             FlintStd::istringstream _tokens(FlintStd::NativeString(_line));
-            FlintStd::string _kind, _type, _name, _extra;
+            FlintEngine::UTF8String _kind, _type, _name, _extra;
             _tokens >> _kind;
             if (!_version)
             {
@@ -93,7 +93,7 @@ namespace
             }
             if (_stage)
             {
-                if (_kind.starts_with('@') || _kind == "#version" || _line.find(")FShader\"") != FlintStd::string::npos)
+                if (_kind.starts_with('@') || _kind == "#version" || _line.find(")FShader\"") != FlintEngine::UTF8String::NPOS)
                 {
                     _error("invalid shader directive or reserved delimiter");
                 }
@@ -112,7 +112,7 @@ namespace
                 {
                     _error("unknown declaration " + _kind);
                 }
-                FlintStd::string _index;
+                FlintEngine::UTF8String _index;
                 _tokens >> _index;
                 const auto _end = _index.Bytes() + _index.size();
                 const auto _parsed = FlintStd::from_chars(_index.Bytes(), _end, _slot);
@@ -122,7 +122,7 @@ namespace
                 }
             }
             if (!(_tokens >> _type >> _name) || _name.starts_with("gl_") ||
-                _name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789") != FlintStd::string::npos ||
+                _name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789") != FlintEngine::UTF8String::NPOS ||
                 (_name.front() >= '0' && _name.front() <= '9') || !_names.insert(_name).second)
             {
                 _error("invalid or duplicate name " + _name);
@@ -164,7 +164,7 @@ namespace
             }
             else
             {
-                const auto _prefix = (gles ? FlintStd::string{} : _layout) + (_flat ? "flat " : "");
+                const auto _prefix = (gles ? FlintEngine::UTF8String{} : _layout) + (_flat ? "flat " : "");
                 _program.vertex += _prefix + "out " + _field;
                 _program.fragment += _prefix + "in " + _field;
             }
@@ -176,7 +176,7 @@ namespace
         return _program;
     }
 
-    void Write(const FlintStd::filesystem::path& path, const FlintStd::string& text)
+    void Write(const std::filesystem::path& path, const FlintEngine::UTF8String& text)
     {
         FlintStd::ofstream _file;
         _file.exceptions(FlintStd::ios::failbit | FlintStd::ios::badbit);
@@ -219,7 +219,7 @@ namespace
         throw FlintStd::invalid_argument("expected vulkan, gles, directx, opengl or metal");
     }
 
-    void RunTool(const FlintStd::filesystem::path& tool, FlintEngine::List<FlintStd::wstring> arguments)
+    void RunTool(const std::filesystem::path& tool, FlintEngine::List<FlintStd::wstring> arguments)
     {
         if (!FlintStd::filesystem::is_regular_file(tool))
         {
@@ -237,10 +237,10 @@ namespace
         _argv.push_back(nullptr);
         const bool _failed = _wspawnv(_P_WAIT, tool.c_str(), _argv.data()) != 0;
 #else
-        FlintEngine::List<FlintStd::string> _storage{ FlintStd::FromNativeString(tool.string()) };
+        FlintEngine::List<FlintEngine::UTF8String> _storage{ FlintStd::FromNativeString(tool.string()) };
         for (const auto& argument : arguments)
         {
-            _storage.push_back(FlintStd::FromNativeString(FlintStd::filesystem::path(argument).string()));
+            _storage.push_back(FlintStd::FromNativeString(std::filesystem::path(argument).string()));
         }
         FlintEngine::List<char*> _argv;
         for (auto& value : _storage)
@@ -267,15 +267,15 @@ namespace
         }
     }
 
-    void Translate(Target target, const FlintStd::filesystem::path& source, const FlintStd::filesystem::path& directory,
-                   const FlintStd::wstring& stage, const FlintStd::string& text, bool player)
+    void Translate(Target target, const std::filesystem::path& source, const std::filesystem::path& directory,
+                   const FlintStd::wstring& stage, const FlintEngine::UTF8String& text, bool player)
     {
 #ifdef _WIN32
-        const auto _compiler = FlintStd::filesystem::path(FLINT_SHADER_BIN) / L"glslc.exe";
-        const auto _cross = FlintStd::filesystem::path(FLINT_SHADER_BIN) / L"spirv-cross.exe";
+        const auto _compiler = std::filesystem::path(FLINT_SHADER_BIN) / L"glslc.exe";
+        const auto _cross = std::filesystem::path(FLINT_SHADER_BIN) / L"spirv-cross.exe";
 #else
-        const FlintStd::filesystem::path _compiler(FLINT_GLSLC);
-        const FlintStd::filesystem::path _cross(FLINT_CROSS);
+        const std::filesystem::path _compiler(FLINT_GLSLC);
+        const std::filesystem::path _cross(FLINT_CROSS);
 #endif
         const auto _stem = source.stem().wstring();
         const auto _name = _stem + L"." + stage;
@@ -352,7 +352,7 @@ namespace
                 throw FlintStd::runtime_error("HLSL compilation failed");
             }
             Write(directory / (_name + L".dxbc"),
-                  FlintStd::string(static_cast<const char*>(_code->GetBufferPointer()), _code->GetBufferSize()));
+                  FlintEngine::UTF8String(static_cast<const char*>(_code->GetBufferPointer()), _code->GetBufferSize()));
         }
 #endif
     }
@@ -364,14 +364,14 @@ int wmain(int argc, wchar_t** argv)
 int main(int argc, char** argv)
 #endif
 {
-    if (argc != 4 && (argc != 5 || FlintStd::filesystem::path(argv[4]) != "--player"))
+    if (argc != 4 && (argc != 5 || std::filesystem::path(argv[4]) != "--player"))
     {
         FlintStd::cerr << "Usage: fshader <vulkan|gles|directx|opengl|metal> <source.fshader> <output directory> [--player]\n";
         return 2;
     }
     try
     {
-        const auto _target = ParseTarget(FlintStd::filesystem::path(argv[1]).wstring());
+        const auto _target = ParseTarget(std::filesystem::path(argv[1]).wstring());
         const auto _path = FlintStd::filesystem::absolute(argv[2]);
         const auto _directory = FlintStd::filesystem::absolute(argv[3]);
         FlintStd::ifstream _source(_path);
@@ -381,7 +381,7 @@ int main(int argc, char** argv)
         }
         const auto _program = Compile(_source, _target == Target::GLES);
         FlintStd::filesystem::create_directories(_directory);
-        const auto _write = [&](const FlintStd::wstring& stage, const FlintStd::string& text)
+        const auto _write = [&](const FlintStd::wstring& stage, const FlintEngine::UTF8String& text)
         {
             if (_target != Target::Vulkan && _target != Target::GLES)
             {
@@ -401,7 +401,7 @@ int main(int argc, char** argv)
     }
     catch (const FlintStd::exception& error)
     {
-        FlintStd::cerr << FlintStd::filesystem::path(argv[2]).string() << ":" << error.what() << '\n';
+        FlintStd::cerr << std::filesystem::path(argv[2]).string() << ":" << error.what() << '\n';
         return 1;
     }
 }

@@ -1,4 +1,5 @@
 #pragma once
+#include "Domain/Collections/Span.hpp"
 #include "Domain/Std/Containers.h"
 
 #include "Application/Editor/CustomProperty.h"
@@ -7,5 +8,5 @@
 namespace FlintEngine::Editor
 {
     FlintEngine::List<CustomProperty> LoadComponents(const Path& directory);
-    FlintStd::span<const CustomProperty> Components();
+    Span<const CustomProperty> Components();
 }

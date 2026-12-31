@@ -12,8 +12,6 @@
 
 using namespace FlintEngine;
 
-static_assert(FlintStd::same_as<FlintStd::string, UTF8String>);
-static_assert(FlintStd::same_as<FlintStd::string_view, UTF8StringView>);
 static_assert(FlintStd::same_as<UTF8String::value_type, UTF8Char>);
 static_assert(FlintStd::same_as<decltype(UTF8String().data()), UTF8Byte*>);
 static_assert(FlintStd::same_as<decltype(UTF8String()[0]), UTF8Char>);
@@ -22,13 +20,13 @@ static_assert(FlintStd::same_as<decltype(*UTF8StringView().begin()), UTF8Char>);
 static_assert(UTF8StringView("あいう")[1] == U'い');
 static_assert(UTF8StringView("aaab").find("aab") == 1);
 static_assert(UTF8StringView("ab").find("", 2) == 2);
-static_assert(UTF8StringView("ab").find("", 3) == UTF8StringView::npos);
-static_assert(UTF8StringView(" \t ").find_last_not_of(" \t") == UTF8StringView::npos);
+static_assert(UTF8StringView("ab").find("", 3) == UTF8StringView::NPOS);
+static_assert(UTF8StringView(" \t ").find_last_not_of(" \t") == UTF8StringView::NPOS);
 static_assert(UTF8StringView("abc", 2).substr(1, 10) == "b");
-static_assert(!FlintStd::is_convertible_v<FlintStd::string, UTF8Text>);
-static_assert(!FlintStd::is_convertible_v<UTF8Text, FlintStd::string_view>);
-static_assert(!FlintStd::is_convertible_v<FlintStd::filesystem::path, Path>);
-static_assert(!FlintStd::is_convertible_v<Path, FlintStd::filesystem::path>);
+static_assert(!FlintStd::is_convertible_v<UTF8String, UTF8Text>);
+static_assert(!FlintStd::is_convertible_v<UTF8Text, UTF8StringView>);
+static_assert(!FlintStd::is_convertible_v<std::filesystem::path, Path>);
+static_assert(!FlintStd::is_convertible_v<Path, std::filesystem::path>);
 static_assert(!FlintStd::is_convertible_v<UTF8Text, Path>);
 static_assert(!FlintStd::is_convertible_v<Path, UTF8Text>);
 
@@ -142,7 +140,7 @@ int main()
         return 8;
     }
 
-    FlintStd::string _source = "シーン🎬.flint";
+    UTF8String _source = "シーン🎬.flint";
     const UTF8Text _name(_source);
     _source.clear();
     const auto _file = Path::FromUTF8(_name);
@@ -164,7 +162,7 @@ int main()
     }
     try
     {
-        Path::FromUTF8(UTF8Text(FlintStd::string("a\0b", 3)));
+        Path::FromUTF8(UTF8Text(UTF8String("a\0b", 3)));
         return 3;
     }
     catch (const FlintStd::invalid_argument&)

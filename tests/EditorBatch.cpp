@@ -1,4 +1,5 @@
 #include "Domain/Type.h"
+#include "Domain/Collections/Span.hpp"
 #include "Domain/Std/Containers.h"
 #include "Domain/Std/Core.h"
 #include "Domain/Std/Math.h"
@@ -19,7 +20,7 @@ namespace
         si4 uploads = 0;
         si4 frames = 0;
 
-        void UpdateAtlas(si4 width, si4 height, FlintStd::span<const Color32> pixels) override
+        void UpdateAtlas(si4 width, si4 height, Span<const Color32> pixels) override
         {
             if (pixels.size() == static_cast<::size>(width * height) && pixels.front().r == 255 &&
                 pixels[1].r == 127)
@@ -28,7 +29,7 @@ namespace
             }
         }
 
-        bool Present(FlintStd::span<const MaskVertex> vertices, FlintStd::span<const ui4> indices) override
+        bool Present(Span<const MaskVertex> vertices, Span<const ui4> indices) override
         {
             ++frames;
             if (frames == 4)
@@ -46,7 +47,7 @@ namespace
     public:
         si4 calls = 0;
 
-        TextMask Rasterize(FlintStd::string_view, si4) override
+        TextMask Rasterize(UTF8StringView, si4) override
         {
             ++calls;
             return { 1, 1, false, { 127 } };

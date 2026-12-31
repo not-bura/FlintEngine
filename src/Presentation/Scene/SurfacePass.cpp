@@ -1,4 +1,5 @@
 #include "Domain/Std/Containers.h"
+#include "Domain/Collections/Span.hpp"
 #include "Domain/Std/Text.h"
 
 #include <windows.h>
@@ -26,39 +27,39 @@ SurfacePass::SurfacePass(RenderContext& context, const Camera3D& camera, RenderP
         m_colors.emplace_back(program.Value("ColorRed", 1, float(i)), program.Value("ColorGreen", 1, float(i)),
                               program.Value("ColorBlue", 1, float(i)), 1.f);
     }
-    static constexpr ui4 _blurCode[] =
+    static constexpr ui4 BLUR_CODE[] =
 #include "soften.comp.inc"
         ;
-    static constexpr ui4 _maskCode[] =
+    static constexpr ui4 MASK_CODE[] =
 #include "mask.frag.inc"
         ;
-    static constexpr ui4 _focusCode[] =
+    static constexpr ui4 FOCUS_CODE[] =
 #include "focus.frag.inc"
         ;
-    static constexpr ui4 _mixCode[] =
+    static constexpr ui4 MIX_CODE[] =
 #include "focus.comp.inc"
         ;
-    m_maskShader = m_context.CreatePostShader(_maskCode, TargetFormat::R8Unorm);
-    m_blur = m_context.CreatePostShader(_blurCode, TargetFormat::RGBA16Float, PostStage::Compute);
-    m_focus = m_context.CreatePostShader(_focusCode);
-    m_mix = m_context.CreatePostShader(_mixCode, TargetFormat::RGBA16Float, PostStage::Compute);
+    m_maskShader = m_context.CreatePostShader(MASK_CODE, TargetFormat::R8Unorm);
+    m_blur = m_context.CreatePostShader(BLUR_CODE, TargetFormat::RGBA16Float, PostStage::Compute);
+    m_focus = m_context.CreatePostShader(FOCUS_CODE);
+    m_mix = m_context.CreatePostShader(MIX_CODE, TargetFormat::RGBA16Float, PostStage::Compute);
 
     RecordFocus();
     pipeline.Graph().SetEnabled(false);
 
-    static constexpr ui4 _aoCode[] =
+    static constexpr ui4 AO_CODE[] =
 #include "ssao.frag.inc"
         ;
-    static constexpr ui4 _inkCode[] =
+    static constexpr ui4 INK_CODE[] =
 #include "ink.frag.inc"
         ;
-    static constexpr ui4 _vignetteCode[] =
+    static constexpr ui4 VIGNETTE_CODE[] =
 #include "vignette.frag.inc"
         ;
-    m_ao = pipeline.AddPostPass({ m_context.CreatePostShader(_aoCode), { 1.2f, 4.f }, PostInput::RequireGBuffer }, 0);
+    m_ao = pipeline.AddPostPass({ m_context.CreatePostShader(AO_CODE), { 1.2f, 4.f }, PostInput::RequireGBuffer }, 0);
     pipeline.SetEnabled(m_ao, false);
-    m_ink = pipeline.AddPostPass({ m_context.CreatePostShader(_inkCode), { 1.2f, 0.95f } }, 10);
-    m_vignette = pipeline.AddPostPass({ m_context.CreatePostShader(_vignetteCode), { 0.8f } }, 20);
+    m_ink = pipeline.AddPostPass({ m_context.CreatePostShader(INK_CODE), { 1.2f, 0.95f } }, 10);
+    m_vignette = pipeline.AddPostPass({ m_context.CreatePostShader(VIGNETTE_CODE), { 0.8f } }, 20);
     pipeline.SetEnabled(m_ink, false);
     pipeline.SetEnabled(m_vignette, false);
     m_finish.shading = program.Value("Toon") ? ShadingModel::Toon : ShadingModel::PBR;
@@ -119,7 +120,7 @@ void SurfacePass::RecordFocus()
                                 });
 
             auto _source = Target::Scene;
-            const auto _filter = [&](FlintStd::string_view name, float x, float y)
+            const auto _filter = [&](UTF8StringView name, float x, float y)
             {
                 const auto _output = graph.CreateTexture({ { .divisor = 2 } });
                 graph.AddComputePass(name, m_blur,
@@ -166,7 +167,7 @@ void SurfacePass::RecordFocus()
         });
 }
 
-void SurfacePass::Configure(FlintStd::span<const sf4> values)
+void SurfacePass::Configure(Span<const sf4> values)
 {
     m_finish.shading = values[0] ? ShadingModel::Toon : ShadingModel::PBR;
     m_finish.metallic = values[1];

@@ -1,9 +1,12 @@
 #include "Domain/Std/Containers.h"
+#include "Domain/Collections/Span.hpp"
 #include "Domain/Std/Core.h"
 #include "Domain/Std/Errors.h"
 #include "Domain/Std/Memory.h"
 #include "Domain/Type.h"
 #include "Infrastructure/Allocator/Allocator.h"
+
+using FlintEngine::Span;
 
 namespace FlintEngine
 {
@@ -40,13 +43,21 @@ namespace
 {
     static_assert(FlintStd::same_as<FlintEngine::List<ui4>, FlintEngine::List<ui4, FlintEngine::OSAllocator>>);
     static_assert(FlintStd::same_as<FlintEngine::Array<ui4>,
-                                   FlintEngine::Array<ui4, FlintEngine::DynamicExtent, FlintEngine::OSAllocator>>);
+                                   FlintEngine::Array<ui4, FlintEngine::DYNAMIC_EXTENT, FlintEngine::OSAllocator>>);
     static_assert(sizeof(FlintEngine::List<ui4>) == sizeof(ui4*) + 2 * sizeof(::size));
     static_assert(!FlintStd::is_constructible_v<FlintEngine::List<ui4, FlintEngine::ArenaAllocator>>);
-    constexpr FlintEngine::Array Values{ 2, 4, 6 };
-    static_assert(Values.at(1) == 4);
-    static_assert(FlintStd::span(Values).subspan<1, 2>().back() == 6);
-    static_assert(!FlintStd::is_constructible_v<FlintStd::span<si4>, const FlintEngine::List<si4>&>);
+    constexpr FlintEngine::Array VALUES{ 2, 4, 6 };
+    constexpr FlintEngine::Array<si4, 3> PARTIAL{ 2, 4 };
+    constexpr auto COPY = PARTIAL;
+    static_assert(!std::is_aggregate_v<decltype(PARTIAL)>);
+    static_assert(std::is_trivially_copyable_v<decltype(PARTIAL)>);
+    static_assert(FlintEngine::Array<ui1, 2>{ 0, 255 }[1] == 255);
+    static_assert(COPY[0] == 2 && COPY[1] == 4 && COPY[2] == 0);
+    static_assert(VALUES.at(1) == 4);
+    static_assert(Span(VALUES).Length() == VALUES.size());
+    static_assert(Span(VALUES).subspan(1, 2).Pointer() == VALUES.data() + 1);
+    static_assert(Span(VALUES).subspan<1, 2>().back() == 6);
+    static_assert(!FlintStd::is_constructible_v<Span<si4>, const FlintEngine::List<si4>&>);
 
     struct Tracked
     {
@@ -80,6 +91,15 @@ namespace
 
 int main()
 {
+    try
+    {
+        const FlintEngine::Array<si4, 2> _overflow{ 1, 2, 3 };
+        return 20;
+    }
+    catch (const std::length_error&)
+    {
+    }
+
     FlintEngine::AllocationCounter _first;
     FlintEngine::AllocationCounter _second;
     {
@@ -112,7 +132,7 @@ int main()
     FlintEngine::ArenaAllocator _arena(_storage + 1, sizeof(_storage) - 1);
     si4 _arenaLive = 0;
     {
-        FlintEngine::Array<Block, FlintEngine::DynamicExtent, FlintEngine::ArenaAllocator> _blocks(2, _arena);
+        FlintEngine::Array<Block, FlintEngine::DYNAMIC_EXTENT, FlintEngine::ArenaAllocator> _blocks(2, _arena);
         if (_blocks.Length() != 2 || static_cast<void*>(_blocks.Pointer()) != _storage + 64 || _blocks[0].value != 0)
         {
             return 6;
@@ -149,7 +169,7 @@ int main()
         return 11;
     }
     _arena.Reset();
-    FlintEngine::Array<Block, FlintEngine::DynamicExtent, FlintEngine::ArenaAllocator> _reused(1, _arena);
+    FlintEngine::Array<Block, FlintEngine::DYNAMIC_EXTENT, FlintEngine::ArenaAllocator> _reused(1, _arena);
     if (static_cast<void*>(_reused.Pointer()) != _storage + 64)
     {
         return 12;
@@ -158,7 +178,7 @@ int main()
     FlintEngine::List<si4> _numbers{ 1, 3 };
     _numbers.push_back(_numbers.front());
     _numbers.insert(_numbers.begin() + 1, 2);
-    FlintStd::span _view(_numbers);
+    Span _view(_numbers);
     _view.subspan(2).front() = 4;
     if (FlintStd::erase(_numbers, 1) != 2 || _numbers != FlintEngine::List<si4>{ 2, 4 })
     {

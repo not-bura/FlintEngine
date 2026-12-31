@@ -54,23 +54,24 @@ endfunction()
 include(cmake/FlintCore.cmake)
 
 add_library(FlintDomain STATIC
+    src/Domain/Scene/SceneData.cpp
+    src/Domain/Scene/WorldTransforms.cpp
     src/Domain/Math/Matrix4x4.cpp
     src/Domain/Math/Vector2.cpp
     src/Domain/Math/Vector3.cpp
     src/Domain/Math/Vector4.cpp
     src/Domain/UTF8/UTF8Memory.cpp
-    src/Domain/UTF8/UTF8Text.cpp
-    src/Domain/IO/Path.cpp
 )
 flint_headers(FlintDomain Domain)
 target_link_libraries(FlintDomain PUBLIC FlintCore)
 
-add_library(FlintRuntime STATIC src/Runtime/WorldDocument.cpp src/Runtime/SceneData.cpp src/Runtime/WorldTransforms.cpp)
-target_link_libraries(FlintRuntime PUBLIC FlintDomain)
 add_library(FlintApplication STATIC src/Application/Editor/SceneSession.cpp src/Application/Editor/ProjectSession.cpp)
 target_sources(FlintApplication PRIVATE src/Application/Editor/Actions.cpp src/Application/Editor/Shortcuts.cpp)
 flint_headers(FlintApplication Application)
-target_link_libraries(FlintApplication PUBLIC FlintRuntime)
+target_link_libraries(FlintApplication PUBLIC FlintDomain PRIVATE FlintSceneIO)
+
+add_library(FlintSceneIO STATIC src/Infrastructure/IO/SceneSerializer.cpp src/Infrastructure/IO/WorldDocument.cpp)
+target_link_libraries(FlintSceneIO PUBLIC FlintDomain)
 
 add_library(FlintInfrastructure STATIC
     src/Infrastructure/IO/TextFile.cpp
@@ -81,8 +82,8 @@ add_library(FlintInfrastructure STATIC
 flint_headers(FlintCore Infrastructure/Allocator)
 flint_headers(FlintInfrastructure Infrastructure/IO)
 target_compile_definitions(FlintInfrastructure PRIVATE FLINT_ASSETS=L"${CMAKE_SOURCE_DIR}/assets")
-target_link_libraries(FlintInfrastructure PUBLIC FlintDomain PRIVATE FlintRuntime ole32)
-set_target_properties(FlintCore FlintDomain FlintApplication FlintInfrastructure PROPERTIES FOLDER "Libraries")
+target_link_libraries(FlintInfrastructure PUBLIC FlintSceneIO PRIVATE ole32)
+set_target_properties(FlintCore FlintDomain FlintApplication FlintSceneIO FlintInfrastructure PROPERTIES FOLDER "Libraries")
 
 add_library(FlintUI STATIC src/Presentation/UI/UI.cpp)
 flint_headers(FlintUI Presentation/UI)
@@ -114,10 +115,10 @@ target_include_directories(FlintWorkspace PUBLIC src/Presentation/Editor)
 target_link_libraries(FlintWorkspace PUBLIC FlintToolCore PRIVATE FlintInfrastructure)
 
 option(FLINT_SCRIPT_JIT "Enable x64 FlintScript JIT" OFF)
-add_library(FlintScript STATIC EXCLUDE_FROM_ALL src/Script/Assembly.cpp)
+add_library(FlintScript STATIC EXCLUDE_FROM_ALL src/Domain/Script/Assembly.cpp src/Infrastructure/Script/AssemblyLoader.cpp)
 target_link_libraries(FlintScript PUBLIC FlintCore)
 if(FLINT_SCRIPT_JIT)
-    target_sources(FlintScript PRIVATE src/Script/Jit.cpp)
+    target_sources(FlintScript PRIVATE src/Infrastructure/Script/JIT.cpp)
     target_compile_definitions(FlintScript PUBLIC FLINT_SCRIPT_JIT)
 endif()
 add_executable(fshader tools/FShader.cpp)
@@ -131,8 +132,10 @@ add_custom_target(FlintShaderExport
             -P "${CMAKE_SOURCE_DIR}/cmake/ExportShaders.cmake"
     DEPENDS fshader VERBATIM)
 set_target_properties(FlintShaderExport PROPERTIES FOLDER "Tools")
-add_executable(fscript src/Script/Graph.cpp src/Script/Compiler.cpp src/Script/Native.cpp)
-target_link_libraries(fscript PRIVATE FlintScript)
+add_library(FlintScriptCompiler STATIC src/Domain/Script/Graph/Graph.cpp src/Application/Script/Compiler.cpp)
+target_link_libraries(FlintScriptCompiler PUBLIC FlintScript)
+add_executable(fscript src/Presentation/Script/Entry.cpp src/Infrastructure/Script/Native.cpp)
+target_link_libraries(fscript PRIVATE FlintScriptCompiler)
 include(cmake/FlintNative.cmake)
 option(FLINT_SCRIPT_AOT "Compile trusted Player scripts to native code" OFF)
 if(FLINT_SCRIPT_AOT AND FLINT_SCRIPT_JIT)
@@ -143,8 +146,8 @@ if(FLINT_BUILD_SAMPLES OR FLINT_BUILD_EDITOR OR FLINT_BUILD_PLAYER)
     if(FLINT_BUILD_SAMPLES OR FLINT_BUILD_EDITOR OR FLINT_GRAPHICS_API STREQUAL "Vulkan")
         include(cmake/Vulkan.cmake)
     endif()
-    add_library(FlintScene2D STATIC src/Runtime/Scene2D.cpp src/Runtime/DrawScene2D.cpp)
-    target_link_libraries(FlintScene2D PUBLIC FlintRuntime)
+    add_library(FlintScene2D STATIC src/Presentation/Scene/Scene2D.cpp src/Presentation/Scene/DrawScene2D.cpp)
+    target_link_libraries(FlintScene2D PUBLIC FlintDomain)
 endif()
 if(FLINT_BUILD_SAMPLES OR FLINT_BUILD_EDITOR OR (FLINT_BUILD_PLAYER AND FLINT_PLAYER_PROFILE STREQUAL "Scene" AND FLINT_GRAPHICS_API STREQUAL "Vulkan"))
     include(cmake/Viewport.cmake)
@@ -198,7 +201,7 @@ if(FLINT_BUILD_PLAYER)
     if(NOT FLINT_GRAPHICS_API STREQUAL "Vulkan")
         include(cmake/PlayerShaders.cmake)
         flint_player_shaders(Player "${FLINT_GRAPHICS_API}")
-        target_sources(Player PRIVATE src/Presentation/Player/DesktopPlayer.cpp src/Runtime/SceneProgram.cpp
+        target_sources(Player PRIVATE src/Presentation/Player/DesktopPlayer.cpp src/Application/Scene/SceneProgram.cpp
             src/Presentation/Scene/SceneView.cpp src/Infrastructure/GL/Renderer2D.cpp src/Infrastructure/GL/Primitives.cpp)
         target_link_libraries(Player PRIVATE FlintScene2D FlintScript)
         if(FLINT_GRAPHICS_API STREQUAL "DirectX")
@@ -260,7 +263,7 @@ if(MSVC AND FLINT_COMPACT_TOOLS)
         set_source_files_properties(src/Application/Editor/SceneSession.cpp src/Presentation/Editor/Layout.cpp
             PROPERTIES COMPILE_OPTIONS "$<$<CONFIG:Release>:/O2>")
     endif()
-    foreach(tool FlintRuntime FlintApplication FlintToolCore FlintWorkspace FlintUI FlintEditorWindow FlintEditorRenderer CLI Editor)
+    foreach(tool FlintSceneIO FlintApplication FlintToolCore FlintWorkspace FlintUI FlintEditorWindow FlintEditorRenderer CLI Editor)
         if(TARGET ${tool})
             set_property(TARGET ${tool} PROPERTY INTERPROCEDURAL_OPTIMIZATION_RELEASE TRUE)
             if(FLINT_FAST_EDITING AND tool STREQUAL "FlintUI")
@@ -270,9 +273,9 @@ if(MSVC AND FLINT_COMPACT_TOOLS)
         endif()
     endforeach()
 endif()
-add_library(MCPProtocol STATIC src/MCP/Server.cpp)
-target_include_directories(MCPProtocol PUBLIC src third_party)
-install(FILES third_party/nlohmann/LICENSE.MIT DESTINATION licenses/nlohmann COMPONENT MCP)
+add_library(MCPProtocol STATIC src/Presentation/MCP/Server.cpp)
+target_include_directories(MCPProtocol PUBLIC src)
+target_link_libraries(MCPProtocol PRIVATE windowsapp)
 add_executable(MCP src/Presentation/MCP/Entry.cpp src/Presentation/MCP/Tools.cpp)
 target_link_libraries(MCP PRIVATE MCPProtocol FlintToolCore FlintInfrastructure)
 set_target_properties(MCP PROPERTIES OUTPUT_NAME flint-mcp)
@@ -375,17 +378,17 @@ if(MSVC)
     target_compile_options(BenchNative PRIVATE /arch:AVX2)
 endif()
 if(BUILD_TESTING AND FLINT_SCRIPT_JIT)
-    add_executable(ScriptJitTests tests/ScriptJit.cpp)
-    target_link_libraries(ScriptJitTests PRIVATE FlintScript)
+    add_executable(ScriptJITTests tests/ScriptJIT.cpp)
+    target_link_libraries(ScriptJITTests PRIVATE FlintScript)
     set(jit_dir "${CMAKE_BINARY_DIR}/jit-tests/$<CONFIG>")
-    add_custom_target(JitFixtures
+    add_custom_target(JITFixtures
         COMMAND ${CMAKE_COMMAND} -E make_directory "${jit_dir}"
         COMMAND fscript build "${CMAKE_SOURCE_DIR}/tools/ScriptBench/MathLib.fscript" "${jit_dir}/MathLib.fassembly"
         COMMAND fscript build "${CMAKE_SOURCE_DIR}/tools/ScriptBench/Bench.fscript" "${jit_dir}/Bench.fassembly"
-        COMMAND fscript build "${CMAKE_SOURCE_DIR}/tests/ScriptJit.fscript" "${jit_dir}/ScriptJit.fassembly"
+        COMMAND fscript build "${CMAKE_SOURCE_DIR}/tests/ScriptJIT.fscript" "${jit_dir}/ScriptJIT.fassembly"
         DEPENDS fscript VERBATIM)
-    add_dependencies(ScriptJitTests JitFixtures)
-    add_test(NAME FlintScriptJit COMMAND ScriptJitTests "${jit_dir}/ScriptJit.fassembly")
+    add_dependencies(ScriptJITTests JITFixtures)
+    add_test(NAME FlintScriptJIT COMMAND ScriptJITTests "${jit_dir}/ScriptJIT.fassembly")
 endif()
 
 if(CMAKE_GENERATOR MATCHES "^Visual Studio" AND NOT flint_output_dir STREQUAL CMAKE_BINARY_DIR)

@@ -1,4 +1,5 @@
 #pragma once
+#include "Domain/Collections/Span.hpp"
 
 #include "Domain/Std/Algorithm.h"
 #include "Domain/Std/Containers.h"
@@ -15,10 +16,10 @@ namespace FlintEngine::Vulkan
 {
     struct Bounds
     {
-        float center[4]{};
-        float extent[4]{};
+        float center[4]{ 0.f, 0.f, 0.f, 0.f };
+        float extent[4]{ 0.f, 0.f, 0.f, 0.f };
 
-        explicit Bounds(FlintStd::span<const Vertex3D> vertices)
+        explicit Bounds(Span<const Vertex3D> vertices)
         {
             auto _min = vertices.front().position;
             auto _max = _min;
@@ -47,7 +48,7 @@ namespace FlintEngine::Vulkan
         Buffer models;
         FlintStd::unique_ptr<Buffer> staging;
 
-        InstanceData(vk::PhysicalDevice gpu, vk::Device device, FlintStd::span<const Matrix4x4> models)
+        InstanceData(vk::PhysicalDevice gpu, vk::Device device, Span<const Matrix4x4> models)
             : count(ui4(models.size()))
             , models(gpu, device, models.size_bytes(),
                        vk::BufferUsageFlagBits::eStorageBuffer | vk::BufferUsageFlagBits::eTransferDst,
@@ -78,7 +79,7 @@ namespace FlintEngine::Vulkan
     // NOTE: Each draw owns its visibility and indirect results even if two draws share the same models.
     struct InstanceBatch
     {
-        static constexpr auto storage = vk::DescriptorType::eStorageBuffer;
+        static constexpr auto STORAGE = vk::DescriptorType::eStorageBuffer;
         vk::UniqueDescriptorPool pool;
         vk::DescriptorSet set;
         FlintStd::unique_ptr<Buffer> visible;
@@ -88,7 +89,7 @@ namespace FlintEngine::Vulkan
 
         InstanceBatch(vk::Device device, vk::DescriptorSetLayout layout)
         {
-            vk::DescriptorPoolSize _size(storage, 3);
+            vk::DescriptorPoolSize _size(STORAGE, 3);
             pool = device.createDescriptorPoolUnique({ {}, 1, 1, &_size });
             set = device.allocateDescriptorSets({ *pool, 1, &layout }).front();
         }
@@ -101,7 +102,7 @@ namespace FlintEngine::Vulkan
             vk::WriteDescriptorSet _writes[3];
             for (ui4 i = 0; i < 3; ++i)
             {
-                _writes[i] = vk::WriteDescriptorSet(set, i, 0, 1, storage, nullptr, &_buffers[i]);
+                _writes[i] = vk::WriteDescriptorSet(set, i, 0, 1, STORAGE, nullptr, &_buffers[i]);
             }
             device.updateDescriptorSets(_writes, {});
         }
@@ -118,7 +119,7 @@ namespace FlintEngine::Vulkan
             }
 
             const VkDrawIndexedIndirectCommand _draws[]{ { indexCount, 0, 0, 0, 0 }, { indexCount, 0, 0, 0, 0 } };
-            commands.Upload(gpu, device, FlintStd::span<const VkDrawIndexedIndirectCommand>(_draws),
+            commands.Upload(gpu, device, Span<const VkDrawIndexedIndirectCommand>(_draws),
                               vk::BufferUsageFlagBits::eIndirectBuffer | vk::BufferUsageFlagBits::eStorageBuffer);
             Bind(device, *data.models.buffer, *visible->buffer, *commands.buffer);
         }
@@ -126,7 +127,7 @@ namespace FlintEngine::Vulkan
 
     struct InstancePipeline
     {
-        static constexpr auto compute = vk::ShaderStageFlagBits::eCompute;
+        static constexpr auto COMPUTE = vk::ShaderStageFlagBits::eCompute;
         vk::UniqueDescriptorSetLayout layout;
         vk::UniquePipelineLayout computeLayout;
         vk::UniquePipeline pipeline;
@@ -140,11 +141,11 @@ namespace FlintEngine::Vulkan
 #ifndef FLINT_FLAT_ONLY
         void Warmup(vk::PhysicalDevice gpu, vk::Device device, vk::DescriptorSetLayout lights, vk::PipelineCache cache)
         {
-            constexpr auto _stages = compute | vk::ShaderStageFlagBits::eVertex;
-            constexpr auto _storage = InstanceBatch::storage;
-            const vk::DescriptorSetLayoutBinding _bindings[]{ { 0, _storage, 1, _stages },
-                                                              { 1, _storage, 1, _stages },
-                                                              { 2, _storage, 1, compute } };
+            constexpr auto STAGES = COMPUTE | vk::ShaderStageFlagBits::eVertex;
+            constexpr auto STORAGE_TYPE = InstanceBatch::STORAGE;
+            const vk::DescriptorSetLayoutBinding _bindings[]{ { 0, STORAGE_TYPE, 1, STAGES },
+                                                              { 1, STORAGE_TYPE, 1, STAGES },
+                                                              { 2, STORAGE_TYPE, 1, COMPUTE } };
             layout = device.createDescriptorSetLayoutUnique({ {}, 3, _bindings });
 
             // NOTE: Direct draws never read the buffers but share the same vertex shader interface.
@@ -153,14 +154,14 @@ namespace FlintEngine::Vulkan
             direct = FlintStd::make_unique<InstanceBatch>(device, *layout);
             direct->Bind(device, *dummy->buffer, *dummy->buffer, *dummy->buffer);
 
-            constexpr ui4 _code[] =
+            constexpr ui4 CODE[] =
 #include "cull.comp.inc"
                 ;
             const vk::DescriptorSetLayout _layouts[]{ *layout, lights };
-            vk::PushConstantRange _push(compute, 0, sizeof(CullConstants));
+            vk::PushConstantRange _push(COMPUTE, 0, sizeof(CullConstants));
             computeLayout = device.createPipelineLayoutUnique({ {}, 2, _layouts, 1, &_push });
-            auto _module = device.createShaderModuleUnique({ {}, sizeof(_code), _code });
-            vk::PipelineShaderStageCreateInfo _stage({}, compute, *_module, "main");
+            auto _module = device.createShaderModuleUnique({ {}, sizeof(CODE), CODE });
+            vk::PipelineShaderStageCreateInfo _stage({}, COMPUTE, *_module, "main");
             pipeline = device.createComputePipelineUnique(cache, { {}, _stage, *computeLayout }).value;
         }
 
@@ -188,7 +189,7 @@ namespace FlintEngine::Vulkan
             const vk::DescriptorSet _sets[]{ batches[slot].set, lights };
             cmd.bindPipeline(vk::PipelineBindPoint::eCompute, *pipeline);
             cmd.bindDescriptorSets(vk::PipelineBindPoint::eCompute, *computeLayout, 0, _sets, {});
-            cmd.pushConstants(*computeLayout, compute, 0, sizeof(constants), &constants);
+            cmd.pushConstants(*computeLayout, COMPUTE, 0, sizeof(constants), &constants);
             cmd.dispatch((constants.count + 63u) / 64u, 1, 1);
         }
 
@@ -197,13 +198,13 @@ namespace FlintEngine::Vulkan
             using Stage = vk::PipelineStageFlagBits;
             using Access = vk::AccessFlagBits;
             auto _access = Access::eIndirectCommandRead | Access::eShaderRead;
-            auto _stages = Stage::eDrawIndirect | Stage::eVertexShader;
+            auto STAGES = Stage::eDrawIndirect | Stage::eVertexShader;
 #ifdef _DEBUG
             _access |= Access::eHostRead;
-            _stages |= Stage::eHost;
+            STAGES |= Stage::eHost;
 #endif
             const vk::MemoryBarrier _ready(Access::eShaderWrite, _access);
-            cmd.pipelineBarrier(Stage::eComputeShader, _stages, {}, _ready, {}, {});
+            cmd.pipelineBarrier(Stage::eComputeShader, STAGES, {}, _ready, {}, {});
         }
     };
 }

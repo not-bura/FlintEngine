@@ -1,11 +1,12 @@
 #pragma once
+#include "Domain/Collections/Span.hpp"
 #include "Domain/Std/Containers.h"
 #include "Domain/Std/Memory.h"
 
-#include "Runtime/SceneObjects.h"
+#include "Application/Scene/SceneObjects.h"
 #include <array>
-#include "Runtime/SceneProgram.h"
-#include "Runtime/WorldTransforms.h"
+#include "Application/Scene/SceneProgram.h"
+#include "Domain/Scene/WorldTransforms.h"
 
 namespace FlintEngine::Presentation
 {
@@ -15,7 +16,7 @@ namespace FlintEngine::Presentation
         FlintEngine::List<SceneObject> animated;
         FlintEngine::List<FlintStd::shared_ptr<ComponentData>> overrides;
         FlintEngine::List<Script::Context::Field> fields;
-        void Animate(const Runtime::SceneProgram::Callback& update, sf4 seconds, sf4 delta, FlintStd::span<const ui1> keys);
+        void Animate(const Runtime::SceneProgram::Callback& update, sf4 seconds, sf4 delta, Span<const ui1> keys);
         const FlintEngine::List<SceneObject>& Objects() const
         {
             return animated.empty() ? source.Read() : animated;

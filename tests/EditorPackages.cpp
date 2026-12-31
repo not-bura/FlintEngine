@@ -69,7 +69,7 @@ namespace
         const auto _layout = PackageRemoval::Arrange(_area);
         const PackageRemoval _request{ HWND_MESSAGE, _store.root, "feature", "1.0.0" };
         auto _dialog = _request;
-        FlintStd::string _status;
+        FlintEngine::UTF8String _status;
         FlintEngine::UI::DrawCommandBuffer _buffer;
         _dialog.Emit(_buffer, _area);
         Check(_buffer.Count() != 0);

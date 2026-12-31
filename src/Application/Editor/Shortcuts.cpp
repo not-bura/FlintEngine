@@ -71,10 +71,10 @@ namespace FlintEngine::Editor
 
     namespace
     {
-        template <typename T> void ReadFlag(FlintStd::istream& input, const FlintStd::string& tag, T& settings)
+        template <typename T> void ReadFlag(FlintStd::istream& input, const UTF8String& tag, T& settings)
         {
             ui4 _index{};
-            FlintStd::string _id, _key;
+            UTF8String _id, _key;
             if (!(input >> _index) || _index >= settings.size())
             {
                 throw FlintStd::runtime_error("Invalid shortcut layer");
@@ -105,8 +105,8 @@ namespace FlintEngine::Editor
         {
             const auto _data = m_storage.Read(path);
             FlintStd::istringstream _in{ FlintStd::NativeString(_data.View()) };
-            FlintStd::string _tag, _version;
-            if (!(_in >> _tag >> _version) || _tag != "FlintShortcutUser" || Version::Parse(_version) != ShortcutUserVersion)
+            UTF8String _tag, _version;
+            if (!(_in >> _tag >> _version) || _tag != "FlintShortcutUser" || Version::Parse(_version) != SHORTCUT_USER_VERSION)
             {
                 throw FlintStd::runtime_error("Invalid user shortcut preferences");
             }
@@ -128,9 +128,9 @@ namespace FlintEngine::Editor
         {
             const auto _data = m_storage.Read(_next.path);
             FlintStd::istringstream _in{ FlintStd::NativeString(_data.View()) };
-            FlintStd::string _tag, _id, _key;
-            FlintStd::string _version;
-            if (!(_in >> _tag >> _version) || _tag != "FlintShortcuts" || Version::Parse(_version) != ShortcutsVersion)
+            UTF8String _tag, _id, _key;
+            UTF8String _version;
+            if (!(_in >> _tag >> _version) || _tag != "FlintShortcuts" || Version::Parse(_version) != SHORTCUTS_VERSION)
             {
                 throw FlintStd::runtime_error("Invalid shortcut file");
             }
@@ -184,7 +184,7 @@ namespace FlintEngine::Editor
     {
         const auto& _settings = At(layer);
         FlintStd::ostringstream _out;
-        _out << "FlintShortcuts " << ShortcutsVersion.ToString() << '\n';
+        _out << "FlintShortcuts " << SHORTCUTS_VERSION.ToString() << '\n';
         for (const auto& [id, keys] : _settings.keys)
         {
             if (keys.empty())
@@ -236,7 +236,7 @@ namespace FlintEngine::Editor
             throw FlintStd::runtime_error("User preferences unavailable");
         }
         FlintStd::ostringstream _out;
-        _out << "FlintShortcutUser " << ShortcutUserVersion.ToString() << '\n';
+        _out << "FlintShortcutUser " << SHORTCUT_USER_VERSION.ToString() << '\n';
         for (ui4 i = 0; i < settings.size(); ++i)
         {
             const auto& _flags = settings[i];
@@ -292,7 +292,7 @@ namespace FlintEngine::Editor
 
     FlintStd::optional<Shortcuts::Layer> Shortcuts::ActiveLayer(const UTF8Text& id) const
     {
-        for (auto layer : Layers)
+        for (auto layer : LAYERS)
         {
             if (Enabled(layer, id) && Get(layer, id))
             {
@@ -309,7 +309,7 @@ namespace FlintEngine::Editor
 
     bool Shortcuts::Conflict(Layer layer, const UTF8Text& id, const UTF8Text& key) const
     {
-        for (auto scope : Layers)
+        for (auto scope : LAYERS)
         {
             if (scope > layer)
             {

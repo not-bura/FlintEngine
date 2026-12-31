@@ -52,11 +52,11 @@ int main()
 {
     using FlintEngine::Editor::Docking;
     const auto _text = FlintEngine::Editor::CreateDirectWriteRasterizer();
-    const auto _width = [&](FlintStd::string_view title)
-    { return _text->Rasterize(title, 1024).width + Docking::TabPadding; };
+    const auto _width = [&](FlintEngine::UTF8StringView title)
+    { return _text->Rasterize(title, 1024).width + Docking::TAB_PADDING; };
     const auto _hierarchyWidth = _width("Hierarchy");
     const auto _sceneWidth = _width("Scene");
-    const auto _secondTab = Docking::FloatingInset + _hierarchyWidth + 15;
+    const auto _secondTab = Docking::FLOATING_INSET + _hierarchyWidth + 15;
     FlintEngine::Editor::EditorHost _editor;
     const auto _main = _editor.CreateWindowHandle(GetModuleHandleW(nullptr));
     if (!_main)
@@ -216,7 +216,7 @@ int main()
     }
     RECT _packageBounds{};
     GetClientRect(_packageTool, &_packageBounds);
-    const auto _packageAdd = MAKELPARAM(_packageBounds.right * 5 / 8, Docking::FloatingHeaderHeight + 15);
+    const auto _packageAdd = MAKELPARAM(_packageBounds.right * 5 / 8, Docking::FLOATING_HEADER_HEIGHT + 15);
     const auto _timer = SetTimer(_packageTool, 901, 50, [](HWND owner, UINT, UINT_PTR, DWORD)
     {
         EnumThreadWindows(GetCurrentThreadId(), [](HWND dialog, LPARAM data) -> BOOL
@@ -509,7 +509,7 @@ int main()
     {
         return 38;
     }
-    _closeTab(_host, MAKELPARAM(Docking::FloatingInset + _sceneWidth + 15, 19));
+    _closeTab(_host, MAKELPARAM(Docking::FLOATING_INSET + _sceneWidth + 15, 19));
     _closeTab(_host, _firstTab);
     if (IsWindow(_host) || !IsWindow(_main))
     {

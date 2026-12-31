@@ -27,7 +27,7 @@ namespace FlintEngine::Editor
         using Package = PackageStore::Package;
         using Versions = PackageStore::Versions;
 
-        void Require(bool valid, const FlintStd::string& reason)
+        void Require(bool valid, const UTF8String& reason)
         {
             if (!valid)
             {
@@ -35,17 +35,17 @@ namespace FlintEngine::Editor
             }
         }
 
-        FlintStd::string FromWide(FlintStd::wstring_view value)
+        UTF8String FromWide(FlintStd::wstring_view value)
         {
             return FlintStd::FromNativeString(winrt::to_string(value));
         }
 
-        winrt::hstring ToHString(FlintStd::string_view value)
+        winrt::hstring ToHString(UTF8StringView value)
         {
             return winrt::to_hstring(FlintStd::NativeString(value));
         }
 
-        FlintStd::string Utf8(const File& path)
+        UTF8String UTF8(const File& path)
         {
             return FromWide(path.wstring());
         }
@@ -55,10 +55,10 @@ namespace FlintEngine::Editor
             return (GetFileAttributesW(file.c_str()) & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
         }
 
-        FlintEngine::Array<ui4, 3> Validate(const FlintStd::string& id, FlintStd::string_view version)
+        FlintEngine::Array<ui4, 3> Validate(const UTF8String& id, UTF8StringView version)
         {
             Require(!id.empty() && id.size() <= 128 && id.front() != '.' && id.back() != '.' &&
-                    id.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789._-") == FlintStd::string::npos,
+                    id.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789._-") == UTF8String::NPOS,
                     "Invalid package name: " + id);
             FlintEngine::Array<ui4, 3> _parts{};
             for (size i = 0; i < 3; ++i)
@@ -66,7 +66,7 @@ namespace FlintEngine::Editor
                 const auto _end = version.find('.');
                 const auto _field = version.substr(0, _end);
                 const auto _result = FlintStd::from_chars(_field.data(), _field.data() + _field.size(), _parts[i]);
-                Require((_end == version.npos) == (i == 2) && _result.ec == FlintStd::errc{} &&
+                Require((_end == version.NPOS) == (i == 2) && _result.ec == FlintStd::errc{} &&
                         _result.ptr == _field.data() + _field.size() && FlintStd::to_string(_parts[i]) == _field,
                         "Expected major.minor.patch for " + id);
                 if (i < 2)
@@ -84,8 +84,8 @@ namespace FlintEngine::Editor
             {
                 for (const auto& item : data.GetNamedObject(field))
                 {
-                    const FlintStd::string _id = FromWide(item.Key());
-                    const FlintStd::string _version = FromWide(item.Value().GetString());
+                    const UTF8String _id = FromWide(item.Key());
+                    const UTF8String _version = FromWide(item.Value().GetString());
                     Validate(_id, _version);
                     _items.emplace(_id, _version);
                 }
@@ -101,8 +101,8 @@ namespace FlintEngine::Editor
             if (_wcsicmp(file.extension().c_str(), L".fscript") == 0)
             {
                 _p.legacy = true;
-                _p.title = Utf8(file.stem());
-                _p.id = "file:" + Utf8(file.filename());
+                _p.title = UTF8(file.stem());
+                _p.id = "file:" + UTF8(file.filename());
                 _p.description = "Standalone FlintScript";
                 return _p;
             }
@@ -183,12 +183,12 @@ namespace FlintEngine::Editor
         }
     }
 
-    FlintStd::string PackageStore::Read(const File& file)
+    UTF8String PackageStore::Read(const File& file)
     {
         FlintStd::ifstream _in(file, FlintStd::ios::binary | FlintStd::ios::ate);
         const auto _length = _in.tellg();
         Require(_length >= 0 && _length <= 1024 * 1024, "Missing or oversized document");
-        FlintStd::string _text(static_cast<size>(_length), '\0');
+        UTF8String _text(static_cast<size>(_length), '\0');
         Require(static_cast<bool>(_in.seekg(0).read(_text.Bytes(), _length)), "Read failed");
         if (_text.starts_with("\xef\xbb\xbf"))
         {
@@ -197,7 +197,7 @@ namespace FlintEngine::Editor
         return _text;
     }
 
-    const PackageStore::Package* PackageStore::Find(const FlintStd::string& id, const FlintStd::string& version) const
+    const PackageStore::Package* PackageStore::Find(const UTF8String& id, const UTF8String& version) const
     {
         for (const auto& item : catalog)
         {
@@ -248,7 +248,7 @@ namespace FlintEngine::Editor
                     try
                     {
                         auto _p = Parse(_folder ? item.path() / "package.json" : item.path());
-                        if (_folder && Utf8(item.path().filename()) != _p.id + "@" + _p.version)
+                        if (_folder && UTF8(item.path().filename()) != _p.id + "@" + _p.version)
                         {
                             continue;
                         }
@@ -264,7 +264,7 @@ namespace FlintEngine::Editor
                     }
                     catch (...)
                     {
-                        warning = "Invalid package: " + Utf8(item.path().filename());
+                        warning = "Invalid package: " + UTF8(item.path().filename());
                     }
                 }
             };
@@ -341,8 +341,8 @@ namespace FlintEngine::Editor
         {
             _requested[package.id] = package.version;
         }
-        FlintStd::set<FlintStd::string> _visiting;
-        FlintStd::function<void(const FlintStd::string&, const FlintStd::string&)> _visit;
+        FlintStd::set<UTF8String> _visiting;
+        FlintStd::function<void(const UTF8String&, const UTF8String&)> _visit;
         _visit = [&](const auto& id, const auto& version)
         {
             Require(!_visiting.contains(id), "Dependency cycle: " + id);

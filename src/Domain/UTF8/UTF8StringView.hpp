@@ -106,13 +106,13 @@ namespace FlintEngine
     {
         if (value.empty())
         {
-            return offset <= size() ? offset : npos;
+            return offset <= size() ? offset : NPOS;
         }
         while (offset < size() && value.size() <= size() - offset)
         {
             const auto* _at = std::char_traits<char>::find(data() + offset, size() - offset, value.data()[0]);
-            offset = _at ? static_cast<::size>(_at - data()) : npos;
-            if (offset == npos)
+            offset = _at ? static_cast<::size>(_at - data()) : NPOS;
+            if (offset == NPOS)
             {
                 break;
             }
@@ -122,43 +122,43 @@ namespace FlintEngine
             }
             ++offset;
         }
-        return npos;
+        return NPOS;
     }
 
     constexpr ::size UTF8StringView::find_first_of(UTF8StringView chars, ::size offset) const noexcept
     {
         for (auto i = offset; i < size(); ++i)
         {
-            if (chars.find({ m_pointer + i, 1 }) != npos)
+            if (chars.find({ m_pointer + i, 1 }) != NPOS)
             {
                 return i;
             }
         }
-        return npos;
+        return NPOS;
     }
 
     constexpr ::size UTF8StringView::find_first_not_of(UTF8StringView chars, ::size offset) const noexcept
     {
         for (auto i = offset; i < size(); ++i)
         {
-            if (chars.find({ m_pointer + i, 1 }) == npos)
+            if (chars.find({ m_pointer + i, 1 }) == NPOS)
             {
                 return i;
             }
         }
-        return npos;
+        return NPOS;
     }
 
     constexpr ::size UTF8StringView::find_last_not_of(UTF8StringView chars) const noexcept
     {
         for (auto i = size(); i > 0; --i)
         {
-            if (chars.find({ m_pointer + i - 1, 1 }) == npos)
+            if (chars.find({ m_pointer + i - 1, 1 }) == NPOS)
             {
                 return i - 1;
             }
         }
-        return npos;
+        return NPOS;
     }
 
     constexpr ::size UTF8StringView::find_first_not_of(UTF8Char value, ::size offset) const noexcept
@@ -169,7 +169,7 @@ namespace FlintEngine
         {
             offset += _pattern.size();
         }
-        return offset < size() ? offset : npos;
+        return offset < size() ? offset : NPOS;
     }
 
     constexpr ::size UTF8StringView::find_last_not_of(UTF8Char value) const noexcept
@@ -181,6 +181,6 @@ namespace FlintEngine
         {
             _rest.remove_suffix(_pattern.size());
         }
-        return _rest.empty() ? npos : _rest.size() - 1;
+        return _rest.empty() ? NPOS : _rest.size() - 1;
     }
 }

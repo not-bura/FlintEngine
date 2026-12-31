@@ -13,13 +13,13 @@
 
 namespace FlintEngine::UI
 {
-    StringId Definition::AddString(FlintStd::string text)
+    StringId Definition::AddString(UTF8String text)
     {
         strings.emplace_back(FlintStd::move(text));
         return { static_cast<ui4>(strings.size() - 1) };
     }
 
-    FlintStd::string_view Definition::Get(StringId id) const
+    UTF8StringView Definition::Get(StringId id) const
     {
         return strings.at(id.value).View();
     }
@@ -36,7 +36,7 @@ namespace FlintEngine::UI
         return _px && _px->value > 0 ? _px->value : fallback;
     }
 
-    Rect Tree::BoundsOf(FlintStd::string_view id) const
+    Rect Tree::BoundsOf(UTF8StringView id) const
     {
         const auto _it = m_ids.find(id);
         return _it == m_ids.end() ? Rect{} : Bounds(_it->second);
@@ -48,7 +48,7 @@ namespace FlintEngine::UI
         return _it != m_corners.end() && _it->index == index ? _it->radius : 0;
     }
 
-    PaintStyle Tree::StyleOf(FlintStd::string_view id) const
+    PaintStyle Tree::StyleOf(UTF8StringView id) const
     {
         const auto _it = m_ids.find(id);
         if (_it == m_ids.end())

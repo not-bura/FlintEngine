@@ -2,13 +2,13 @@
 #include "Domain/Std/Math.h"
 #include "Domain/Std/Values.h"
 
-#include "Script/NativeApi.h"
+#include "Infrastructure/Script/NativeAPI.h"
 #include "Player.h"
 #ifdef FLINT_SCRIPT
 #ifdef FLINT_SCRIPT_AOT
 extern "C" __declspec(dllimport) float FLINT_SCRIPT_EXPORT(BackgroundBlue)(float);
 #else
-#include "Script/Jit.h"
+#include "Application/Script/JIT.h"
 #include <functional>
 #include "Infrastructure/IO/TextFile.h"
 #endif
@@ -16,7 +16,7 @@ extern "C" __declspec(dllimport) float FLINT_SCRIPT_EXPORT(BackgroundBlue)(float
 #endif
 #include "Infrastructure/GL/RenderContext.h"
 #include "Infrastructure/GL/Renderer2D.h"
-#include "Runtime/Scene2D.h"
+#include "Presentation/Scene/Scene2D.h"
 #include <stdexcept>
 
 namespace FlintEngine
@@ -38,12 +38,12 @@ namespace FlintEngine
         const auto _path = IO::ExecutableDirectory().Join(UTF8Text("Game.fassembly"));
         const auto _load = [&]() -> FlintStd::function<sf4(sf4)>
         {
-            const auto _assembly = Script::Assembly::Load(_path.Native());
+            const auto _assembly = Script::Assembly::Load(_path);
             const auto& _fn = _assembly.Find("BackgroundBlue");
 #ifdef FLINT_SCRIPT_JIT
             try
             {
-                return Script::JitFunction(_fn);
+                return Script::JITFunction(_fn);
             }
             catch (const FlintStd::runtime_error& error)
             {

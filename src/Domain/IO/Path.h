@@ -10,15 +10,15 @@ namespace FlintEngine
     class Path
     {
     private:
-        FlintStd::filesystem::path m_value;
-        explicit Path(FlintStd::filesystem::path value);
+        std::filesystem::path m_value;
+        explicit Path(std::filesystem::path value);
 
     public:
         Path() = default;
-        static Path FromNative(FlintStd::filesystem::path value);
+        static Path FromNative(std::filesystem::path value);
 #ifdef _WIN32
         static Path FromNative(const char*) = delete;
-        static Path FromNative(const FlintStd::string&) = delete;
+        static Path FromNative(const UTF8String&) = delete;
 #endif
         static Path FromUTF8(const UTF8Text& text);
         bool operator==(const Path&) const = default;
@@ -27,11 +27,11 @@ namespace FlintEngine
             return m_value.empty();
         }
 
-        const FlintStd::filesystem::path& Native() const& noexcept
+        const std::filesystem::path& Native() const& noexcept
         {
             return m_value;
         }
-        const FlintStd::filesystem::path& Native() const&& = delete;
+        const std::filesystem::path& Native() const&& = delete;
 
         Path Parent() const;
         Path Join(const UTF8Text& child) const;

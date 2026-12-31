@@ -22,7 +22,7 @@ namespace FlintEngine::Editor
             si4 height;
             size capacity;
 
-            List(const UI::Tree& tree, FlintStd::string_view id, FlintStd::string_view row)
+            List(const UI::Tree& tree, UTF8StringView id, UTF8StringView row)
                 : bounds(tree.BoundsOf(id))
                 , style(tree.StyleOf(row))
                 , height(style.PixelHeight(24))
@@ -175,7 +175,7 @@ namespace FlintEngine::Editor
         }
     }
 
-    bool Panels::Action(FlintStd::string_view id, SceneSession& session)
+    bool Panels::Action(UTF8StringView id, SceneSession& session)
     {
         if (id.starts_with("shell"))
         {
@@ -233,7 +233,7 @@ namespace FlintEngine::Editor
         return true;
     }
 
-    UTF8Text Panels::Label(FlintStd::string_view id, bool dirty) const
+    UTF8Text Panels::Label(UTF8StringView id, bool dirty) const
     {
         if (id.starts_with("shell"))
         {

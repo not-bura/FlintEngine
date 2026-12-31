@@ -1,6 +1,6 @@
 #pragma once
 #include "SceneView.h"
-#include "Runtime/SceneProgram.h"
+#include "Application/Scene/SceneProgram.h"
 #include "Infrastructure/GL/Camera3D.h"
 #include "Infrastructure/GL/StreamingScene.h"
 

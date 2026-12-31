@@ -10,7 +10,7 @@ namespace FlintEngine
     class UTF8String
     {
         List<UTF8Byte> m_bytes;
-        UTF8Byte m_zero{};
+        UTF8Byte m_zero = u8'\0';
 
         static ::size Storage(::size length);
 
@@ -18,7 +18,7 @@ namespace FlintEngine
 
     public:
         using value_type = UTF8Char;
-        static constexpr ::size npos = UTF8StringView::npos;
+        static constexpr ::size NPOS = UTF8StringView::NPOS;
         UTF8String() = default;
         UTF8String(const char* source);
         UTF8String(const char* source, ::size length);
@@ -64,11 +64,11 @@ namespace FlintEngine
         UTF8String& append(UTF8StringView value, ::size offset, ::size count);
         UTF8String& operator+=(UTF8StringView value);
         UTF8String& operator+=(UTF8Char value);
-        void erase(::size at, ::size count = npos);
+        void erase(::size at, ::size count = NPOS);
         void insert(::size at, UTF8StringView value);
         void replace(::size at, ::size count, ::size length, UTF8Byte value);
         void replace(::size at, ::size count, UTF8StringView value, ::size offset, ::size length);
-        UTF8String substr(::size offset, ::size length = npos) const;
+        UTF8String substr(::size offset, ::size length = NPOS) const;
         int compare(::size offset, ::size length, UTF8StringView text) const;
         template <class V>
         ::size find(const V& value, ::size offset = 0) const noexcept;

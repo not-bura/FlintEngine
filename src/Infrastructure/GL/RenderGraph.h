@@ -44,7 +44,7 @@ namespace FlintEngine::RenderGraph
 
     struct Plan
     {
-        FlintEngine::Array<Node, 8> steps{};
+        FlintEngine::Array<Node, 8> steps = decltype(steps)::Filled(Node{ Pass::PathTrace, 0, 0 });
         ui4 count = 0;
     };
 
@@ -118,18 +118,18 @@ namespace FlintEngine::RenderGraph
     {
         const auto _finish = [bloom](auto... passes)
         {
-            constexpr Node _present{ Pass::Present, BackBuffer, 0 };
+            constexpr Node PRESENT{ Pass::Present, BackBuffer, 0 };
             const Node _composite{ Pass::Composite, SceneColor | (bloom ? Glow : 0u), BackBuffer };
             if (bloom)
             {
-                constexpr Node _horizontal{ Pass::BloomHorizontal, SceneColor, Bright };
-                constexpr Node _vertical{ Pass::BloomVertical, Bright, Glow };
-                return Compile(FlintEngine::Array{ _present, _composite, _vertical, _horizontal, passes... });
+                constexpr Node HORIZONTAL{ Pass::BloomHorizontal, SceneColor, Bright };
+                constexpr Node VERTICAL{ Pass::BloomVertical, Bright, Glow };
+                return Compile(FlintEngine::Array{ PRESENT, _composite, VERTICAL, HORIZONTAL, passes... });
             }
-            return Compile(FlintEngine::Array{ _present, _composite, passes... });
+            return Compile(FlintEngine::Array{ PRESENT, _composite, passes... });
         };
         const ui4 _input = shadows ? Shadow : 0u;
-        constexpr Node _shadow{ Pass::ShadowMap, 0, Shadow };
+        constexpr Node SHADOW{ Pass::ShadowMap, 0, Shadow };
         Plan _plan;
         if (trace)
         {
@@ -138,14 +138,14 @@ namespace FlintEngine::RenderGraph
         else if (deferred)
         {
             const Node _lighting{ Pass::Lighting, Albedo | Normal | Depth | _input, SceneColor };
-            constexpr Node _geometry{ Pass::Geometry, 0, Albedo | Normal | Depth };
-            _plan = shadows ? _finish(_lighting, _shadow, _geometry) : _finish(_lighting, _geometry);
+            constexpr Node GEOMETRY{ Pass::Geometry, 0, Albedo | Normal | Depth };
+            _plan = shadows ? _finish(_lighting, SHADOW, GEOMETRY) : _finish(_lighting, GEOMETRY);
         }
         else
         {
             const ui4 _targets = SceneColor | (opaque ? Depth : 0u) | (msaa ? Multisample : 0u);
             const Node _scene{ Pass::Scene, _input, _targets };
-            _plan = shadows ? _finish(_scene, _shadow) : _finish(_scene);
+            _plan = shadows ? _finish(_scene, SHADOW) : _finish(_scene);
         }
 
         if (!_plan.count)
@@ -155,16 +155,16 @@ namespace FlintEngine::RenderGraph
         return _plan;
     }
 
-    inline constexpr Plan tracePlans[]{ Build(false, false, false, false, false, true),
+    inline constexpr Plan TRACE_PLANS[]{ Build(false, false, false, false, false, true),
                                         Build(false, false, false, false, true, true) };
-    inline constexpr Plan deferredPlans[]{ Build(true, true, false), Build(true, true, false, true) };
-    inline constexpr Plan forwardPlans[3][2] = { { Build(false, false, false), Build(false, false, true) },
+    inline constexpr Plan DEFERRED_PLANS[]{ Build(true, true, false), Build(true, true, false, true) };
+    inline constexpr Plan FORWARD_PLANS[3][2] = { { Build(false, false, false), Build(false, false, true) },
                                                  { Build(true, false, false), Build(true, false, true) },
                                                  { Build(true, false, false, true), Build(true, false, true, true) } };
 
-    inline constexpr Plan deferredBloom[]{ Build(true, true, false, false, true),
+    inline constexpr Plan DEFERRED_BLOOM[]{ Build(true, true, false, false, true),
                                            Build(true, true, false, true, true) };
-    inline constexpr Plan forwardBloom[3][2] = {
+    inline constexpr Plan FORWARD_BLOOM[3][2] = {
         { Build(false, false, false, false, true), Build(false, false, true, false, true) },
         { Build(true, false, false, false, true), Build(true, false, true, false, true) },
         { Build(true, false, false, true, true), Build(true, false, true, true, true) }
@@ -174,10 +174,10 @@ namespace FlintEngine::RenderGraph
     {
         if (opaque && deferred)
         {
-            return bloom ? deferredBloom[shadows] : deferredPlans[shadows];
+            return bloom ? DEFERRED_BLOOM[shadows] : DEFERRED_PLANS[shadows];
         }
 
         const ui4 _index = !opaque ? 0 : shadows ? 2 : 1;
-        return bloom ? forwardBloom[_index][msaa] : forwardPlans[_index][msaa];
+        return bloom ? FORWARD_BLOOM[_index][msaa] : FORWARD_PLANS[_index][msaa];
     }
 }

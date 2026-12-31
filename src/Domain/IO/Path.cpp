@@ -10,19 +10,19 @@ namespace FlintEngine
 {
     static UTF8Text Bytes(const FlintStd::u8string& value)
     {
-        return UTF8Text(FlintStd::string(reinterpret_cast<const char*>(value.data()), value.size()));
+        return UTF8Text(UTF8String(reinterpret_cast<const char*>(value.data()), value.size()));
     }
 
-    Path::Path(FlintStd::filesystem::path value)
+    Path::Path(std::filesystem::path value)
         : m_value(FlintStd::move(value))
     {
-        if (m_value.native().find(FlintStd::filesystem::path::value_type{}) != FlintStd::filesystem::path::string_type::npos)
+        if (m_value.native().find(std::filesystem::path::value_type{}) != std::filesystem::path::string_type::npos)
         {
             throw FlintStd::invalid_argument("Embedded null in path");
         }
     }
 
-    Path Path::FromNative(FlintStd::filesystem::path value)
+    Path Path::FromNative(std::filesystem::path value)
     {
         return Path(FlintStd::move(value));
     }

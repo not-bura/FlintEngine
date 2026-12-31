@@ -97,9 +97,9 @@ namespace FlintEngine::Presentation
 #ifdef _DEBUG
     void ShowDiagnostics(HWND window, const GraphicsSettings& settings, const DisplayInfo& display)
     {
-        constexpr const char* _views[]{ "Shaded",   "Albedo",    "View normals",  "Roughness",
+        constexpr const char* VIEWS[]{ "Shaded",   "Albedo",    "View normals",  "Roughness",
                                         "Metallic", "Log depth", "Sun visibility" };
-        const auto* _view = _views[ui4(settings.debugView)];
+        const auto* _view = VIEWS[ui4(settings.debugView)];
         const auto* _path = settings.path == RenderingPath::Deferred ? "Deferred"
                             : settings.forward.depthPrepass          ? "Forward + Depth"
                                                                      : "Forward";

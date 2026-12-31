@@ -1,7 +1,8 @@
 add_library(FlintViewport STATIC
-    src/Runtime/SceneProgram.cpp
+    src/Application/Scene/SceneProgram.cpp
     src/Presentation/Scene/SceneView.cpp
     src/Presentation/Scene/SceneViewport.cpp
+    src/Presentation/Scene/ViewportInput.cpp
     src/Presentation/Scene/GraphicsControls.cpp
     src/Presentation/Scene/MeshPass.cpp
     src/Presentation/Scene/Cursor.cpp

@@ -1,4 +1,5 @@
 #include "Domain/Type.h"
+#include "Domain/Collections/Span.hpp"
 #pragma once
 #include "Domain/Std/Algorithm.h"
 #include "Domain/Std/Containers.h"
@@ -8,7 +9,6 @@
 #include "Material.h"
 #include "Domain/Math/Matrix4x4.h"
 #include <algorithm>
-#include <span>
 #include <stdexcept>
 #include <cmath>
 #include <vector>
@@ -52,12 +52,12 @@ namespace FlintEngine
 
     struct Lighting
     {
-        static constexpr ui4 maxPoints = 8;
+        static constexpr ui4 MAX_POINTS = 8;
         Vector3 sunDirection{ -0.4f, 0.7f, -0.6f };
         float shadowExtent = 16.f;
         Vector3 sunColor{ 1, 1, 1 };
         float sunIntensity = 1.f;
-        PointLight points[maxPoints];
+        PointLight points[MAX_POINTS];
         ui4 count = 0;
 
         bool IsValid() const noexcept
@@ -68,7 +68,7 @@ namespace FlintEngine
             { return _finite(v) && v.X >= 0 && v.Y >= 0 && v.Z >= 0 && intensity >= 0 && FlintStd::isfinite(intensity); };
             const auto& _d = sunDirection;
             const float _length = _d.X * _d.X + _d.Y * _d.Y + _d.Z * _d.Z;
-            if (count > maxPoints || !FlintStd::isfinite(_length) || _length < 1e-8f ||
+            if (count > MAX_POINTS || !FlintStd::isfinite(_length) || _length < 1e-8f ||
                 !_color(sunColor, sunIntensity) || !(shadowExtent > 0 && FlintStd::isfinite(shadowExtent)))
             {
                 return false;
@@ -131,8 +131,8 @@ namespace FlintEngine
 
         struct Draw
         {
-            FlintStd::span<const Vertex3D> vertices;
-            FlintStd::span<const ui4> indices;
+            Span<const Vertex3D> vertices;
+            Span<const ui4> indices;
             Matrix4x4 modelView;
             MeshHandle mesh;
             Material material;
@@ -214,7 +214,7 @@ namespace FlintEngine
         }
 
         // NOTE: Mesh storage must stay valid until Render returns.
-        void Mesh(FlintStd::span<const Vertex3D> vertices, FlintStd::span<const ui4> indices, const Matrix4x4& modelView,
+        void Mesh(Span<const Vertex3D> vertices, Span<const ui4> indices, const Matrix4x4& modelView,
                   const Material& material = {}, DrawLayers layers = {})
         {
             if (!indices.empty())

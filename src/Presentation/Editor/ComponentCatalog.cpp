@@ -1,4 +1,5 @@
 #include "Domain/Std/Algorithm.h"
+#include "Domain/Collections/Span.hpp"
 #include "Domain/Std/Containers.h"
 #include "Domain/Std/Errors.h"
 #include "Domain/Std/Filesystem.h"
@@ -9,7 +10,7 @@
 #include "ComponentCatalog.h"
 #include "Infrastructure/IO/ToolAssets.h"
 #include "Infrastructure/IO/TextFile.h"
-#include "Runtime/SceneData.h"
+#include "Domain/Scene/SceneData.h"
 #include <algorithm>
 #include <iomanip>
 #include <sstream>
@@ -24,7 +25,7 @@ namespace FlintEngine::Editor
         {
             return _result;
         }
-        FlintEngine::List<FlintStd::filesystem::path> _files;
+        FlintEngine::List<std::filesystem::path> _files;
         for (const auto& file : FlintStd::filesystem::directory_iterator(directory.Native()))
         {
             if (!file.is_regular_file() || file.path().extension() != ".component")
@@ -40,11 +41,11 @@ namespace FlintEngine::Editor
             const auto _type = _path.Stem();
             if (!Runtime::SceneData::ValidName(_type) || _type == "Transform")
             {
-                throw FlintStd::runtime_error(("Invalid component name: " + FlintStd::string(_type.View())).c_str());
+                throw FlintStd::runtime_error(("Invalid component name: " + UTF8String(_type.View())).c_str());
             }
             const auto _text = IO::ReadText(_path);
             FlintStd::istringstream _lines{ FlintStd::NativeString(_text.View()) };
-            FlintStd::string _line;
+            UTF8String _line;
             const auto _start = _result.size();
             ui4 _number = 0;
             while (FlintStd::getline(_lines, _line))
@@ -52,7 +53,7 @@ namespace FlintEngine::Editor
                 ++_number;
                 FlintStd::istringstream _fields(FlintStd::NativeString(_line));
                 _fields.imbue(FlintStd::locale::classic());
-                FlintStd::string _key, _kind, _label, _extra;
+                UTF8String _key, _kind, _label, _extra;
                 if (!(_fields >> _key) || _key.starts_with('#'))
                 {
                     continue;
@@ -71,7 +72,7 @@ namespace FlintEngine::Editor
                     (_kind != "float" && (FlintStd::trunc(_min) != _min || FlintStd::trunc(_max) != _max || FlintStd::trunc(_value) != _value)))
                 {
                     const auto _name = _path.ToUTF8();
-                    throw FlintStd::runtime_error((FlintStd::string(_name.View()) + ":" + FlintStd::to_string(_number) + ": invalid property").c_str());
+                    throw FlintStd::runtime_error((UTF8String(_name.View()) + ":" + FlintStd::to_string(_number) + ": invalid property").c_str());
                 }
                 _result.push_back({ { _type, UTF8Text(_key), static_cast<sf4>(_value) }, UTF8Text(_kind),
                                     UTF8Text(_label), static_cast<sf4>(_min), static_cast<sf4>(_max) });
@@ -80,7 +81,7 @@ namespace FlintEngine::Editor
         return _result;
     }
 
-    FlintStd::span<const CustomProperty> Components()
+    Span<const CustomProperty> Components()
     {
         static const auto _fields = LoadComponents(IO::AssetDirectory(IO::ToolAsset::Component));
         return _fields;

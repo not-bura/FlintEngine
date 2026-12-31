@@ -1,3 +1,4 @@
+#include "Application/Scene/SceneSerializer.h"
 #include "Domain/Std/Core.h"
 #include "Domain/Std/Errors.h"
 #include "Domain/Std/Filesystem.h"
@@ -77,16 +78,16 @@ namespace
 
 - (void)prepare:(MTKView*)view
 {
-    const auto _resources = FlintStd::filesystem::path(NSBundle.mainBundle.resourcePath.fileSystemRepresentation);
+    const auto _resources = std::filesystem::path(NSBundle.mainBundle.resourcePath.fileSystemRepresentation);
     FlintStd::ifstream _file(_resources / "main.flint", FlintStd::ios::binary);
-    UTF8Text _text{ FlintStd::string(FlintStd::istreambuf_iterator<char>(_file), FlintStd::istreambuf_iterator<char>()) };
+    UTF8Text _text{ UTF8String(FlintStd::istreambuf_iterator<char>(_file), FlintStd::istreambuf_iterator<char>()) };
     Runtime::SceneProgram _program;
 #ifdef FLINT_SCENE_AOT
-    _program = Runtime::SceneProgram(Script::Assembly::AotGame());
+    _program = Runtime::SceneProgram(Script::Assembly::AOTGame());
 #elif defined(FLINT_PLAYER_ASSEMBLY)
-    _program = Runtime::SceneProgram(Script::Assembly::Load(_resources / "Game.fassembly"));
+    _program = Runtime::SceneProgram(Script::Assembly::Load(Path::FromNative(_resources / "Game.fassembly")));
 #endif
-    m_scene = FlintStd::make_unique<PlayerScene>(Runtime::SceneData::Read(_text), FlintStd::move(_program));
+    m_scene = FlintStd::make_unique<PlayerScene>(Runtime::SceneSerializer::Read(_text), FlintStd::move(_program));
     m_queue = [view.device newCommandQueue];
     NSError* _error = nil;
     auto _url = [NSBundle.mainBundle URLForResource:@"Flint" withExtension:@"metallib"];

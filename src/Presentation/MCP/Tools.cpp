@@ -13,11 +13,11 @@ namespace FlintEngine
     {
         namespace fs = std::filesystem;
         using namespace Editor;
-        using MCP::Json;
+        using MCP::Arguments;
 
-        UTF8Text Text(const Json& value)
+        UTF8Text Text(const std::string& value)
         {
-            return UTF8Text(FlintStd::FromNativeString(value.get_ref<const std::string&>()));
+            return UTF8Text(FlintStd::FromNativeString(value));
         }
 
         bool Inside(const fs::path& root, const fs::path& path)
@@ -31,7 +31,7 @@ namespace FlintEngine
             return path.extension() == L".flint" || path.extension() == L".fworld";
         }
 
-        Path File(const fs::path& root, const Json& value, bool layout = false, bool output = false)
+        Path File(const fs::path& root, const std::string& value, bool layout = false, bool output = false)
         {
             const auto _path = Path::FromUTF8(Text(value));
             const auto& _local = _path.Native();
@@ -102,16 +102,16 @@ namespace FlintEngine
         const Field _scene{ "path", "Workspace-relative .flint project or .fworld scene" };
         const Field _layout{ "path", "Optional workspace-relative .fview layout", Field::Type::Text, false };
         server.Register("list_projects", "List projects and worlds under projects/", {},
-                        [root](const Json&) { return Projects(root); });
+                        [root](const Arguments&) { return Projects(root); });
         server.Register("version", "Show engine and format versions", {},
-                        [](const Json&)
+                        [](const Arguments&)
                         {
                             FlintStd::ostringstream _out;
                             PrintVersions(_out);
                             return _out.str();
                         });
         server.Register("commands", "List command IDs and kinds. Only edit IDs are valid in scene_edit.", {},
-                        [](const Json&)
+                        [](const Arguments&)
                         {
                             FlintStd::ostringstream _out;
                             PrintCommands(LoadCommands(), _out);
@@ -119,10 +119,10 @@ namespace FlintEngine
                         });
         const auto _query = [root](Action action)
         {
-            return [root, action](const Json& args)
+            return [root, action](const Arguments& args)
             {
                 const bool _ui = action == Action::UICheck || action == Action::UITree;
-                const auto _path = args.contains("path") ? File(root, args.at("path"), _ui) : DefaultLayout();
+                const auto _path = args.contains("path") ? File(root, args.at("path").front(), _ui) : DefaultLayout();
                 FlintStd::ostringstream _out;
                 PrintQuery(action, _path, LoadCommands(), _out);
                 return _out.str();
@@ -139,10 +139,10 @@ namespace FlintEngine
               { "output", "Unused relative file in an existing directory. Use .fworld for worlds." },
               { "edits", R"(Edit tokens, e.g. ["select","cube","position","1","0","5"]. See commands for edit IDs.)",
                 Field::Type::TextList } },
-            [root](const Json& args)
+            [root](const Arguments& args)
             {
-                const auto _input = File(root, args.at("path"));
-                const auto _output = File(root, args.at("output"), false, true);
+                const auto _input = File(root, args.at("path").front());
+                const auto _output = File(root, args.at("output").front(), false, true);
                 List<UTF8Text> _tokens;
                 for (const auto& token : args.at("edits"))
                 {

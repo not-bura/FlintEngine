@@ -14,17 +14,17 @@ namespace FlintEngine::Editor
         struct Button
         {
             UI::Rect bounds;
-            FlintStd::string action, value;
+            UTF8String action, value;
         };
 
-        static constexpr const char* sources[]{ "Registry", "In Project", "Updates", "Direct" };
-        static constexpr const char* sorts[]{ "Name A-Z", "Name Z-A", "Package ID" };
-        static constexpr const char* tabs[]{ "Overview", "Versions", "Dependencies", "Docs", "Changes", "Samples" };
+        static constexpr const char* SOURCES[]{ "Registry", "In Project", "Updates", "Direct" };
+        static constexpr const char* SORTS[]{ "Name A-Z", "Name Z-A", "Package ID" };
+        static constexpr const char* TABS[]{ "Overview", "Versions", "Dependencies", "Docs", "Changes", "Samples" };
 
         PackageStore store;
         PackageRemoval removal;
         FlintEngine::List<Button> buttons;
-        FlintStd::string selected, version, query, status, document;
+        UTF8String selected, version, query, status, document;
         si4 source = 0, sort = 0, tab = 0, first = 0, offset = 0;
         HWND typing = nullptr;
         HANDLE importProcess = nullptr;
@@ -37,7 +37,7 @@ namespace FlintEngine::Editor
 
         void Sync(const Path& project);
         void Reset();
-        static FlintStd::string Lower(FlintStd::string value);
+        static UTF8String Lower(UTF8String value);
         bool Update(const Package& item) const;
 
         FlintEngine::List<const Package*> List() const;
@@ -46,7 +46,7 @@ namespace FlintEngine::Editor
         static bool Contains(UI::Rect area, si4 x, si4 y);
         bool Scroll(const UI::Tree& tree, si4 x, si4 y, si4 delta);
         void Add(HWND window);
-        void Press(HWND window, FlintStd::string_view id, si4 x, si4 y);
+        void Press(HWND window, UTF8StringView id, si4 x, si4 y);
         void Emit(UI::DrawCommandBuffer& buffer, const UI::Tree& tree);
     };
 }

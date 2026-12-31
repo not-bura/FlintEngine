@@ -1,3 +1,4 @@
+#include "Infrastructure/Script/NativeAPI.h"
 #include "Domain/Std/Algorithm.h"
 #include "Domain/Std/Containers.h"
 #include "Domain/Std/Core.h"
@@ -5,7 +6,7 @@
 #include "Domain/Std/Text.h"
 #include "Domain/Std/Time.h"
 
-#include "Script/Jit.h"
+#include "Application/Script/JIT.h"
 #include <Windows.h>
 #include <algorithm>
 #include <bit>
@@ -35,8 +36,9 @@ template <class F> sf8 Measure(F run)
 
 int main()
 {
+    using namespace FlintEngine;
     using namespace FlintEngine::Script;
-    const auto _assembly = Assembly::Load("Bench.fassembly");
+    const auto _assembly = Assembly::Load(Path::FromUTF8(UTF8Text("Bench.fassembly")));
     const auto _start = Clock::now();
     const auto _module =
         LoadLibraryExW(L"BenchNative.dll", nullptr, LOAD_LIBRARY_SEARCH_APPLICATION_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -50,12 +52,12 @@ int main()
         const auto& _fn = _assembly.Find(_name);
 #ifdef FLINT_SCRIPT_JIT
         const auto _begin = Clock::now();
-        const JitFunction _jit(_fn);
+        const JITFunction _jit(_fn);
         FlintStd::cerr << _name << " JIT " << FlintStd::chrono::duration<sf8, FlintStd::micro>(Clock::now() - _begin).count()
                   << " us\n";
 #endif
         const auto _native = reinterpret_cast<sf4 (*)(sf4)>(
-            GetProcAddress(_module, (FlintEngine::Script::NativePrefix + FlintStd::string(_name)).c_str()));
+            GetProcAddress(_module, (FlintEngine::Script::NATIVE_PREFIX + UTF8String(_name)).c_str()));
         if (!_native)
         {
             return 1;
@@ -85,7 +87,7 @@ int main()
         FlintStd::cout << "\n";
     }
     const auto _batch = reinterpret_cast<void (*)(sf4*, ui4)>(
-        GetProcAddress(_module, (FlintStd::string(FlintEngine::Script::BatchPrefix) + "Batch").c_str()));
+        GetProcAddress(_module, (UTF8String(FlintEngine::Script::BATCH_PREFIX) + "Batch").c_str()));
     if (!_batch)
     {
         return 3;

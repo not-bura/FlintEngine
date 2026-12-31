@@ -14,9 +14,9 @@ namespace FlintEngine::Vulkan
     private:
         using Field = float GpuTimings::*;
         // NOTE: Start, upload, culling and one boundary per render graph step.
-        static constexpr ui4 capacity = 3 + ui4(RenderGraph::Plan{}.steps.size());
+        static constexpr ui4 CAPACITY = 3 + ui4(RenderGraph::Plan{}.steps.size());
         vk::UniqueQueryPool m_pool;
-        FlintEngine::Array<Field, capacity> m_fields{};
+        FlintEngine::Array<Field, CAPACITY> m_fields = decltype(m_fields)::Filled(nullptr);
         ui4 m_count = 0;
         ui8 m_mask = 0;
         double m_msPerTick = 0;
@@ -32,7 +32,7 @@ namespace FlintEngine::Vulkan
 
             m_mask = ~ui8(0) >> (64 - _bits);
             m_msPerTick = gpu.getProperties().limits.timestampPeriod * 1e-6;
-            m_pool = device.createQueryPoolUnique({ {}, vk::QueryType::eTimestamp, capacity });
+            m_pool = device.createQueryPoolUnique({ {}, vk::QueryType::eTimestamp, CAPACITY });
         }
 
         void Begin(vk::CommandBuffer cmd, bool enabled)
@@ -40,7 +40,7 @@ namespace FlintEngine::Vulkan
             m_count = 0;
             if (enabled && m_pool)
             {
-                cmd.resetQueryPool(*m_pool, 0, capacity);
+                cmd.resetQueryPool(*m_pool, 0, CAPACITY);
                 cmd.writeTimestamp(vk::PipelineStageFlagBits::eTopOfPipe, *m_pool, m_count++);
             }
         }
@@ -93,7 +93,7 @@ namespace FlintEngine::Vulkan
                 return;
             }
 
-            ui8 _ticks[capacity];
+            ui8 _ticks[CAPACITY];
             const auto _count = m_count;
             m_count = 0;
             if (vkGetQueryPoolResults(device, *m_pool, 0, _count, sizeof(_ticks), _ticks, sizeof(ui8),

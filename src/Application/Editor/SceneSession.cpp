@@ -1,20 +1,18 @@
 #include "Domain/Std/Algorithm.h"
+#include "Domain/Collections/Span.hpp"
 #include "Domain/Std/Containers.h"
 #include "Domain/Std/Core.h"
 #include "Domain/Std/Errors.h"
 #include "Domain/Std/Math.h"
-#include "Domain/Std/Streams.h"
 #include "Domain/Std/Text.h"
 
-#include "Runtime/SceneData.h"
-#include "Domain/Version.h"
+#include "Domain/Scene/SceneData.h"
+#include "Application/Scene/SceneSerializer.h"
 #include "SceneSession.h"
 #include <stdexcept>
 #include <cmath>
 #include <algorithm>
 #include <set>
-#include <iomanip>
-#include <sstream>
 
 namespace FlintEngine::Editor
 {
@@ -60,43 +58,15 @@ namespace FlintEngine::Editor
 
     UTF8Text SceneSession::Serialize() const
     {
-        if (m_world)
-        {
-            return m_world->Write(Objects());
-        }
-        FlintStd::ostringstream _out;
-        _out.imbue(FlintStd::locale::classic());
-        _out << "FlintProject " << ProjectVersion.ToString() << ' ' << m_active << ' ' << m_selected << ' '
-             << Objects().size() << '\n' << FlintStd::setprecision(9);
-        for (const auto& object : Objects())
-        {
-            const auto& _t = object.transform;
-            _out << object.id.View() << ' ' << FlintStd::quoted(object.name.View()) << ' '
-                 << FlintStd::quoted(object.component.View()) << ' ' << object.depth << ' ' << object.Additional().size();
-            for (const auto& type : object.Additional())
-            {
-                _out << ' ' << FlintStd::quoted(type.View());
-            }
-            _out << ' ' << object.Values().size();
-            for (const auto& field : object.Values())
-            {
-                _out << ' ' << FlintStd::quoted(field.type.View()) << ' ' << FlintStd::quoted(field.key.View()) << ' '
-                     << field.value;
-            }
-            for (const auto& v : { _t.position, _t.rotation, _t.scale })
-            {
-                _out << ' ' << v.X << ' ' << v.Y << ' ' << v.Z;
-            }
-            _out << '\n';
-        }
-        return UTF8Text(FlintStd::FromNativeString(_out.str()));
+        return Runtime::SceneSerializer::Write(Objects(), m_selected, m_active, m_world.get());
     }
 
     SceneSession SceneSession::Restore(const UTF8Text& data)
     {
-        auto _scene = Runtime::SceneData::Read(data);
+        FlintStd::shared_ptr<const Runtime::WorldDocument> _world;
+        auto _scene = Runtime::SceneSerializer::Read(data, &_world);
         SceneSession _result(Runtime::SceneObjects(FlintStd::move(_scene.objects)), _scene.selected, _scene.active);
-        _result.m_world = FlintStd::move(_scene.world);
+        _result.m_world = FlintStd::move(_world);
         return _result;
     }
 
@@ -164,7 +134,7 @@ namespace FlintEngine::Editor
         return true;
     }
 
-    bool SceneSession::SetComponent(const UTF8Text& type, bool present, FlintStd::span<const ComponentValue> defaults)
+    bool SceneSession::SetComponent(const UTF8Text& type, bool present, Span<const ComponentValue> defaults)
     {
         if (!HasSelection() || !Runtime::SceneData::ValidName(type) || type == "Transform" ||
             Selected().Has(type.View()) == present)

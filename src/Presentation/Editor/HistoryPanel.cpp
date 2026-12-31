@@ -50,16 +50,16 @@ namespace FlintEngine::Editor
             {
                 return UTF8Text(FlintStd::format("{}    Reset Transform    ·    {}", index, _name));
             }
-            for (const auto& group : TransformProperties)
+            for (const auto& group : TRANSFORM_PROPERTIES)
             {
                 for (size i = 0; i < 3; ++i)
                 {
-                    const auto _before = (_edit.before.*group.member).*Axes[i];
-                    const auto _after = (_edit.after.*group.member).*Axes[i];
+                    const auto _before = (_edit.before.*group.member).*AXES[i];
+                    const auto _after = (_edit.after.*group.member).*AXES[i];
                     if (_before != _after)
                     {
                         return UTF8Text(FlintStd::format("{}    {} {}    ·    {}      {:.1f} → {:.1f}", index, group.label,
-                                                    AxisNames[i], _name, _before, _after));
+                                                    AXIS_NAMES[i], _name, _before, _after));
                     }
                 }
             }

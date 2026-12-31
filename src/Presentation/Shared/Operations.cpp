@@ -1,4 +1,5 @@
 #include "Operations.h"
+#include "Domain/Collections/Span.hpp"
 #include "Domain/Std/Containers.h"
 #include "Domain/Std/Core.h"
 #include "Domain/Std/Errors.h"
@@ -12,7 +13,7 @@
 
 #include "Domain/Version.h"
 #include "SceneReport.h"
-#include "Runtime/WorldTransforms.h"
+#include "Domain/Scene/WorldTransforms.h"
 
 #include "Infrastructure/IO/ProjectFiles.h"
 #include "Presentation/Editor/Commands.h"
@@ -31,7 +32,7 @@ namespace
         {
             const auto _depth = node.parent == UI::Index{} ? 0 : _depths.at(node.parent.value) + 1;
             _depths.push_back(_depth);
-            output << FlintStd::string(_depth * 4, ' ') << source.Get(node.type);
+            output << UTF8String(_depth * 4, ' ') << source.Get(node.type);
             if (node.id.value)
             {
                 output << '#' << source.Get(node.id);
@@ -56,18 +57,18 @@ namespace FlintEngine::Editor
 
         void PrintSceneSummary(const SceneSession& session, FlintStd::ostream& output)
         {
-            output << "{\"version\":\"" << SceneReportVersion.ToString()
+            output << "{\"version\":\"" << SCENE_REPORT_VERSION.ToString()
                    << "\",\"objects\":" << session.Objects().size() << "}\n";
         }
     }
 
     void PrintVersions(FlintStd::ostream& output)
     {
-        output << "FlintEngine " << EngineVersion.ToString() << " | FlintScript " << ScriptVersion.ToString()
-               << " | Assembly " << AssemblyVersion.ToString() << " | Project " << ProjectVersion.ToString()
-               << " | Native ABI " << NativeVersion.ToString() << " | Scene report " << SceneReportVersion.ToString()
-               << " | Shortcuts " << ShortcutsVersion.ToString() << " | Shortcut user "
-               << ShortcutUserVersion.ToString() << '\n';
+        output << "FlintEngine " << ENGINE_VERSION.ToString() << " | FlintScript " << SCRIPT_VERSION.ToString()
+               << " | Assembly " << ASSEMBLY_VERSION.ToString() << " | Project " << PROJECT_VERSION.ToString()
+               << " | Native ABI " << NATIVE_VERSION.ToString() << " | Scene report " << SCENE_REPORT_VERSION.ToString()
+               << " | Shortcuts " << SHORTCUTS_VERSION.ToString() << " | Shortcut user "
+               << SHORTCUT_USER_VERSION.ToString() << '\n';
     }
 
     void PrintCommands(const Commands& commands, FlintStd::ostream& output)
@@ -108,7 +109,7 @@ namespace FlintEngine::Editor
     }
 
     void EditCopy(const Path& input, const Path& destination, const Commands& commands,
-                  FlintStd::span<const UTF8Text> tokens, FlintStd::ostream& output)
+                  Span<const UTF8Text> tokens, FlintStd::ostream& output)
     {
         auto _session = LoadScene(input);
         for (size i = 0; i < tokens.size(); ++i)
@@ -119,7 +120,7 @@ namespace FlintEngine::Editor
             {
                 throw FlintStd::invalid_argument("Expected scene edit: " + FlintStd::NativeString(_id));
             }
-            const auto _arity = Actions[static_cast<size>(_entry->second)].arguments;
+            const auto _arity = ACTIONS[static_cast<size>(_entry->second)].arguments;
             if (_arity > tokens.size() - i - 1)
             {
                 throw FlintStd::invalid_argument("Missing arguments for " + FlintStd::NativeString(_id));

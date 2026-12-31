@@ -1,3 +1,4 @@
+#include "Application/Scene/SceneSerializer.h"
 #include "Domain/Std/Algorithm.h"
 #include "Domain/Std/Containers.h"
 #include "Domain/Std/Core.h"
@@ -9,7 +10,7 @@
 #include "AndroidRenderer.h"
 #include "Presentation/Application.h"
 #include "Presentation/GUI.h"
-#include "Runtime/SceneData.h"
+#include "Domain/Scene/SceneData.h"
 #include <android/log.h>
 #include <chrono>
 
@@ -19,7 +20,7 @@ using namespace FlintEngine::Presentation;
 
 namespace
 {
-    FlintStd::string Asset(Window& window, const char* name)
+    UTF8String Asset(Window& window, const char* name)
     {
         FlintStd::unique_ptr<AAsset, decltype(&AAsset_close)> _asset(
             AAssetManager_open(window.Assets(), name, AASSET_MODE_BUFFER), AAsset_close);
@@ -32,7 +33,7 @@ namespace
         {
             throw FlintStd::runtime_error("Cannot read APK asset");
         }
-        return FlintStd::string(_bytes, AAsset_getLength(_asset.get()));
+        return UTF8String(_bytes, AAsset_getLength(_asset.get()));
     }
 }
 
@@ -40,9 +41,9 @@ si4 FlintEngine::RunApplication(Window& window)
 {
     try
     {
-        SceneObjects _objects(SceneData::Read(UTF8Text(Asset(window, "main.flint"))).objects);
+        SceneObjects _objects(SceneSerializer::Read(UTF8Text(Asset(window, "main.flint"))).objects);
 #ifdef FLINT_SCENE_AOT
-        const SceneProgram _program(Script::Assembly::AotGame());
+        const SceneProgram _program(Script::Assembly::AOTGame());
 #else
         auto _bytes = Asset(window, "Game.fassembly");
         const auto _program = _bytes.empty() ? SceneProgram{} : SceneProgram(Script::Assembly::FromBytes(FlintStd::move(_bytes)));

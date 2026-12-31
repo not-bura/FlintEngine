@@ -143,7 +143,7 @@ namespace FlintEngine::Editor
         const auto _region = CreateRectRgnIndirect(&_client);
         const auto _border = CreateRectRgnIndirect(&_outer);
         auto _inner = _outer;
-        InflateRect(&_inner, -Docking::PreviewBorder, -Docking::PreviewBorder);
+        InflateRect(&_inner, -Docking::PREVIEW_BORDER, -Docking::PREVIEW_BORDER);
         if (!IsRectEmpty(&_inner))
         {
             const auto _hole = CreateRectRgnIndirect(&_inner);

@@ -19,7 +19,7 @@ namespace FlintEngine
     {
         using Corner = FlintEngine::Array<::size, 3>;
 
-        ::size Index(FlintStd::string_view token, ::size count)
+        ::size Index(UTF8StringView token, ::size count)
         {
             si4 _value{};
             const auto* _end = token.data() + token.size();
@@ -32,11 +32,11 @@ namespace FlintEngine
             return ::size(_index);
         }
 
-        Corner ParseCorner(FlintStd::string_view token, ::size positions, ::size uv, ::size normals)
+        Corner ParseCorner(UTF8StringView token, ::size positions, ::size uv, ::size normals)
         {
             const auto _slash = token.find('/');
             Corner _corner{ Index(token.substr(0, _slash), positions), SIZE_MAX, SIZE_MAX };
-            if (_slash != token.npos)
+            if (_slash != token.NPOS)
             {
                 token.remove_prefix(_slash + 1);
                 const auto _next = token.find('/');
@@ -44,7 +44,7 @@ namespace FlintEngine
                 {
                     _corner[1] = Index(token.substr(0, _next), uv);
                 }
-                if (_next != token.npos)
+                if (_next != token.NPOS)
                 {
                     _corner[2] = Index(token.substr(_next + 1), normals);
                 }
@@ -63,9 +63,9 @@ namespace FlintEngine
         }
     }
 
-    ObjMesh LoadObj(const FlintStd::filesystem::path& path)
+    ObjMesh LoadObj(const Path& path)
     {
-        FlintStd::ifstream _file(path);
+        FlintStd::ifstream _file(path.Native());
         if (!_file)
         {
             throw FlintStd::runtime_error("Cannot open OBJ mesh");
@@ -78,12 +78,12 @@ namespace FlintEngine
         FlintEngine::List<Vector3> _sums;
         FlintStd::map<Corner, ui4> _lookup;
         FlintEngine::List<Corner> _face;
-        FlintStd::string _line;
+        UTF8String _line;
         while (FlintStd::getline(_file, _line))
         {
             FlintStd::istringstream _input(FlintStd::NativeString(_line.substr(0, _line.find('#'))));
             _input.imbue(FlintStd::locale::classic());
-            FlintStd::string _kind;
+            UTF8String _kind;
             _input >> _kind;
             if (_kind == "v" || _kind == "vn")
             {
@@ -102,7 +102,7 @@ namespace FlintEngine
             }
 
             _face.clear();
-            for (FlintStd::string token; _input >> token;)
+            for (UTF8String token; _input >> token;)
             {
                 _face.push_back(ParseCorner(token, _positions.size(), _uv.size(), _normals.size()));
             }

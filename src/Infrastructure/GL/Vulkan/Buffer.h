@@ -1,4 +1,5 @@
 #pragma once
+#include "Domain/Collections/Span.hpp"
 
 #include "Domain/Std/Algorithm.h"
 #include "Domain/Std/Containers.h"
@@ -11,7 +12,6 @@
 #include <algorithm>
 #include <bit>
 #include <cstring>
-#include <span>
 #include <stdexcept>
 #include <type_traits>
 
@@ -57,7 +57,7 @@ namespace FlintEngine::Vulkan
 
         template <class T>
             requires FlintStd::is_trivially_copyable_v<T>
-        void Upload(vk::PhysicalDevice gpu, vk::Device device, FlintStd::span<const T> data, vk::BufferUsageFlags usage)
+        void Upload(vk::PhysicalDevice gpu, vk::Device device, Span<const T> data, vk::BufferUsageFlags usage)
         {
             if (data.size_bytes() > capacity)
             {

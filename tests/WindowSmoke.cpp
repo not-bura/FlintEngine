@@ -8,8 +8,8 @@ using namespace FlintEngine;
 int main()
 {
     const auto _instance = GetModuleHandleW(nullptr);
-    constexpr auto _text = u8"起動🔥extra";
-    const UTF8StringView _title{ _text, sizeof(u8"起動🔥") - 1 };
+    constexpr auto TEXT_VALUE = u8"起動🔥extra";
+    const UTF8StringView _title{ TEXT_VALUE, sizeof(u8"起動🔥") - 1 };
     auto _window = Window::TryCreate(_instance, SW_HIDE, _title, 320, 180);
     if (!_window)
     {

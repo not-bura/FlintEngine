@@ -78,7 +78,7 @@ function(flint_player_program)
 endfunction()
 
 if(FLINT_BUILD_SAMPLES)
-    add_executable(Samples WIN32 src/Presentation/Entry.cpp src/Samples/SampleApplication.cpp)
+    add_executable(Samples WIN32 src/Presentation/Entry.cpp src/Presentation/Samples/SampleApplication.cpp)
     target_link_libraries(Samples PRIVATE FlintViewport FlintWindow FlintInfrastructure shell32)
     set_target_properties(Samples PROPERTIES FOLDER "Samples"
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/samples/$<CONFIG>")

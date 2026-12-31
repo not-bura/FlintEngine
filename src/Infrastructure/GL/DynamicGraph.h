@@ -1,4 +1,5 @@
 #pragma once
+#include "Domain/Collections/Span.hpp"
 
 #include "Domain/Type.h"
 #include "Domain/Std/Containers.h"
@@ -59,9 +60,9 @@ namespace FlintEngine::RenderGraph
     {
     private:
         friend class DynamicGraph;
-        FlintEngine::Array<Target, 3> m_inputs{};
+        FlintEngine::Array<Target, 3> m_inputs = decltype(m_inputs)::Filled(Target::Scene);
         Target m_output = Target::Scene;
-        PostPass m_pass{};
+        PostPass m_pass{ PostShader::Invalid };
         ui4 m_bindings = 0;
         void Output(Target texture)
         {
@@ -109,16 +110,16 @@ namespace FlintEngine::RenderGraph
     public:
         struct Step
         {
-            PostPass pass{};
+            PostPass pass{ PostShader::Invalid };
             TargetSize size;
             TargetFormat format;
             // NOTE: Zero selects the original scene. Other indices refer to earlier steps plus one.
-            FlintEngine::Array<::size, 3> sources{};
+            FlintEngine::Array<::size, 3> sources = decltype(sources)::Filled(0);
             PassKind kind = PassKind::Automatic;
             ::size lastUse = 0;
             ::size owner = 0;
 #ifdef _DEBUG
-            FlintStd::string name;
+            UTF8String name;
             ui4 bindings = 0;
 #endif
         };
@@ -126,13 +127,13 @@ namespace FlintEngine::RenderGraph
         TextureHandle CreateTexture(TextureDesc desc = {});
 
         template <class Setup>
-        void AddRasterPass(FlintStd::string_view name, PostShader shader, Setup&& setup)
+        void AddRasterPass(UTF8StringView name, PostShader shader, Setup&& setup)
         {
             Declare<PassKind::Raster>(name, shader, FlintStd::forward<Setup>(setup));
         }
 
         template <class Setup>
-        void AddComputePass(FlintStd::string_view name, PostShader shader, Setup&& setup)
+        void AddComputePass(UTF8StringView name, PostShader shader, Setup&& setup)
         {
             Declare<PassKind::Compute>(name, shader, FlintStd::forward<Setup>(setup));
         }
@@ -155,10 +156,10 @@ namespace FlintEngine::RenderGraph
         void Clear();
         void SetEnabled(bool enabled) noexcept;
 
-        FlintStd::span<const Step> Compile(bool deferred);
+        Span<const Step> Compile(bool deferred);
 
 #ifdef _DEBUG
-        FlintStd::string Describe(bool deferred, ui4 width, ui4 height);
+        UTF8String Describe(bool deferred, ui4 width, ui4 height);
 #endif
 
     private:
@@ -167,18 +168,18 @@ namespace FlintEngine::RenderGraph
             Target target;
             TargetSize size;
             TargetFormat format = TargetFormat::RGBA16Float;
-            PostPass pass{};
-            FlintEngine::Array<Target, 3> inputs{};
+            PostPass pass{ PostShader::Invalid };
+            FlintEngine::Array<Target, 3> inputs = decltype(inputs)::Filled(Target::Scene);
             ::size slot = 0;
             PassKind kind = PassKind::Automatic;
 #ifdef _DEBUG
-            FlintStd::string name;
+            UTF8String name;
             ui4 bindings = 0;
 #endif
         };
 
         template <PassKind Kind, class Setup>
-        void Declare([[maybe_unused]] FlintStd::string_view name, PostShader shader, Setup&& setup)
+        void Declare([[maybe_unused]] UTF8StringView name, PostShader shader, Setup&& setup)
         {
             PassBuilder<Kind> _builder;
             _builder.m_pass.shader = shader;
@@ -195,7 +196,7 @@ namespace FlintEngine::RenderGraph
             AddPass(_builder.m_output, _builder.m_pass, _builder.m_inputs);
             _node.kind = Kind;
 #ifdef _DEBUG
-            _node.name = FlintStd::string(name);
+            _node.name = UTF8String(name);
             _node.bindings = _builder.m_bindings;
 #endif
         }

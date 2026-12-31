@@ -58,7 +58,7 @@ try {
     if ($scriptEnabled -and !(Test-Path -LiteralPath $scriptSource)) {
         throw '2D scripting requires Game.fscript next to the project.'
     }
-    $sceneAot = $PlayerProfile -eq 'Scene' -and $Mode -eq 'AOT'
+    $sceneAOT = $PlayerProfile -eq 'Scene' -and $Mode -eq 'AOT'
     if ($PlayerProfile -eq 'Scene' -and $Mode -eq 'Off') {
         throw 'Scene supports Interpreter, JIT and AOT.'
     }
@@ -68,7 +68,7 @@ try {
         "-DFLINT_SCRIPT=$scriptEnabled",
         "-DFLINT_SCRIPT_JIT=$($Mode -eq 'JIT')", "-DFLINT_SCRIPT_AOT=$($Mode -eq 'AOT')"
     )
-    if ($scriptEnabled -or $sceneAot) {
+    if ($scriptEnabled -or $sceneAOT) {
         $packages = Join-Path (Split-Path -Parent $Scene) 'Packages'
         if (Test-Path -LiteralPath $packages -PathType Container) {
             $scripts = @(Get-ChildItem -LiteralPath $packages -File -Filter '*.fscript' |
@@ -100,7 +100,7 @@ try {
                 [IO.File]::WriteAllText($scriptSource, ($sources -join "`n"))
             }
         }
-        if ($sceneAot) { $options += "-DFLINT_SCENE_SOURCE:FILEPATH=$scriptSource" }
+        if ($sceneAOT) { $options += "-DFLINT_SCENE_SOURCE:FILEPATH=$scriptSource" }
         else { $options += "-DFLINT_SCRIPT_SOURCE:FILEPATH=$scriptSource" }
     }
     # Native warnings on stderr are nonfatal. Check each CMake exit code.

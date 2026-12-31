@@ -1,9 +1,10 @@
 #pragma once
+#include "Domain/Collections/Span.hpp"
 
 #include "Domain/Std/Containers.h"
 
 #include "SceneView.h"
-#include "Runtime/SceneProgram.h"
+#include "Application/Scene/SceneProgram.h"
 #include <vector>
 #include "Infrastructure/GL/Camera3D.h"
 #include "Infrastructure/GL/RenderPipeline.h"
@@ -18,7 +19,7 @@ namespace FlintEngine::Presentation
         const SceneView& m_scene;
         FlintEngine::List<Color01> m_colors;
         sf4 m_softbox, m_sun[2], m_extent, m_focusDepth;
-        MeshHandle m_shapes[3]{};
+        MeshHandle m_shapes[3]{ MeshHandle(0), MeshHandle(0), MeshHandle(0) };
         Material m_finish;
         ui4 m_selection = 0;
         float m_yaw = 0.f;
@@ -43,6 +44,6 @@ namespace FlintEngine::Presentation
         SurfacePass(const SurfacePass&) = delete;
         SurfacePass& operator=(const SurfacePass&) = delete;
 
-        void Configure(FlintStd::span<const sf4> values);
+        void Configure(Span<const sf4> values);
     };
 }

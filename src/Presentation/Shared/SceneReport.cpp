@@ -7,7 +7,7 @@
 #include "Application/Editor/ComponentSchema.h"
 #include "SceneReport.h"
 #include "Domain/Version.h"
-#include "Runtime/WorldTransforms.h"
+#include "Domain/Scene/WorldTransforms.h"
 #include <iomanip>
 #include <ostream>
 
@@ -27,7 +27,7 @@ namespace FlintEngine::Editor
         Runtime::WorldTransforms _world;
         const auto& _objects = scene.Objects();
         _world.Update(_objects);
-        output << FlintStd::setprecision(9) << R"({"version":")" << SceneReportVersion.ToString() << R"(","selected":)";
+        output << FlintStd::setprecision(9) << R"({"version":")" << SCENE_REPORT_VERSION.ToString() << R"(","selected":)";
         if (scene.HasSelection())
         {
             output << FlintStd::quoted(scene.Selected().id.View());
@@ -53,9 +53,9 @@ namespace FlintEngine::Editor
         }
         output << R"(,"properties":{"Transform":[)";
         bool _first = true;
-        for (const auto& group : TransformProperties)
+        for (const auto& group : TRANSFORM_PROPERTIES)
         {
-            for (const auto axis : AxisNames)
+            for (const auto axis : AXIS_NAMES)
             {
                 if (!_first)
                 {
@@ -65,7 +65,7 @@ namespace FlintEngine::Editor
                 output << R"({"key":")" << group.key << axis << R"(","type":"float","step":)" << group.step << '}';
             }
         }
-        FlintStd::string_view _type = "Transform";
+        UTF8StringView _type = "Transform";
         for (const auto& field : _fields)
         {
             if (_type != field.initial.type.View())
@@ -92,7 +92,7 @@ namespace FlintEngine::Editor
             }
             output << R"({"id":)" << FlintStd::quoted(_object.id.View()) << R"(,"name":)" << FlintStd::quoted(_object.name.View())
                    << R"(,"parent":)";
-            if (_world.Parent(i) == Runtime::WorldTransforms::Root)
+            if (_world.Parent(i) == Runtime::WorldTransforms::ROOT)
             {
                 output << "null";
             }
@@ -137,7 +137,7 @@ namespace FlintEngine::Editor
                 }
             }
             output << ']';
-            for (const auto& group : TransformProperties)
+            for (const auto& group : TRANSFORM_PROPERTIES)
             {
                 output << ',' << FlintStd::quoted(group.key) << ':';
                 WriteVector(output, _object.transform.*group.member);

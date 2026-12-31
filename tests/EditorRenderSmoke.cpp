@@ -43,15 +43,15 @@ namespace
             }
         };
         _draw();
-        constexpr si4 _frames = 30;
+        constexpr si4 FRAMES = 30;
         const auto _start = FlintStd::chrono::steady_clock::now();
-        for (si4 i = 0; i < _frames; ++i)
+        for (si4 i = 0; i < FRAMES; ++i)
         {
             _draw();
         }
         const FlintStd::chrono::duration<sf8, FlintStd::milli> _elapsed = FlintStd::chrono::steady_clock::now() - _start;
-        FlintStd::cout << _commands.Count() << " commands, " << _frames << " frames, "
-                  << _elapsed.count() / _frames << " ms/frame (submission including waits)\n";
+        FlintStd::cout << _commands.Count() << " commands, " << FRAMES << " frames, "
+                  << _elapsed.count() / FRAMES << " ms/frame (submission including waits)\n";
 
         SetWindowPos(window, nullptr, 0, 0, 960, 600, SWP_NOZORDER | SWP_NOACTIVATE);
         IO::ProjectFiles _files;

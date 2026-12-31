@@ -1,64 +1,55 @@
 ---
 name: cpp-coding-style
-description: Apply the user's C++ style when writing, editing, reviewing, or formatting C++ sources, headers, and tests, including API design, file organization, and build integration. Update the rules when the user gives C++ style feedback.
+description: C++ の実装・レビュー・整形と、関連するヘッダー設計やビルド設定の変更に使う。
 ---
 
-# C++ coding style
+# C++ コーディング規約
 
-## Header and implementation design
+## 命名と初期化
 
-- Keep public declarations, data layout, lifetime constraints, and default arguments in the header. Put ordinary function bodies in a matching .cpp that includes its own header first. Keep defaulted/deleted members and trivial accessors inline where useful.
-- Definitions required by templates and constant evaluation must remain visible to callers. Use only .h, .cpp, and .hpp for project-owned C++ code. Put separate caller-visible definitions in a matching .hpp included at the end of the .h, or use a self-contained .hpp for template types. Keep implementation-only dependencies in .cpp files. Avoid relying on the include order of one consumer.
-- When editing a header, check whether unrelated responsibilities or significant bodies have accumulated. Separate them by responsibility within the current scope. Preserve behavior, public signatures, and platform guards. Keep unrelated user work intact.
-- In FlintEngine use ::size from Domain/Type.h for sizes and offsets. Keep allocation policy and traits in Infrastructure/Allocator, element lifetime in Domain/Collections, owned bytes and borrowed views in Domain/UTF8, and native string conversions in Domain/Std.
-- In FlintEngine, UTF8Char holds one Unicode scalar value. UTF8String and UTF8StringView use code points for indexing, iteration and Length(). For example, UTF8StringView("あいう")[1] == U'い'. Use UTF8Byte for storage, ByteAt() for byte access and ByteLength() for byte counts. size(), search offsets and substr use bytes. Use Bytes() or c_str() for narrow native APIs.
-- Trace every consumer before moving definitions. Register each implementation once per linked program in the owning target, including standalone tools and platform builds. In FlintEngine check the root CMakeLists.txt, cmake modules, android/CMakeLists.txt and tests. Check standalone header compilation and link the affected executables, then run their tests.
-- For example, declare UTF8String::append in UTF8String.h, implement it in UTF8String.cpp, and keep the input-iterator constructor in UTF8String.hpp. Link the shared implementation through FlintCore.
-- When a recurring design decision or a new user convention emerges, update the relevant skill and example as part of the change. Keep project documentation synchronized and remove stale guidance. Record reusable decisions, not a task log.
+| 対象 | 規則 | 例 |
+|---|---|---|
+| `constexpr` 変数 | スコープを問わず大文字のスネークケース。接頭辞なし | `MAX_BYTES`, `API_VERSION` |
+| 非公開フィールド | `m_` で始める | `m_deviceID` |
+| 公開フィールド・引数 | 接頭辞なし | `width`, `r`, `g`, `b`, `a` |
+| その他の局所変数・参照・定数 | `_` と小文字で始める。for の初期化部は省略可 | `_count`, `_source` |
 
-- Minimize mutable globals. Group related state in a type with an explicit owner and lifetime.
-- Prefer project-owned string and path types. Keep standard-library storage inside wrappers and make encoding, view, and native-path conversions explicit at boundaries.
-
-- Use UTF-8 without BOM, LF, a final newline, and four spaces per indentation level. Never indent with tabs.
-- In FlintEngine, use the fixed-width integer aliases from `Domain/Type.h`. Suffixes count bytes. Use `ui1`, `ui2`, `ui4`, `ui8` for unsigned 8/16/32/64-bit values and `si1`, `si2`, `si4`, `si8` for signed values. Preserve external API types where required.
-- Prefix private data members with `m_`. Use no prefix for public data members, including implicit public members of structs. Prefix every local variable with `_`, including local constants and references. Variables declared in a for-loop header may omit the prefix. Keep parameters separate. Use lowercase after the local prefix to avoid reserved C++ identifiers.
-- Match color channel parameters to their members. Use `r, g, b, a` for public channels and `m_r, m_g, m_b, m_a` for private channels.
-- Break constructor initializers onto separate lines, including the first. Indent one level and align the leading colon and commas, each followed by one space.
-- Use Allman braces. Always brace control-flow bodies, including a single return, break, or continue. Put the statement on its own indented line.
-- Space binary operators and separate elements with a comma and a space. Pad the inside of nonempty initializer braces. Keep empty braces as `{}`.
-- For multiline braced returns, put `return` on its own line, align both braces with it, and indent one element per line with no trailing comma on the last element. Preserve this layout when formatting.
-- Group statements by intent. Separate validation, preparation, and execution with blank lines where distinct. Keep tightly related statements together.
-- Explain non-obvious intent in concise English. Use `// NOTE:` for rationale or invariants and `// TODO:` for concrete deferred work. Prefer one line, at most two. Skip comments that repeat the code.
+- `constexpr` 関数、コンストラクター、演算子は通常の命名に従う。
+- 頭字語は複合名でも全字を大文字にし、数字は続けて書く。識別子、ファイル、ディレクトリ、生成コード、ビルドターゲットに適用する。例は `SceneAPI.h`、`JITFunction`、`UTF8String`。外部 API、ABI、保存形式、コマンドラインの規定表記は維持する。
+- フィールドの初期値は宣言だけで読めるようにする。空の `{}` に頼らず、値・列挙子・名前付き定数を明示する。既存の無効値や非ゼロの既定値を確認し、未初期化を避ける。
 
 ```cpp
-Window::Window(HWND handle, Name taskName, Name windowName)
-    : m_handle(handle)
-    , m_taskName(taskName)
-    , m_windowName(windowName)
-{
-}
-
-if (segments < 3 || radius <= 0)
-{
-    return;
-}
-
-// NOTE: Share the first vertex across both triangles.
-const auto _base = static_cast<ui4>(m_vertices.size() - 4);
-m_indices.insert(m_indices.end(), { _base, _base + 1, _base + 2 });
-m_indices.insert(m_indices.end(), { _base, _base + 2, _base + 3 });
+static constexpr ui4 SLOT_COUNT = 4;
+bool m_enabled = false;
+ui4 m_count = 0;
+SceneObject* m_selected = nullptr;
+Span<const ui1> m_bytes{ nullptr, 0 };
+Array<ui4, SLOT_COUNT> m_slots = decltype(m_slots)::Filled(0);
 ```
 
-```cpp
-return
-{
-    ColorDetail::PackNormalized(m_r),
-    ColorDetail::PackNormalized(m_g),
-    ColorDetail::PackNormalized(m_b),
-    ColorDetail::PackNormalized(m_a)
-};
-```
+## 設計と依存関係
 
-Use the project formatter where available. Inspect grouping, comments, and control flow manually. Verify affected builds or tests.
+- 公開宣言、データ配置、寿命の制約、既定引数は `.h` に置く。通常の定義と実装専用の依存は同名の `.cpp` に置き、自分のヘッダーを最初に読み込む。単純なアクセサーや既定化・削除したメンバーはインラインでよい。
+- テンプレートと定数評価に必要な定義は呼び出し側から見えるようにする。分離する場合は同名の `.hpp` を `.h` の末尾から読み込む。テンプレート型は単独の `.hpp` にまとめてもよい。自作の C++ ファイルにはこの3拡張子を使う。
+- 責務ごとに分け、変更可能な状態の所有者と寿命を明確にする。移動前に利用箇所を調べ、変更対象外の挙動、公開シグネチャ、プラットフォーム条件、既存の編集を保つ。
 
-When the user refines a convention, update the relevant rule and example, apply it to the current implementation, and align formatter settings where practical. Keep repository and personal copies of cpp-coding-style consistent when both are installed. Preserve unrelated edits.
+## FlintEngine の型
+
+- `Span<T>`、`Array<T, N>`、`List<T>`、`UTF8String`、`UTF8StringView`、`Path` を直接使う。標準ライブラリ風の別名を増やさず、ネイティブ型への変換は外部との境界に限定する。
+- サイズとオフセットは Domain/Type.h の `::size` を使う。固定幅整数は符号なしの `ui1/2/4/8`、符号付きの `si1/2/4/8` を使い、末尾の数字はバイト数を表す。外部 API の指定型は維持する。
+- 確保方針と特性は Infrastructure/Allocator、要素の寿命は Domain/Collections、所有バイト列と借用ビューは Domain/UTF8、標準文字列との変換は Domain/Std が担当する。
+- `UTF8Char` は Unicode スカラー値を一つ保持する。文字列とビューの添字、反復、`Length()` はコードポイント単位。保存は `UTF8Byte`、バイト参照は `ByteAt()`、バイト数は `ByteLength()`。通常の `size()`、検索位置、`substr` はバイト単位。外部の狭い文字列 API には `Bytes()` または `c_str()` を渡す。
+
+## 書式
+
+- UTF-8、BOM なし、LF、末尾改行、空白4個の字下げを使う。タブは使わない。
+- 波括弧は Allman 形式。制御文は本体が1文でも必ず囲み、改行して字下げする。
+- コンストラクターの初期化子は先頭から改行し、1段下げて行頭の `:` と `,` を揃える。その直後と二項演算子の前後、カンマの後、空でない初期化リストの内側に空白を置く。
+- 複数行のリストを返すときは `return` と両方の波括弧を別々の行に揃える。要素を1行ずつ字下げし、最後のカンマは省く。
+- 処理の目的が変わる箇所を空行で区切る。コメントは自明でない理由や不変条件に `// NOTE:`、具体的な残作業に `// TODO:` を使い、英語で1〜2行に収める。
+
+## 変更後の確認
+
+- 実装の登録は実行ファイルごとに一度だけにする。ルートの CMakeLists.txt、cmake 配下、Android、単独ツール、テストの該当箇所を確認する。
+- 可能なら既存の整形ツールを使い、書式と処理のまとまりを見直す。変更したヘッダーの単独コンパイル、対象のリンク、関連テストを確認する。
+- 新しい規約は該当する規則と例に集約し、実装、文書、整形設定に反映する。リポジトリ用と個人用を同期し、作業履歴は記載しない。

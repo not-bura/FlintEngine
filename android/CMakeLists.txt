@@ -45,17 +45,18 @@ include(../cmake/FlintCore.cmake)
 add_library(flint SHARED
     ${shader_headers}
     "${glue}/android_native_app_glue.c"
-    ../src/Domain/UTF8/UTF8Text.cpp
     ../src/Domain/Math/Matrix4x4.cpp
     ../src/Domain/Math/Vector3.cpp
-    ../src/Script/Assembly.cpp
-    ../src/Runtime/SceneProgram.cpp
+    ../src/Domain/Script/Assembly.cpp
+    ../src/Infrastructure/Script/AssemblyLoader.cpp
+    ../src/Application/Scene/SceneProgram.cpp
     ../src/Presentation/Scene/SceneView.cpp
     ../src/Infrastructure/GL/Primitives.cpp
-    ../src/Runtime/WorldDocument.cpp
-    ../src/Runtime/SceneData.cpp
-    ../src/Runtime/Scene2D.cpp
-    ../src/Runtime/WorldTransforms.cpp
+    ../src/Infrastructure/IO/WorldDocument.cpp
+    ../src/Infrastructure/IO/SceneSerializer.cpp
+    ../src/Domain/Scene/SceneData.cpp
+    ../src/Presentation/Scene/Scene2D.cpp
+    ../src/Domain/Scene/WorldTransforms.cpp
     ../src/Presentation/AndroidEntry.cpp
     ../src/Presentation/Player/AndroidPlayer.cpp
     "${native}"

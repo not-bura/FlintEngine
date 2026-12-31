@@ -122,7 +122,7 @@ namespace FlintEngine::Editor
         typing = nullptr;
     }
 
-    FlintStd::string PackagePanel::Lower(FlintStd::string value)
+    UTF8String PackagePanel::Lower(UTF8String value)
     {
         for (::size i = 0; i < value.ByteLength(); ++i)
         {
@@ -144,7 +144,7 @@ namespace FlintEngine::Editor
     {
         FlintEngine::List<const Package*> _list;
         const auto _search = Lower(query);
-        FlintStd::string _last;
+        UTF8String _last;
         for (const auto& item : store.catalog)
         {
             if (item.id == _last)
@@ -161,7 +161,7 @@ namespace FlintEngine::Editor
             const auto* _entry = source == 1 || source == 3 ? store.Find(item.id, store.resolved.at(item.id)) : &item;
             if (_entry && Lower(_entry->title + " " + item.id + " " + _entry->author + " " + _entry->version + " " +
                                 _entry->description)
-                                  .find(_search) != FlintStd::string::npos)
+                                  .find(_search) != UTF8String::NPOS)
             {
                 _list.push_back(_entry);
             }
@@ -192,7 +192,7 @@ namespace FlintEngine::Editor
                     if (_value.size() <= 512 && _value.find_first_of(L"\r\n") == _value.npos)
                     {
                         const auto _clip = Path::FromNative(FlintStd::wstring(_value)).ToUTF8();
-                        query = FlintStd::string(_clip.View());
+                        query = UTF8String(_clip.View());
                         first = 0;
                         selected.clear();
                     }
@@ -263,7 +263,7 @@ namespace FlintEngine::Editor
         }
     }
 
-    void PackagePanel::Press(HWND window, FlintStd::string_view id, si4 x, si4 y)
+    void PackagePanel::Press(HWND window, UTF8StringView id, si4 x, si4 y)
     {
         try
         {
@@ -286,7 +286,7 @@ namespace FlintEngine::Editor
                 {
                     if (!query.starts_with("https://") ||
                         query.find_first_not_of(
-                            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._/:") != query.npos)
+                            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._/:") != query.NPOS)
                     {
                         typing = window;
                         status = "Paste an HTTPS Git URL into search, then click + Git URL";
@@ -296,7 +296,7 @@ namespace FlintEngine::Editor
                     return;
                 }
                 const auto _at = query.find('@');
-                const auto* _package = store.Find(query.substr(0, _at), _at == query.npos ? "" : query.substr(_at + 1));
+                const auto* _package = store.Find(query.substr(0, _at), _at == query.NPOS ? "" : query.substr(_at + 1));
                 if (!_package)
                 {
                     typing = window;
@@ -408,8 +408,8 @@ namespace FlintEngine::Editor
         const si4 _w = _area.width, _h = _area.height, _split = _w / 3;
         const Color32 _base{ 30, 35, 43, 255 }, _bar{ 42, 49, 60, 255 }, _active{ 30, 87, 104, 255 };
         const Color32 _text{ 219, 226, 235, 255 }, _accent{ 122, 219, 229, 255 }, _dim{ 161, 176, 195, 255 };
-        const auto _cell = [&](si4 x, si4 y, si4 width, si4 height, FlintStd::string label, Color32 bg, Color32 fg,
-                               FlintStd::string action = {}, FlintStd::string value = {})
+        const auto _cell = [&](si4 x, si4 y, si4 width, si4 height, UTF8String label, Color32 bg, Color32 fg,
+                               UTF8String action = {}, UTF8String value = {})
         {
             if (width <= 1 || height < 1 || y + height > _h || x + width > _w)
             {
@@ -450,7 +450,7 @@ namespace FlintEngine::Editor
         _cell(_w - 48, 0, 48, 32, "Clear", _bar, _dim, "clear");
         for (si4 i = 0; i < 4; ++i)
         {
-            _cell(i * _w / 4, 32, _w / 4, 28, sources[i], source == i ? _active : _bar, _text, "source",
+            _cell(i * _w / 4, 32, _w / 4, 28, SOURCES[i], source == i ? _active : _bar, _text, "source",
                   FlintStd::to_string(i));
         }
         for (si4 i = 0; i < _rows && first + i < static_cast<si4>(_list.size()); ++i)
@@ -462,10 +462,10 @@ namespace FlintEngine::Editor
                                                                     : "";
             _cell(0, 60 + i * 44, _split, 23, _item.title, _bg, _text, "select", _item.id);
             _cell(0, 83 + i * 44, _split, 21,
-                  (_item.legacy ? "Script" : _item.version) + FlintStd::string("   ") + _state, _bg, _accent, "select",
+                  (_item.legacy ? "Script" : _item.version) + UTF8String("   ") + _state, _bg, _accent, "select",
                   _item.id);
         }
-        _cell(0, _h - 24, _split, 24, FlintStd::format("{} packages  /  Sort: {}", _list.size(), sorts[sort]), _bar,
+        _cell(0, _h - 24, _split, 24, FlintStd::format("{} packages  /  Sort: {}", _list.size(), SORTS[sort]), _bar,
               _accent, "sort");
         _cell(_split, _h - 24, _w - _split, 24,
               !status.empty()          ? status
@@ -505,13 +505,13 @@ namespace FlintEngine::Editor
         const si4 _cols = _width >= 560 ? 6 : 3;
         for (si4 i = 0; i < 6; ++i)
         {
-            _cell(_split + (i % _cols) * _width / _cols, 146 + (i / _cols) * 27, _width / _cols, 27, tabs[i],
+            _cell(_split + (i % _cols) * _width / _cols, 146 + (i / _cols) * 27, _width / _cols, 27, TABS[i],
                   tab == i ? _active : _bar, _text, "tab", FlintStd::to_string(i));
         }
         const auto _top = 150 + 6 / _cols * 27;
         const auto _capacity = FlintStd::max(0, (_h - _top - 24) / 25);
-        FlintEngine::List<FlintEngine::Array<FlintStd::string, 3>> _lines;
-        const auto _line = [&](FlintStd::string text, FlintStd::string action = {}, FlintStd::string value = {})
+        FlintEngine::List<FlintEngine::Array<UTF8String, 3>> _lines;
+        const auto _line = [&](UTF8String text, UTF8String action = {}, UTF8String value = {})
         { _lines.push_back({ text, action, value }); };
         if (tab == 1)
         {
@@ -554,7 +554,7 @@ namespace FlintEngine::Editor
                     if (item.path().extension() == ".fscript" && item.is_regular_file(_error))
                     {
                         const auto _name = Path::FromNative(item.path().filename()).ToUTF8();
-                        _line("Import   " + FlintStd::string(_name.View()), "sample", FlintStd::string(_name.View()));
+                        _line("Import   " + UTF8String(_name.View()), "sample", UTF8String(_name.View()));
                     }
                 }
             }
@@ -589,11 +589,11 @@ namespace FlintEngine::Editor
             }
             FlintStd::istringstream _input(document.empty() ? "No information provided"
                                                             : FlintStd::NativeString(document));
-            FlintStd::string _row;
+            UTF8String _row;
             while (FlintStd::getline(_input, _row))
             {
                 const size _limit = FlintStd::max(10, _width / 9);
-                FlintStd::string_view _rest(_row);
+                UTF8StringView _rest(_row);
                 while (_rest.size() > _limit)
                 {
                     auto _end = _limit;
@@ -601,10 +601,10 @@ namespace FlintEngine::Editor
                     {
                         --_end;
                     }
-                    _line(FlintStd::string(_rest.substr(0, _end)));
+                    _line(UTF8String(_rest.substr(0, _end)));
                     _rest.remove_prefix(_end);
                 }
-                _line(FlintStd::string(_rest));
+                _line(UTF8String(_rest));
             }
         }
         offset = FlintStd::clamp(offset, 0, FlintStd::max(0, static_cast<si4>(_lines.size()) - _capacity));

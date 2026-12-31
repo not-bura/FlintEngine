@@ -1,5 +1,5 @@
 #pragma once
-#include "MCP/Server.h"
+#include "Presentation/MCP/Server.h"
 #include <filesystem>
 
 namespace FlintEngine

@@ -7,7 +7,7 @@
 
 namespace FlintEngine::Editor
 {
-    FlintStd::shared_ptr<const UI::Definition> Parse(FlintStd::string_view source, FlintStd::string_view styles = {});
+    FlintStd::shared_ptr<const UI::Definition> Parse(UTF8StringView source, UTF8StringView styles = {});
     Path DefaultLayout();
     FlintStd::shared_ptr<const UI::Definition> LoadLayout(const Path& path);
 }

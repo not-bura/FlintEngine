@@ -12,7 +12,7 @@ namespace FlintEngine::Editor
     private:
         si4 m_rowHeight = 24;
         UI::ElementHandle m_list;
-        UI::Rect m_bounds{};
+        UI::Rect m_bounds{ 0, 0, 0, 0 };
         size m_first = 0;
         size m_rows = 0;
         size m_total = 0;

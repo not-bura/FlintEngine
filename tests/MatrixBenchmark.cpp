@@ -11,8 +11,8 @@
 
 using namespace FlintEngine;
 
-static constexpr int count = 1024;
-using Block = FlintEngine::Array<Matrix4x4, count>;
+static constexpr int COUNT = 1024;
+using Block = FlintEngine::Array<Matrix4x4, COUNT>;
 
 #if defined(_MSC_VER)
 __declspec(noinline)
@@ -21,7 +21,7 @@ __attribute__((noinline))
 #endif
 void Multiply(const Block& a, const Block& b, Block& result, int mode)
 {
-    for (int i = 0; i < count; ++i)
+    for (int i = 0; i < COUNT; ++i)
     {
         if (mode == 0)
         {
@@ -46,13 +46,13 @@ void Multiply(const Block& a, const Block& b, Block& result, int mode)
 int main()
 {
     Block _a, _b, _out;
-    for (int i = 0; i < count; ++i)
+    for (int i = 0; i < COUNT; ++i)
     {
         _a[i] = Matrix4x4::RotationX(i * 0.01f);
         _b[i] = Matrix4x4::RotationY(i * 0.03f);
         _b[i].SetTranslation(i * 0.1f, 2, 7);
     }
-    constexpr const char* _names[]{ "Reference", "General", "Affine" };
+    constexpr const char* NAMES[]{ "Reference", "General", "Affine" };
     double _checksums[3]{};
     double _times[3][9]{};
     for (int j = 0; j < 9; ++j)
@@ -67,7 +67,7 @@ int main()
                 Multiply(_a, _b, _out, _mode);
             }
             const auto _elapsed = FlintStd::chrono::steady_clock::now() - _start;
-            _times[_mode][j] = FlintStd::chrono::duration<double, FlintStd::nano>(_elapsed).count() / (count * 2000);
+            _times[_mode][j] = FlintStd::chrono::duration<double, FlintStd::nano>(_elapsed).count() / (COUNT * 2000);
             for (const auto& matrix : _out)
             {
                 for (float value : matrix.values)
@@ -81,6 +81,6 @@ int main()
     {
         auto& _samples = _times[i];
         FlintStd::sort(_samples, _samples + 9);
-        FlintStd::printf("%s %.3f ns/product, checksum %.2f\n", _names[i], _samples[4], _checksums[i]);
+        FlintStd::printf("%s %.3f ns/product, checksum %.2f\n", NAMES[i], _samples[4], _checksums[i]);
     }
 }

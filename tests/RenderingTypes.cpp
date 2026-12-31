@@ -71,8 +71,8 @@ namespace FlintEngine
     {
         using XType = float;
         using YType = float;
-        static constexpr auto m_xOffset = offsetof(Reversed, x);
-        static constexpr auto m_yOffset = offsetof(Reversed, y);
+        static constexpr auto X_OFFSET = offsetof(Reversed, x);
+        static constexpr auto Y_OFFSET = offsetof(Reversed, y);
     };
 
     static_assert(!FloatXY<Reversed> && !FloatXY<Vector2Int>);
@@ -88,19 +88,19 @@ namespace FlintEngine
     static_assert(!FlintStd::is_default_constructible_v<Color32> && !FlintStd::is_default_constructible_v<Color01> &&
                   !FlintStd::is_default_constructible_v<ColorHDR>);
 
-    constexpr Color24 rgb{ 0, 127, 255 };
-    static_assert(Color01{ rgb, 0.25f }.A() == 0.25f);
-    static_assert(Color01{ rgb, 2.f }.A() == 1.f);
-    static_assert(Color32{ rgb, 42 }.ToColor24().g == 127);
-    static_assert(Color32{ rgb, 42 }.a == 42);
-    static_assert(ColorHDR::From(rgb, 2.f).a == 2.f);
-    static_assert(ColorHDR::From(Color01{ rgb, 0.5f }).a == 0.5f);
+    constexpr Color24 RGB_COLOR{ 0, 127, 255 };
+    static_assert(Color01{ RGB_COLOR, 0.25f }.A() == 0.25f);
+    static_assert(Color01{ RGB_COLOR, 2.f }.A() == 1.f);
+    static_assert(Color32{ RGB_COLOR, 42 }.ToColor24().g == 127);
+    static_assert(Color32{ RGB_COLOR, 42 }.a == 42);
+    static_assert(ColorHDR::From(RGB_COLOR, 2.f).a == 2.f);
+    static_assert(ColorHDR::From(Color01{ RGB_COLOR, 0.5f }).a == 0.5f);
     static_assert(ColorHDR{ 8, -1, 2, 0.5f }.ToColor32().a == 128);
     static_assert(ColorHDR{ 8, -1, 2, 0.5f }.ToColor24().g == 0);
     static_assert(ColorHDR{ 8, -1, 2, 1 }.Saturated().R() == 1);
     static_assert(Color01{ FlintStd::numeric_limits<float>::quiet_NaN(), 0, 0, 1 }.R() == 0);
-    constexpr auto packed = Color01{ -1, 0.5f, 3, 0 }.ToColor32();
-    static_assert(packed.r == 0 && packed.g == 128 && packed.b == 255 && packed.a == 0);
+    constexpr auto PACKED = Color01{ -1, 0.5f, 3, 0 }.ToColor32();
+    static_assert(PACKED.r == 0 && PACKED.g == 128 && PACKED.b == 255 && PACKED.a == 0);
     static_assert(
         []
         {
@@ -134,34 +134,34 @@ namespace FlintEngine::RenderGraph
     static_assert(Select(true, true, false, false).steps[1].reads == (Normal | Albedo | Depth));
     static_assert(Select(false, false, true, false, true).count == 5);
     static_assert(Select(true, true, false, true, true).count == 7);
-    static_assert(deferredBloom[1].steps[3].pass == Pass::BloomHorizontal);
-    static_assert(deferredBloom[1].steps[4].reads == Bright);
-    static_assert(deferredBloom[1].steps[5].reads == Glow);
-    static_assert(tracePlans[0].count == 3 && tracePlans[0].steps[0].pass == Pass::PathTrace);
-    static_assert(tracePlans[1].count == 5 && tracePlans[1].steps[1].pass == Pass::BloomHorizontal);
-    static_assert(deferredPlans[1].count == 5);
-    static_assert(deferredPlans[1].steps[0].pass == Pass::ShadowMap);
-    static_assert(deferredPlans[1].steps[1].pass == Pass::Geometry);
-    static_assert(deferredPlans[1].steps[2].reads == (Normal | Albedo | Depth | Shadow));
-    static_assert(deferredPlans[1].steps[3].reads == SceneColor);
-    static_assert(deferredPlans[1].steps[4].reads == BackBuffer);
-    static_assert(forwardPlans[0][0].steps[0].writes == SceneColor);
-    static_assert(forwardPlans[2][1].steps[1].reads == Shadow);
-    static_assert(forwardPlans[2][1].steps[1].writes == (SceneColor | Depth | Multisample));
+    static_assert(DEFERRED_BLOOM[1].steps[3].pass == Pass::BloomHorizontal);
+    static_assert(DEFERRED_BLOOM[1].steps[4].reads == Bright);
+    static_assert(DEFERRED_BLOOM[1].steps[5].reads == Glow);
+    static_assert(TRACE_PLANS[0].count == 3 && TRACE_PLANS[0].steps[0].pass == Pass::PathTrace);
+    static_assert(TRACE_PLANS[1].count == 5 && TRACE_PLANS[1].steps[1].pass == Pass::BloomHorizontal);
+    static_assert(DEFERRED_PLANS[1].count == 5);
+    static_assert(DEFERRED_PLANS[1].steps[0].pass == Pass::ShadowMap);
+    static_assert(DEFERRED_PLANS[1].steps[1].pass == Pass::Geometry);
+    static_assert(DEFERRED_PLANS[1].steps[2].reads == (Normal | Albedo | Depth | Shadow));
+    static_assert(DEFERRED_PLANS[1].steps[3].reads == SceneColor);
+    static_assert(DEFERRED_PLANS[1].steps[4].reads == BackBuffer);
+    static_assert(FORWARD_PLANS[0][0].steps[0].writes == SceneColor);
+    static_assert(FORWARD_PLANS[2][1].steps[1].reads == Shadow);
+    static_assert(FORWARD_PLANS[2][1].steps[1].writes == (SceneColor | Depth | Multisample));
 
-    constexpr PostPass ao{ .input = PostInput::RequireGBuffer };
-    static_assert(!ao.Supports(false) && ao.Supports(true));
+    constexpr PostPass AO{ .input = PostInput::RequireGBuffer };
+    static_assert(!AO.Supports(false) && AO.Supports(true));
     static_assert(PostPass{}.Supports(false) && PostPass{}.Supports(true));
-    constexpr auto postPlan = WithPost(deferredBloom[1]);
-    static_assert(postPlan.count == 8 && postPlan.steps[3].pass == Pass::PostProcess);
-    static_assert(postPlan.steps[3].reads == SceneColor && !postPlan.steps[4].reads);
-    static_assert(WithPost(tracePlans[0]).steps[1].pass == Pass::PostProcess);
-    static_assert(WithPost(forwardPlans[1][1]).steps[2].pass == Pass::Composite);
+    constexpr auto POST_PLAN = WithPost(DEFERRED_BLOOM[1]);
+    static_assert(POST_PLAN.count == 8 && POST_PLAN.steps[3].pass == Pass::PostProcess);
+    static_assert(POST_PLAN.steps[3].reads == SceneColor && !POST_PLAN.steps[4].reads);
+    static_assert(WithPost(TRACE_PLANS[0]).steps[1].pass == Pass::PostProcess);
+    static_assert(WithPost(FORWARD_PLANS[1][1]).steps[2].pass == Pass::Composite);
 
-    constexpr Node composite{ Pass::Composite, SceneColor, BackBuffer };
-    constexpr Node cycle{ Pass::Scene, BackBuffer, SceneColor };
-    constexpr Node scene{ Pass::Scene, 0, SceneColor };
-    static_assert(!Compile(FlintEngine::Array{ composite }).count);
-    static_assert(!Compile(FlintEngine::Array{ composite, cycle }).count);
-    static_assert(!Compile(FlintEngine::Array{ scene, scene }).count);
+    constexpr Node COMPOSITE{ Pass::Composite, SceneColor, BackBuffer };
+    constexpr Node CYCLE{ Pass::Scene, BackBuffer, SceneColor };
+    constexpr Node SCENE{ Pass::Scene, 0, SceneColor };
+    static_assert(!Compile(FlintEngine::Array{ COMPOSITE }).count);
+    static_assert(!Compile(FlintEngine::Array{ COMPOSITE, CYCLE }).count);
+    static_assert(!Compile(FlintEngine::Array{ SCENE, SCENE }).count);
 }

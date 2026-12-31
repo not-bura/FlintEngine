@@ -42,7 +42,7 @@ int main()
     const auto _layout = LoadLayout(DefaultLayout());
     SceneSession _session;
     Workspace _editor(_layout, _session);
-    const auto _find = [&](FlintStd::string_view id)
+    const auto _find = [&](UTF8StringView id)
     {
         for (ui4 i = 0; i < _layout->elements.size(); ++i)
         {
@@ -91,8 +91,8 @@ int main()
         {
             const auto _label = FlintStd::get<1>(label.text)->View();
             _axis |=
-                _label.find("Rotation Z") != FlintStd::string_view::npos && _label.find("Cube") != FlintStd::string_view::npos;
-            _reset |= _label.find("Reset Transform") != FlintStd::string_view::npos;
+                _label.find("Rotation Z") != UTF8StringView::NPOS && _label.find("Cube") != UTF8StringView::NPOS;
+            _reset |= _label.find("Reset Transform") != UTF8StringView::NPOS;
         }
     }
     if (!_axis || !_reset || !_seek(3) || _session.CanRedo() || _session.Selected().transform.rotation.Z != 0)

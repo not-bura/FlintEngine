@@ -72,7 +72,7 @@ F5 で依存を含めて読み直す。同一ファイル内では定義済み�
 
 名前は1バイトの長さと ASCII 識別子。以下の順で格納する。
 
-1. 先頭 8 バイトに AssemblyVersion をリトルエンディアンで格納し、続く 1 バイトに import 数を格納する。識別文字列は付けない。
+1. 先頭 8 バイトに ASSEMBLY_VERSION をリトルエンディアンで格納し、続く 1 バイトに import 数を格納する。識別文字列は付けない。
 2. import ごとにモジュール名、公開関数名。続いてコンポーネントのバインド数 1 バイトと、各バインドの型名とプロパティ名（present は有無の判定）。
 3. export ごとに関数名、2バイトの命令数、命令列、名前付き命令の文字列。最後に名前長 0。
 4. 各命令は Assembly.h の Op、出力、入力 A、入力 B が各1バイト、追加データが4バイト。
@@ -129,7 +129,7 @@ JIT は Windows API と C++ 標準ライブラリを使用し、実行時に外�
 
 ```powershell
 cmake -S . -B out/build/script-jit -A x64 -DFLINT_BUILD_EDITOR=OFF -DFLINT_BUILD_PLAYER=ON -DFLINT_SCRIPT=ON -DFLINT_SCRIPT_JIT=ON
-cmake --build out/build/script-jit --config Release --target Player ScriptJitTests
+cmake --build out/build/script-jit --config Release --target Player ScriptJITTests
 cmake --install out/build/script-jit --config Release --component Player --prefix out/build/script-jit/package
 ctest --test-dir out/build/script-jit -C Release -R FlintScript --output-on-failure
 out/build/script-jit/Release/fscript.exe jit out/build/script-jit/package/Game.fassembly Damage 7
@@ -140,7 +140,7 @@ CLI の jit は指定した公開関数を変換して一度実行する。run �
 ロードに失敗すると旧関数を維持する。JIT のサイズ制限やメモリ確保の失敗時は VM を使う。
 Editor 本体への組み込み、関数の永続キャッシュ、ARM64 は未実装。
 
-Jit.cpp が x64 の命令生成、分岐先の解決、XMM レジスタ割り当てを行う。
+JIT.cpp が x64 の命令生成、分岐先の解決、XMM レジスタ割り当てを行う。
 関数呼び出しは展開し、短い定数演算列を専用に処理する。sin と cos は標準関数を呼んで生成コードに戻る。
 実行用ページは書き込み完了後に読み取り・実行専用に変更し、最後の所有者が破棄された時に解放する。
 VM と共通の1000万命令制限を分岐の合流点で集計し、後方ジャンプ、呼び出し、復帰前に検査する。

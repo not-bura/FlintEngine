@@ -33,7 +33,7 @@ namespace FlintEngine::Editor
                 id = source.strings.at(_id->value);
                 const auto _found = commands.find(_name);
                 if (_found != commands.end() && !IsQuery(_found->second) &&
-                    !Actions[static_cast<size>(_found->second)].arguments)
+                    !ACTIONS[static_cast<size>(_found->second)].arguments)
                 {
                     return { _found->second };
                 }
@@ -48,7 +48,7 @@ namespace FlintEngine::Editor
                         }
                     }
                 }
-                throw FlintStd::runtime_error(("Unknown menu command: " + FlintStd::string(_name)).c_str());
+                throw FlintStd::runtime_error(("Unknown menu command: " + UTF8String(_name)).c_str());
             }
             throw FlintStd::runtime_error("Expected command string on menuitem");
         }
@@ -92,7 +92,7 @@ namespace FlintEngine::Editor
                 m_panelKeys.push_back({ { i },
                                         _node.text,
                                         { Action::ShowPanel, { i } },
-                                        UTF8Text("show-" + FlintStd::string(source.Get(_node.id))) });
+                                        UTF8Text("show-" + UTF8String(source.Get(_node.id))) });
             }
         }
         // NOTE: Preserve existing show-* shortcut bindings when panels move into the dynamic Window menu.
@@ -107,7 +107,7 @@ namespace FlintEngine::Editor
 
     void MenuBar::Arrange(Tree& tree, Rect bounds, bool undo, bool redo)
     {
-        m_itemHeight = tree.StyleOf("popupItem").PixelHeight(ItemHeight);
+        m_itemHeight = tree.StyleOf("popupItem").PixelHeight(ITEM_HEIGHT);
         const auto _width = FlintStd::min(278, bounds.width);
         for (auto& menu : m_menus)
         {
@@ -392,33 +392,33 @@ namespace FlintEngine::Editor
         }
         if (fold)
         {
-            m_rows.push_back({ UTF8Text("Disable Accordion"), DisableFold });
+            m_rows.push_back({ UTF8Text("Disable Accordion"), DISABLE_FOLD });
         }
         if (position > 1)
         {
-            m_rows.push_back({ UTF8Text("Move to First"), MoveFirst });
+            m_rows.push_back({ UTF8Text("Move to First"), MOVE_FIRST });
         }
         if (position > 0)
         {
-            m_rows.push_back({ UTF8Text("Move Left"), MoveLeft });
+            m_rows.push_back({ UTF8Text("Move Left"), MOVE_LEFT });
         }
         if (position >= 0 && position + 1 < count)
         {
-            m_rows.push_back({ UTF8Text("Move Right"), MoveRight });
+            m_rows.push_back({ UTF8Text("Move Right"), MOVE_RIGHT });
         }
         if (position >= 0 && position + 2 < count)
         {
-            m_rows.push_back({ UTF8Text("Move to Last"), MoveLast });
+            m_rows.push_back({ UTF8Text("Move to Last"), MOVE_LAST });
         }
         if (m_list.size() > 1)
         {
-            m_rows.push_back({ UTF8Text("List"), List });
+            m_rows.push_back({ UTF8Text("List"), LIST });
         }
         if (!m_names.empty())
         {
             m_rows.push_back({ UTF8Text("Add"), 0 });
         }
-        m_height = FlintStd::max(1, tree.StyleOf("popupItem").PixelHeight(MenuBar::ItemHeight));
+        m_height = FlintStd::max(1, tree.StyleOf("popupItem").PixelHeight(MenuBar::ITEM_HEIGHT));
         const auto _width = FlintStd::min(190, work.width / 2);
         const auto _right = work.x + work.width;
         const auto _bottom = work.y + work.height;
@@ -527,7 +527,7 @@ namespace FlintEngine::Editor
             const auto& _label = child ? Children()[i + m_offset] : m_rows[i].label;
             const Rect _row{ 0, i * m_height, _width, m_height };
             buffer.Add(_row, _style, FlintStd::make_shared<const UTF8Text>(_label), _hover);
-            if (!child && (m_rows[i].command == 0 || m_rows[i].command == List))
+            if (!child && (m_rows[i].command == 0 || m_rows[i].command == LIST))
             {
                 buffer.Add({ _width - 32, _row.y, 32, m_height }, _style, FlintStd::make_shared<const UTF8Text>("▶"),
                            _hover);
@@ -568,7 +568,7 @@ namespace FlintEngine::Editor
             {
                 _label.width /= 2;
                 const Rect _key{ _label.width, _y, _row.width - _label.width, m_itemHeight };
-                auto _hint = FlintStd::string(_keys.front().View());
+                auto _hint = UTF8String(_keys.front().View());
                 if (_keys.size() > 1)
                 {
                     _hint += "  +" + FlintStd::to_string(_keys.size() - 1);

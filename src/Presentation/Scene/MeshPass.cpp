@@ -8,20 +8,20 @@ namespace FlintEngine::Presentation
 {
     static TextureHandle CreateChecker(RenderContext& context)
     {
-        constexpr ui4 _side = 8;
+        constexpr ui4 SIDE = 8;
         FlintEngine::List<Color32> _pixels;
-        _pixels.reserve(_side * _side);
+        _pixels.reserve(SIDE * SIDE);
 
-        for (ui4 y = 0; y < _side; ++y)
+        for (ui4 y = 0; y < SIDE; ++y)
         {
-            for (ui4 x = 0; x < _side; ++x)
+            for (ui4 x = 0; x < SIDE; ++x)
             {
                 const ui1 _value = (x + y) % 2 == 0 ? 255 : 64;
                 _pixels.emplace_back(_value, _value, _value, 255);
             }
         }
 
-        return context.CreateTexture(_side, _side, _pixels);
+        return context.CreateTexture(SIDE, SIDE, _pixels);
     }
 
     static MeshHandle CreateCube(RenderContext& context, const Runtime::SceneProgram& program)
@@ -52,10 +52,10 @@ namespace FlintEngine::Presentation
         };
 
         // NOTE: Submit the far face after the near face to exercise depth testing at zero rotation.
-        static constexpr ui4 _indices[] = { 0,  1,  2,  0,  2,  3,  4,  5,  6,  4,  6,  7,  8,  9,  10, 8,  10, 11,
+        static constexpr ui4 INDICES[] = { 0,  1,  2,  0,  2,  3,  4,  5,  6,  4,  6,  7,  8,  9,  10, 8,  10, 11,
                                             12, 13, 14, 12, 14, 15, 16, 17, 18, 16, 18, 19, 20, 21, 22, 20, 22, 23 };
 
-        return context.CreateMesh(_vertices, _indices);
+        return context.CreateMesh(_vertices, INDICES);
     }
 
     static InstanceHandle CreateGrid(RenderContext& context, const Runtime::SceneProgram& program)
@@ -82,12 +82,12 @@ namespace FlintEngine::Presentation
 
     void MeshPass::DrawGlass(Renderer3D& draw, const Matrix4x4& view)
     {
-        constexpr Color01 _white{ 1.f, 1.f, 1.f, 1.f };
-        static const Vertex3D _vertices[]{ { { -0.5f, -0.5f, 0 }, _white, 0, 0 },
-                                           { { 0.5f, -0.5f, 0 }, _white, 1, 0 },
-                                           { { 0.5f, 0.5f, 0 }, _white, 1, 1 },
-                                           { { -0.5f, 0.5f, 0 }, _white, 0, 1 } };
-        static constexpr ui4 _indices[]{ 0, 1, 2, 0, 2, 3 };
+        constexpr Color01 WHITE_COLOR{ 1.f, 1.f, 1.f, 1.f };
+        static const Vertex3D _vertices[]{ { { -0.5f, -0.5f, 0 }, WHITE_COLOR, 0, 0 },
+                                           { { 0.5f, -0.5f, 0 }, WHITE_COLOR, 1, 0 },
+                                           { { 0.5f, 0.5f, 0 }, WHITE_COLOR, 1, 1 },
+                                           { { -0.5f, 0.5f, 0 }, WHITE_COLOR, 0, 1 } };
+        static constexpr ui4 INDICES[]{ 0, 1, 2, 0, 2, 3 };
         const auto _pane = [&](float x, float z, Color01 color)
         {
             const auto _model = Matrix4x4::Translation(x, 0, z).MultiplyAffine(Matrix4x4::Scale(m_width, m_height, 1));
@@ -95,7 +95,7 @@ namespace FlintEngine::Presentation
             _material.tint = color;
             _material.shading = ShadingModel::Unlit;
             _material.blend = BlendMode::Alpha;
-            draw.Mesh(_vertices, _indices, view.MultiplyAffine(_model), _material);
+            draw.Mesh(_vertices, INDICES, view.MultiplyAffine(_model), _material);
         };
 
         if (m_panes.empty())
@@ -103,7 +103,7 @@ namespace FlintEngine::Presentation
             const auto _count = m_program.Count("PaneCount", 0, 64);
             for (ui4 i = 0; i < _count; ++i)
             {
-                const auto _value = [&](FlintStd::string_view key) { return m_program.Value(key, 0, static_cast<sf4>(i)); };
+                const auto _value = [&](UTF8StringView key) { return m_program.Value(key, 0, static_cast<sf4>(i)); };
                 m_panes.push_back(
                     { _value("PaneX"),
                       _value("PaneZ"),
@@ -140,11 +140,11 @@ namespace FlintEngine::Presentation
                                  { { 0.5f, 0, -0.5f }, _gray },
                                  { { 0.5f, 0, 0.5f }, _gray },
                                  { { -0.5f, 0, 0.5f }, _gray } };
-        static constexpr ui4 _indices[]{ 0, 1, 2, 0, 2, 3 };
+        static constexpr ui4 INDICES[]{ 0, 1, 2, 0, 2, 3 };
         for (auto i : scene.floors)
         {
             const auto _model = scene.ModelAt(i, 0, 0, { 1, 1, 1 });
-            draw.Mesh(_floor, _indices, _view.MultiplyAffine(_model));
+            draw.Mesh(_floor, INDICES, _view.MultiplyAffine(_model));
         }
     }
 

@@ -151,7 +151,7 @@ namespace FlintEngine::Editor
             Check(m_format->SetTrimming(&_trim, _ellipsis.Get()));
         }
 
-        TextMask Rasterize(FlintStd::string_view text, si4 limit) override
+        TextMask Rasterize(UTF8StringView text, si4 limit) override
         {
             auto _wide = ToWide(text);
             const auto _count = static_cast<ui4>(_wide.size());

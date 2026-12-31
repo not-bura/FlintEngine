@@ -1,4 +1,5 @@
 #include "Domain/FTexture.h"
+#include "Domain/Collections/Span.hpp"
 
 #include <array>
 #include <cstring>
@@ -24,12 +25,12 @@ int main()
     }
     for (::size i = 0; i < _file.size(); ++i)
     {
-        if (FTexture::Inspect(std::span(_file).first(i)).width)
+        if (FTexture::Inspect(FlintEngine::Span(_file).first(i)).width)
         {
             return 3;
         }
     }
-    if (FTexture::Decode(_file, std::span(_pixels).first(14)))
+    if (FTexture::Decode(_file, FlintEngine::Span(_pixels).first(14)))
     {
         return 4;
     }
@@ -57,7 +58,7 @@ int main()
     }
     for (::size i = 0; i < _levels.size(); ++i)
     {
-        if (FTexture::Inspect(std::span(_levels).first(i)).width)
+        if (FTexture::Inspect(FlintEngine::Span(_levels).first(i)).width)
         {
             return 7;
         }
@@ -72,17 +73,17 @@ int main()
         }
         _levels[i] = _saved;
     }
-    constexpr std::array<ui1, 30> _edge = {
+    constexpr std::array<ui1, 30> EDGE_SIZE = {
         'F', 'T', 'E', 'X', 2, 1, 255, 1, 129, 0, 1, 0,
         1, 4, 0, 0, 0, 0, 4, 0, 0, 0,
         1, 2, 3, 4, 5, 6, 7, 8
     };
     std::array<ui4, 129> _row{};
-    if (!FTexture::Decode(_edge, _row) || std::memcmp(&_row[127], &_edge[22], 4) ||
-        std::memcmp(&_row[128], &_edge[26], 4))
+    if (!FTexture::Decode(EDGE_SIZE, _row) || std::memcmp(&_row[127], &EDGE_SIZE[22], 4) ||
+        std::memcmp(&_row[128], &EDGE_SIZE[26], 4))
     {
         return 10;
     }
-    constexpr std::array<ui1, 17> _old = { 'F', 'T', 'E', 'X', 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 255 };
-    return FTexture::Inspect(_old).width || FTexture::Decode(_old, _small) ? 9 : 0;
+    constexpr std::array<ui1, 17> OLD_FORMAT = { 'F', 'T', 'E', 'X', 1, 1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 255 };
+    return FTexture::Inspect(OLD_FORMAT).width || FTexture::Decode(OLD_FORMAT, _small) ? 9 : 0;
 }

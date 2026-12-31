@@ -1,4 +1,5 @@
 #include "Domain/Type.h"
+#include "Domain/Collections/Span.hpp"
 #pragma once
 #include "Domain/Std/Algorithm.h"
 #include "Domain/Std/Containers.h"
@@ -152,7 +153,7 @@ namespace FlintEngine
                 m_passes[i](_batch);
             }
 
-            const FlintStd::span<const Renderer2D> _passes(m_batches);
+            const Span<const Renderer2D> _passes(m_batches);
             return context.Render(background, _passes.first(m_sceneCount), effect, _passes.subspan(m_sceneCount),
                                   &m_meshes, trace, m_post, &m_graph);
         }

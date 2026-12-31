@@ -38,7 +38,7 @@ namespace FlintEngine::Editor
         ULONGLONG lastFrame = 0;
         FlintStd::shared_ptr<Panels> panels = FlintStd::make_shared<Panels>();
         FlintEngine::IO::ProjectFiles files;
-        FlintStd::map<FlintStd::filesystem::path, Path> manifests;
+        FlintStd::map<std::filesystem::path, Path> manifests;
         Shortcuts shortcuts{ files };
         PackagePanel packages;
         ShortcutPanel shortcutPanel{ shortcuts };
@@ -49,7 +49,7 @@ namespace FlintEngine::Editor
         {
             FlintStd::shared_ptr<const UTF8Text> title;
             si4 width = 0;
-            Rect bounds{};
+            Rect bounds{ 0, 0, 0, 0 };
         };
         FlintEngine::List<ProjectTab> projectTabs;
         FlintStd::unique_ptr<TextRasterizer> tabText;
@@ -62,8 +62,8 @@ namespace FlintEngine::Editor
             ui4 androidMode = 0;
             ui4 mode = 0;
             HANDLE process = nullptr;
-            FlintStd::string status = "Ready";
-            FlintStd::string target;
+            UTF8String status = "Ready";
+            UTF8String target;
 
             ~BuildSettings()
             {
@@ -73,13 +73,13 @@ namespace FlintEngine::Editor
                 }
             }
 
-            FlintStd::string Graphics() const
+            UTF8String Graphics() const
             {
-                constexpr const char* _apis[]{ "Vulkan", "DirectX", "OpenGL" };
-                return android ? "GLES" : _apis[graphics];
+                constexpr const char* APIS[]{ "Vulkan", "DirectX", "OpenGL" };
+                return android ? "GLES" : APIS[graphics];
             }
 
-            FlintStd::string Output() const
+            UTF8String Output() const
             {
                 auto _path = Profile() + "/" + Mode();
                 if (!android && graphics)
@@ -89,18 +89,18 @@ namespace FlintEngine::Editor
                 return _path;
             }
 
-            FlintStd::string Profile() const
+            UTF8String Profile() const
             {
                 return android ? "Android" : simple ? "2D" : "Scene";
             }
 
-            FlintStd::string Mode() const
+            UTF8String Mode() const
             {
-                constexpr const char* _modes[]{ "Interpreter", "JIT", "AOT", "Off" };
-                return _modes[android ? androidMode : mode];
+                constexpr const char* MODES[]{ "Interpreter", "JIT", "AOT", "Off" };
+                return MODES[android ? androidMode : mode];
             }
 
-            bool Change(FlintStd::string_view id)
+            bool Change(UTF8StringView id)
             {
                 if (id == "buildPlatform")
                 {
@@ -132,10 +132,10 @@ namespace FlintEngine::Editor
             }
         } build;
 
-        HWND mainWindow{};
+        HWND mainWindow = nullptr;
         FlintStd::shared_ptr<const Definition> definition;
-        static constexpr UINT arrangeAfterPress = WM_APP + 1;
-        static constexpr LONG captionButtonWidth = Docking::CaptionButtonWidth;
+        static constexpr UINT ARRANGE_AFTER_PRESS = WM_APP + 1;
+        static constexpr LONG CAPTION_BUTTON_WIDTH = Docking::CAPTION_BUTTON_WIDTH;
         enum class CaptionButton
         {
             None,
@@ -161,7 +161,7 @@ namespace FlintEngine::Editor
 
         struct Floating
         {
-            HWND window{};
+            HWND window = nullptr;
             Workspace view;
             Caption caption;
             FlintEngine::List<Index> titles;
@@ -220,7 +220,7 @@ namespace FlintEngine::Editor
                 if (_active)
                 {
                     auto _line = _tab.bounds;
-                    _line.height = FlintStd::min(_line.height, Docking::AccentHeight);
+                    _line.height = FlintStd::min(_line.height, Docking::ACCENT_HEIGHT);
                     buffer.Add(_line, tree.StyleOf("dockAccent"));
                 }
             }
@@ -245,7 +245,7 @@ namespace FlintEngine::Editor
             }
             catch (const FlintStd::exception& error)
             {
-                panels->Log(UTF8Text(FlintStd::string("Main.fview: ") + error.what()), true);
+                panels->Log(UTF8Text(UTF8String("Main.fview: ") + error.what()), true);
             }
             if (projectView)
             {
@@ -339,7 +339,7 @@ namespace FlintEngine::Editor
                     continue;
                 }
                 auto& _state = *tree.Resolve(tree.Handle({ i }));
-                const auto _set = [&](FlintStd::string text)
+                const auto _set = [&](UTF8String text)
                 {
                     _state.text = FlintStd::make_shared<const UTF8Text>(FlintStd::move(text));
                 };
@@ -374,7 +374,7 @@ namespace FlintEngine::Editor
                     if (project && !project->File().Empty())
                     {
                         const auto _stem = project->File().Stem();
-                        _set("out/dist/" + FlintStd::string(_stem.View()) + "/" + build.Output());
+                        _set("out/dist/" + UTF8String(_stem.View()) + "/" + build.Output());
                     }
                     else
                     {
@@ -420,7 +420,7 @@ namespace FlintEngine::Editor
                 auto _panels = item->view.docking.Panels();
                 if (_panels != item->titles)
                 {
-                    FlintStd::string _title;
+                    UTF8String _title;
                     for (auto panel : _panels)
                     {
                         if (!_title.empty())
@@ -480,7 +480,7 @@ namespace FlintEngine::Editor
             GetMonitorInfoW(MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST), &_monitor);
             const auto& _work = _monitor.rcWork;
             LONG _width = FlintStd::clamp(_bounds.width + 16, 360, 1000);
-            LONG _height = FlintStd::clamp(_bounds.height + Docking::FloatingHeaderHeight, 320, 800);
+            LONG _height = FlintStd::clamp(_bounds.height + Docking::FLOATING_HEADER_HEIGHT, 320, 800);
             if (IsTool(panel) && !_bounds.width)
             {
                 _width = 1000;
@@ -495,20 +495,20 @@ namespace FlintEngine::Editor
             _width = FlintStd::min(_width, _work.right - _work.left);
             _height = FlintStd::min(_height, _work.bottom - _work.top);
             const auto _x = FlintStd::clamp(point.x - 60, _work.left, _work.right - _width);
-            const auto _y = FlintStd::clamp(point.y - Docking::FloatingHeaderHeight / 2, _work.top, _work.bottom - _height);
+            const auto _y = FlintStd::clamp(point.y - Docking::FLOATING_HEADER_HEIGHT / 2, _work.top, _work.bottom - _height);
             return { _x, _y, _x + _width, _y + _height };
         }
 
-        HWND ghost{};
+        HWND ghost = nullptr;
         Caption ghostCaption;
-        HWND menuWindow{};
+        HWND menuWindow = nullptr;
         Caption menuCaption;
-        HWND subWindow{};
+        HWND subWindow = nullptr;
         Caption subCaption;
         TabMenu tabMenu;
-        HWND tabOwner{};
-        Index tabTarget{}, clickedTab{};
-        POINT tabAnchor{};
+        HWND tabOwner = nullptr;
+        Index tabTarget{ ~ui4(0) }, clickedTab{ ~ui4(0) };
+        POINT tabAnchor{ 0, 0 };
         FlintStd::optional<size> clickedProject;
         FlintEngine::List<Index> tabChoices;
         FlintEngine::List<Index> listedTabs;
@@ -701,7 +701,7 @@ namespace FlintEngine::Editor
                 _buffer.source = definition;
                 const auto _w = static_cast<si4>(bounds.right - bounds.left);
                 const auto _h = static_cast<si4>(bounds.bottom - bounds.top);
-                const Rect _header{ 1, 1, _w - 2, Docking::FloatingHeaderHeight - 1 };
+                const Rect _header{ 1, 1, _w - 2, Docking::FLOATING_HEADER_HEIGHT - 1 };
                 const auto& _preview = workspace->tree.StyleOf("dragPreview");
                 auto _border = _preview;
                 _border.background = _preview.color;
@@ -741,12 +741,12 @@ namespace FlintEngine::Editor
 
         struct Destination
         {
-            HWND window{};
-            Docking* dock{};
+            HWND window = nullptr;
+            Docking* dock = nullptr;
         };
 
         Destination preview;
-        POINT dragStart{};
+        POINT dragStart{ 0, 0 };
 
         void CancelPreview()
         {
@@ -1009,7 +1009,7 @@ namespace FlintEngine::Editor
                 CloseHandle(_info.hThread);
                 build.process = _info.hProcess;
                 const auto _stem = project->File().Stem();
-                build.target = FlintStd::string(_stem.View()) + " / " + build.Profile() + " / " + build.Graphics() + " / " + build.Mode();
+                build.target = UTF8String(_stem.View()) + " / " + build.Profile() + " / " + build.Graphics() + " / " + build.Mode();
                 build.status = "Building " + build.target + "...";
                 SetTimer(mainWindow, 4, 250, nullptr);
                 return;
@@ -1174,13 +1174,13 @@ namespace FlintEngine::Editor
             for (auto panel : listedTabs)
             {
                 const auto _title = definition->Get(definition->elements[_dock.TypeOf(panel).value].text);
-                _list.emplace_back(FlintStd::to_string(_list.size() + 1) + ".  " + FlintStd::string(_title));
+                _list.emplace_back(FlintStd::to_string(_list.size() + 1) + ".  " + UTF8String(_title));
             }
             FlintEngine::List<UTF8Text> _names;
             tabChoices = _dock.AllPanels();
             for (auto panel : tabChoices)
             {
-                _names.emplace_back(FlintStd::string(definition->Get(definition->elements[panel.value].text)));
+                _names.emplace_back(UTF8String(definition->Get(definition->elements[panel.value].text)));
             }
             OpenTabMenu(window, point, FlintStd::move(_names), clickedTab != Index{}, _dock.CanDisableFold(tabTarget),
                         FlintStd::move(_list));
@@ -1221,7 +1221,7 @@ namespace FlintEngine::Editor
             for (auto panel : tabChoices)
             {
                 const auto _type = _dock.TypeOf(panel);
-                auto _title = FlintStd::string(definition->Get(definition->elements[_type.value].text));
+                auto _title = UTF8String(definition->Get(definition->elements[_type.value].text));
                 if (_type != panel)
                 {
                     _title += " (" + FlintStd::to_string(1 + panel.value / definition->elements.size()) + ")";
@@ -1293,7 +1293,7 @@ namespace FlintEngine::Editor
                 UpdateViews();
                 return;
             }
-            if (_choice == TabMenu::DisableFold)
+            if (_choice == TabMenu::DISABLE_FOLD)
             {
                 view.docking.DisableFold(tabTarget, tabAnchor.x, tabAnchor.y);
                 UpdateViews();
@@ -1321,10 +1321,10 @@ namespace FlintEngine::Editor
             }
             else if (_choice < 0)
             {
-                const auto _position = _choice == TabMenu::MoveFirst ? 0
-                                       : _choice == TabMenu::MoveLast
+                const auto _position = _choice == TabMenu::MOVE_FIRST ? 0
+                                       : _choice == TabMenu::MOVE_LAST
                                            ? tabCount - 1
-                                           : tabPosition + (_choice == TabMenu::MoveLeft ? -1 : 1);
+                                           : tabPosition + (_choice == TabMenu::MOVE_LEFT ? -1 : 1);
                 _dock.MoveTab(clickedTab, _position);
             }
             else if (_choice >= 2 && static_cast<size>(_choice - 2) < tabChoices.size())
@@ -1437,7 +1437,7 @@ namespace FlintEngine::Editor
         si4 CaptionHeight(HWND window)
         {
             return window == mainWindow && workspace ? workspace->menu.HeaderHeight(workspace->tree)
-                                                     : Docking::FloatingHeaderHeight;
+                                                     : Docking::FLOATING_HEADER_HEIGHT;
         }
 
         CaptionButton ButtonAt(HWND window, POINT point)
@@ -1448,7 +1448,7 @@ namespace FlintEngine::Editor
             {
                 return CaptionButton::None;
             }
-            const auto _slot = (_client.right - 1 - point.x) / captionButtonWidth;
+            const auto _slot = (_client.right - 1 - point.x) / CAPTION_BUTTON_WIDTH;
             return _slot < 3 ? static_cast<CaptionButton>(3 - _slot) : CaptionButton::None;
         }
 
@@ -1459,14 +1459,14 @@ namespace FlintEngine::Editor
             GetClientRect(window, &_client);
             if (!IsZoomed(window))
             {
-                constexpr LONG _edge = 5;
-                const bool _left = point.x < _edge;
-                const bool _right = point.x >= _client.right - _edge;
-                if (point.y < _edge)
+                constexpr LONG EDGE_SIZE = 5;
+                const bool _left = point.x < EDGE_SIZE;
+                const bool _right = point.x >= _client.right - EDGE_SIZE;
+                if (point.y < EDGE_SIZE)
                 {
                     return _left ? HTTOPLEFT : _right ? HTTOPRIGHT : HTTOP;
                 }
-                if (point.y >= _client.bottom - _edge)
+                if (point.y >= _client.bottom - EDGE_SIZE)
                 {
                     return _left ? HTBOTTOMLEFT : _right ? HTBOTTOMRIGHT : HTBOTTOM;
                 }
@@ -1501,14 +1501,14 @@ namespace FlintEngine::Editor
             for (auto button : { CaptionButton::Minimize, CaptionButton::Maximize, CaptionButton::Close })
             {
                 const auto _left =
-                    static_cast<si4>(_client.right - (4 - static_cast<LONG>(button)) * captionButtonWidth);
+                    static_cast<si4>(_client.right - (4 - static_cast<LONG>(button)) * CAPTION_BUTTON_WIDTH);
                 if (button == item.hover)
                 {
-                    item.commands.Add({ _left, 0, captionButtonWidth, CaptionHeight(window) },
+                    item.commands.Add({ _left, 0, CAPTION_BUTTON_WIDTH, CaptionHeight(window) },
                                       button == CaptionButton::Close ? workspace->tree.StyleOf("captionClose")
                                                                      : _caption);
                 }
-                const si4 _x = _left + captionButtonWidth / 2;
+                const si4 _x = _left + CAPTION_BUTTON_WIDTH / 2;
                 const auto _y = CaptionHeight(window) / 2;
                 if (button == CaptionButton::Minimize)
                 {
@@ -1558,7 +1558,7 @@ namespace FlintEngine::Editor
 
         static void CopyTerminal(HWND window, const Terminal& terminal)
         {
-            FlintStd::string _text;
+            UTF8String _text;
             for (size i = 0; i < terminal.Count(); ++i)
             {
                 const auto _line = terminal.Line(i, false);
@@ -1671,10 +1671,10 @@ namespace FlintEngine::Editor
                             {
                                 // NOTE: Paste one line without submitting it.
                                 const auto _length = static_cast<si4>(FlintStd::min<size>(wcscspn(_text, L"\r\n"), 16000));
-                                FlintStd::string _bytes(_length * 4, '\0');
+                                UTF8String _bytes(_length * 4, '\0');
                                 const auto _count = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, _text, _length,
                                                                         _bytes.Bytes(), _length * 4, nullptr, nullptr);
-                                _shell->Send(FlintStd::string_view(_bytes.Bytes(), _count));
+                                _shell->Send(UTF8StringView(_bytes.Bytes(), _count));
                                 GlobalUnlock(_handle);
                             }
                             CloseClipboard();
@@ -1692,7 +1692,7 @@ namespace FlintEngine::Editor
                         char _bytes[4]{};
                         const auto _count = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, _units + (_pair ? 0 : 1),
                                                                 _pair ? 2 : 1, _bytes, 4, nullptr, nullptr);
-                        _shell->Send(FlintStd::string_view(_bytes, _count));
+                        _shell->Send(UTF8StringView(_bytes, _count));
                     }
                     return 0;
                 }
@@ -1807,7 +1807,7 @@ namespace FlintEngine::Editor
             }
             switch (message)
             {
-            case arrangeAfterPress:
+            case ARRANGE_AFTER_PRESS:
                 if (_view)
                 {
                     Arrange(window, *_view);
@@ -1935,7 +1935,7 @@ namespace FlintEngine::Editor
                                                                 _pair ? 2 : 1, _bytes, 4, nullptr, nullptr);
                         if (_count)
                         {
-                            _view->EditView().Input(UTF8Text(FlintStd::string(_bytes, _count)));
+                            _view->EditView().Input(UTF8Text(UTF8String(_bytes, _count)));
                         }
                     }
                     InvalidateRect(window, nullptr, FALSE);
@@ -2195,7 +2195,7 @@ namespace FlintEngine::Editor
                     _view->docking.DismissOutside(_x, _y))
                 {
                     // NOTE: Hit-test this press before closing the temporary pane shifts the target.
-                    PostMessageW(window, arrangeAfterPress, 0, 0);
+                    PostMessageW(window, ARRANGE_AFTER_PRESS, 0, 0);
                 }
                 Command _command;
                 if (message != WM_RBUTTONDOWN)

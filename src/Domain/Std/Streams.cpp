@@ -28,7 +28,7 @@ namespace FlintEngine
 
 namespace FlintStd
 {
-    istream& getline(istream& input, string& value)
+    istream& getline(istream& input, FlintEngine::UTF8String& value)
     {
         std::string _line;
         std::getline(input, _line);
@@ -36,7 +36,7 @@ namespace FlintStd
         return input;
     }
 
-    QuotedString quoted(string& value)
+    QuotedString quoted(FlintEngine::UTF8String& value)
     {
         return { value };
     }

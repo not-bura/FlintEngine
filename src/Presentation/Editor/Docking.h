@@ -10,13 +10,13 @@ namespace FlintEngine::Editor
     class Docking
     {
     private:
-        static constexpr si4 EdgeDistance = 16;
-        static constexpr sf4 EdgeRatio = 0.25f;
+        static constexpr si4 EDGE_DISTANCE = 16;
+        static constexpr sf4 EDGE_RATIO = 0.25f;
         struct Fold
         {
             bool enabled = false;
             bool pinned = false;
-            UI::Rect toggle{}, pin{};
+            UI::Rect toggle{ 0, 0, 0, 0 }, pin{ 0, 0, 0, 0 };
         };
         struct Node
         {
@@ -31,7 +31,7 @@ namespace FlintEngine::Editor
             si4 collapsed = -1;
             si4 lastFold = -1;
             Fold folds[2];
-            UI::Rect bounds{}, divider{};
+            UI::Rect bounds{ 0, 0, 0, 0 }, divider{ 0, 0, 0, 0 };
         };
         struct ScrollButton
         {
@@ -48,7 +48,7 @@ namespace FlintEngine::Editor
             bool active;
             bool strip = false;
             bool vertical = false;
-            UI::Rect label{};
+            UI::Rect label{ 0, 0, 0, 0 };
         };
         enum class Zone
         {
@@ -63,7 +63,7 @@ namespace FlintEngine::Editor
             UI::Index target;
             Zone zone;
             UI::Rect preview;
-            UI::Index opposite{};
+            UI::Index opposite{ ~ui4(0) };
             si4 position = -1;
         };
 
@@ -102,13 +102,13 @@ namespace FlintEngine::Editor
         void Commit();
 
     public:
-        static constexpr si4 AccentHeight = 2;
-        static constexpr si4 HeaderHeight = 24 + AccentHeight;
-        static constexpr si4 DividerWidth = 2;
-        static constexpr si4 FloatingInset = 6;
-        static constexpr si4 FloatingHeaderHeight = HeaderHeight + FloatingInset;
-        static constexpr si4 TabPadding = 12 + 12;
-        static constexpr si4 CaptionButtonWidth = 46;
+        static constexpr si4 ACCENT_HEIGHT = 2;
+        static constexpr si4 HEADER_HEIGHT = 24 + ACCENT_HEIGHT;
+        static constexpr si4 DIVIDER_WIDTH = 2;
+        static constexpr si4 FLOATING_INSET = 6;
+        static constexpr si4 FLOATING_HEADER_HEIGHT = HEADER_HEIGHT + FLOATING_INSET;
+        static constexpr si4 TAB_PADDING = 12 + 12;
+        static constexpr si4 CAPTION_BUTTON_WIDTH = 46;
         Docking(const UI::Definition& source, UI::Tree& tree);
         void SetTitleWidth(UI::Index panel, si4 width);
         void Arrange(UI::Tree& tree, UI::Rect bounds);
@@ -141,7 +141,7 @@ namespace FlintEngine::Editor
         bool Detach(UI::Index panel);
         bool BeginReturn(UI::Index panel);
         bool HasDrop() const;
-        static constexpr si4 PreviewBorder = 3;
+        static constexpr si4 PREVIEW_BORDER = 3;
         UI::Rect DropPreview() const
         {
             return m_drop ? m_drop->preview : UI::Rect{};

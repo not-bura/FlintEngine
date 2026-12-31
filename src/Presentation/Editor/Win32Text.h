@@ -12,7 +12,7 @@
 
 namespace FlintEngine::Editor
 {
-    inline FlintStd::wstring ToWide(FlintStd::string_view text)
+    inline FlintStd::wstring ToWide(UTF8StringView text)
     {
         if (text.empty())
         {

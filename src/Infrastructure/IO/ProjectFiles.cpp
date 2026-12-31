@@ -6,7 +6,7 @@
 #include "Domain/Std/Text.h"
 
 #include "ProjectFiles.h"
-#include "Runtime/WorldDocument.h"
+#include "Application/Scene/WorldDocument.h"
 #include <iomanip>
 #include <sstream>
 #include <objbase.h>
@@ -70,7 +70,7 @@ namespace FlintEngine::IO
         {
             throw FlintStd::runtime_error("Cannot read project or recovery file");
         }
-        FlintStd::string _data(static_cast<::size>(_length), '\0');
+        UTF8String _data(static_cast<::size>(_length), '\0');
         _input.seekg(0);
         if (!_input.read(_data.Bytes(), _length))
         {

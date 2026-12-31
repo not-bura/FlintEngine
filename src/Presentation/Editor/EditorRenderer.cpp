@@ -19,8 +19,8 @@ namespace FlintEngine::Editor
 
     struct EditorRenderer::State
     {
-        static constexpr si4 width = 1024;
-        static constexpr si4 height = 512;
+        static constexpr si4 WIDTH = 1024;
+        static constexpr si4 HEIGHT = 512;
         FlintStd::unique_ptr<Surface> surface;
         FlintStd::unique_ptr<TextRasterizer> text;
         FlintEngine::List<Color32> pixels;
@@ -42,15 +42,15 @@ namespace FlintEngine::Editor
             const Color01 _tint(item.color);
             const auto _x = static_cast<sf4>(_b.x);
             const auto _y = static_cast<sf4>(_b.y);
-            constexpr Point2D _uv{ 0.5f / width, 0.5f / height };
+            constexpr Point2D UV{ 0.5f / WIDTH, 0.5f / HEIGHT };
             if (!quadsOnly)
             {
                 QuadIndices(static_cast<ui4>(vertices.size()));
             }
-            vertices.push_back({ { _x, _y }, _tint, _uv });
-            vertices.push_back({ { _x + _b.width, _y }, _tint, _uv });
-            vertices.push_back({ { _x + _b.width, _y + _b.height }, _tint, _uv });
-            vertices.push_back({ { _x, _y + _b.height }, _tint, _uv });
+            vertices.push_back({ { _x, _y }, _tint, UV });
+            vertices.push_back({ { _x + _b.width, _y }, _tint, UV });
+            vertices.push_back({ { _x + _b.width, _y + _b.height }, _tint, UV });
+            vertices.push_back({ { _x, _y + _b.height }, _tint, UV });
         }
 
         State(FlintStd::unique_ptr<Surface> surface, FlintStd::unique_ptr<TextRasterizer> text)
@@ -66,7 +66,7 @@ namespace FlintEngine::Editor
             x = 1;
             y = 0;
             rowHeight = 1;
-            pixels.assign(width * height, Color32{ 0, 0, 0, 255 });
+            pixels.assign(WIDTH * HEIGHT, Color32{ 0, 0, 0, 255 });
             // NOTE: Solid quads sample the reserved white texel.
             pixels.front() = { 255, 255, 255, 255 };
             dirty = true;
@@ -80,10 +80,10 @@ namespace FlintEngine::Editor
             const auto _top = static_cast<sf4>(bounds.y);
             const auto _right = _left + bounds.width;
             const auto _bottom = _top + bounds.height;
-            const auto _u = (mask.x + (mask.width ? 0.f : 0.5f)) / width;
-            const auto _v = (mask.y + (mask.height ? 0.f : 0.5f)) / height;
-            const auto _uEnd = _u + static_cast<sf4>(mask.width) / width;
-            const auto _vEnd = _v + static_cast<sf4>(mask.height) / height;
+            const auto _u = (mask.x + (mask.width ? 0.f : 0.5f)) / WIDTH;
+            const auto _v = (mask.y + (mask.height ? 0.f : 0.5f)) / HEIGHT;
+            const auto _uEnd = _u + static_cast<sf4>(mask.width) / WIDTH;
+            const auto _vEnd = _v + static_cast<sf4>(mask.height) / HEIGHT;
             vertices.push_back({ { _left, _top }, _tint, { _u, _v } });
             vertices.push_back({ { _right, _top }, _tint, { _uEnd, _v } });
             vertices.push_back({ { _right, _bottom }, _tint, { _uEnd, _vEnd } });
@@ -112,7 +112,7 @@ namespace FlintEngine::Editor
                 return true;
             }
 
-            const auto _limit = FlintStd::min(width, _b.width - 12);
+            const auto _limit = FlintStd::min(WIDTH, _b.width - 12);
             auto _key = FlintStd::make_pair(_text, 0);
             auto _found = labels.find(_key);
             if (_found == labels.end() || _found->second.width > _limit)
@@ -125,7 +125,7 @@ namespace FlintEngine::Editor
                 const auto _mask = text->Rasterize(_text.View(), _limit);
                 const auto _w = _mask.width;
                 const auto _h = _mask.height;
-                if (_w <= 0 || _w > _limit || _h <= 0 || _h > height ||
+                if (_w <= 0 || _w > _limit || _h <= 0 || _h > HEIGHT ||
                     _mask.coverage.size() != static_cast<::size>(_w * _h))
                 {
                     throw FlintStd::runtime_error("Invalid text mask dimensions");
@@ -134,13 +134,13 @@ namespace FlintEngine::Editor
                 {
                     _key.second = 0;
                 }
-                if (x + _w > width)
+                if (x + _w > WIDTH)
                 {
                     x = 0;
                     y += rowHeight;
                     rowHeight = 0;
                 }
-                if (y + _h > height)
+                if (y + _h > HEIGHT)
                 {
                     return false;
                 }
@@ -149,7 +149,7 @@ namespace FlintEngine::Editor
                     for (si4 column = 0; column < _w; ++column)
                     {
                         const auto _a = _mask.coverage[row * _w + column];
-                        pixels[(y + row) * width + x + column] = { _a, _a, _a, 255 };
+                        pixels[(y + row) * WIDTH + x + column] = { _a, _a, _a, 255 };
                     }
                 }
                 _found = labels.emplace(FlintStd::move(_key), Rect{ x, y, _w, _h }).first;
@@ -215,8 +215,8 @@ namespace FlintEngine::Editor
                 for (ui4 step = 0; step <= _steps; ++step)
                 {
                     const auto _index = static_cast<ui4>(vertices.size());
-                    constexpr Point2D _uv{ 0.5f / width, 0.5f / height };
-                    vertices.push_back({ { _cx + _dx * _r, _cy + _dy * _r }, _tint, _uv });
+                    constexpr Point2D UV{ 0.5f / WIDTH, 0.5f / HEIGHT };
+                    vertices.push_back({ { _cx + _dx * _r, _cy + _dy * _r }, _tint, UV });
                     if (_index >= _base + 2 * _stride)
                     {
                         indices.insert(indices.end(), { _base, _index - _stride, _index });
@@ -225,7 +225,7 @@ namespace FlintEngine::Editor
                     {
                         // NOTE: Interpolate coverage across a single outer ring in the same batch.
                         const auto _outer = _r + _blur;
-                        vertices.push_back({ { _cx + _dx * _outer, _cy + _dy * _outer }, Color01(_color.ToColor24(), 0.f), _uv });
+                        vertices.push_back({ { _cx + _dx * _outer, _cy + _dy * _outer }, Color01(_color.ToColor24(), 0.f), UV });
                         const auto _next = _index + 2 == _base + 8 * (_steps + 1) ? _base : _index + 2;
                         indices.insert(indices.end(), { _index, _index + 1, _next + 1, _index, _next + 1, _next });
                     }
@@ -334,7 +334,7 @@ namespace FlintEngine::Editor
             }
             if (dirty)
             {
-                surface->UpdateAtlas(width, height, pixels);
+                surface->UpdateAtlas(WIDTH, HEIGHT, pixels);
                 dirty = false;
             }
             return surface->Present(vertices, indices);

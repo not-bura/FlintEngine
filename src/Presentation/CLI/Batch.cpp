@@ -15,13 +15,13 @@ namespace
 {
     using namespace FlintEngine;
 
-    FlintStd::string CommandId(FlintStd::wstring_view value)
+    UTF8String CommandId(FlintStd::wstring_view value)
     {
         if (value.find_first_not_of(L"abcdefghijklmnopqrstuvwxyz0123456789-") != value.npos)
         {
             return {};
         }
-        FlintStd::string _id;
+        UTF8String _id;
         for (const auto character : value)
         {
             _id.push_back(static_cast<char>(character));
@@ -36,7 +36,7 @@ namespace
         {
             throw FlintStd::invalid_argument("Invalid command argument");
         }
-        FlintStd::string _bytes(_length, '\0');
+        UTF8String _bytes(_length, '\0');
         WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, value, -1, _bytes.Bytes(), _length, nullptr, nullptr);
         _bytes.pop_back();
         return UTF8Text(FlintStd::move(_bytes));
@@ -109,7 +109,7 @@ int FlintEngine::Editor::RunBatch(int count, wchar_t** args)
 
         const bool _run = _group == L"command" && _verb == L"run" && count >= 4;
         const int _file = _run ? 4 : 3;
-        FlintStd::string _id;
+        UTF8String _id;
         if (_run)
         {
             _id = CommandId(args[3]);

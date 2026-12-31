@@ -62,8 +62,8 @@ namespace FlintEngine::Editor
         void Log(UTF8Text message, bool error = false);
         void SetProject(const Path& project, const SceneSession& session);
         void Refresh(const SceneSession& session);
-        bool Action(FlintStd::string_view id, SceneSession& session);
-        UTF8Text Label(FlintStd::string_view id, bool dirty) const;
+        bool Action(UTF8StringView id, SceneSession& session);
+        UTF8Text Label(UTF8StringView id, bool dirty) const;
         bool Press(const UI::Tree& tree, si4 x, si4 y, SceneSession& session);
         bool Scroll(const UI::Tree& tree, si4 x, si4 y, si4 delta, const SceneSession& session);
         void Emit(UI::DrawCommandBuffer& buffer, const UI::Tree& tree, const SceneSession& session, FlintEngine::List<ScrollBar>* bars = nullptr);

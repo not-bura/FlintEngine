@@ -65,7 +65,7 @@ namespace FlintEngine::Editor
         const CustomProperty* m_property = nullptr;
         size m_propertyIndex = 0;
         void RefreshProperties();
-        void RunEdit(FlintStd::string_view line);
+        void RunEdit(UTF8StringView line);
 
     public:
         FlintStd::function<void(PlaybackCommand)> onPlayback;

@@ -1,8 +1,8 @@
 #pragma once
+#include "Domain/Collections/Span.hpp"
 
 #include "Domain/Type.h"
 
-#include <span>
 
 namespace FTexture
 {
@@ -15,8 +15,8 @@ namespace FTexture
     };
 
     // NOTE: Returns zero dimensions for invalid data.
-    Info Inspect(std::span<const ui1> file);
+    Info Inspect(FlintEngine::Span<const ui1> file);
 
     // NOTE: Supply tightly packed RGBA8 pixels for one level, disjoint from file.
-    bool Decode(std::span<const ui1> file, std::span<ui4> pixels, ui4 mip = 0);
+    bool Decode(FlintEngine::Span<const ui1> file, FlintEngine::Span<ui4> pixels, ui4 mip = 0);
 }

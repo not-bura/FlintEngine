@@ -19,7 +19,7 @@ int main()
     auto& _tree = _editor.tree;
     auto& _menu = _editor.menu;
     const auto _layout = [&]() { _editor.Arrange({ 0, 0, 1280, 800 }); };
-    const auto _rect = [&](FlintStd::string_view id)
+    const auto _rect = [&](FlintEngine::UTF8StringView id)
     {
         for (ui4 i = 0; i < _source->elements.size(); ++i)
         {
@@ -92,13 +92,13 @@ int main()
     _context.Open(_tree, { 0, 0, 1280, 800 }, 0, 0, { FlintEngine::UTF8Text("Scene") }, true, false, 0, 2);
     _context.Navigate(0, 1);
     _context.Navigate(0, 1);
-    if (_context.Choice() != TabMenu::MoveRight || _context.root.height != MenuBar::ItemHeight * 3)
+    if (_context.Choice() != TabMenu::MOVE_RIGHT || _context.root.height != MenuBar::ITEM_HEIGHT * 3)
     {
         return 65;
     }
     _context.Open(_tree, { 0, 0, 1280, 800 }, 0, 0, {}, true, true, 2, 5);
     for (auto action :
-         { 1, TabMenu::DisableFold, TabMenu::MoveFirst, TabMenu::MoveLeft, TabMenu::MoveRight, TabMenu::MoveLast })
+         { 1, TabMenu::DISABLE_FOLD, TabMenu::MOVE_FIRST, TabMenu::MOVE_LEFT, TabMenu::MOVE_RIGHT, TabMenu::MOVE_LAST })
     {
         _context.Navigate(0, 1);
         if (_context.Choice() != action)
@@ -109,7 +109,7 @@ int main()
     const auto _main = _rect("main");
     const auto _inspector = _rect("inspector");
     const auto _project = _rect("project");
-    const auto _dividerY = _project.y - Docking::HeaderHeight - 1;
+    const auto _dividerY = _project.y - Docking::HEADER_HEIGHT - 1;
     const auto _fold = [&](si4 x, si4 y, si4 endX, si4 endY)
     {
         if (!_dock.Begin(x, y))
@@ -150,7 +150,7 @@ int main()
         return 53;
     }
     _layout();
-    const auto _stripX = Docking::HeaderHeight + 1;
+    const auto _stripX = Docking::HEADER_HEIGHT + 1;
     if (_rect("hierarchy").width || !_dock.ExpandAt(_stripX, _handleY - 8))
     {
         return 54;
@@ -235,8 +235,8 @@ int main()
             _layout();
             const auto _a = _rect("scene");
             const auto _b = _rect("game");
-            if (_a.x != _scene.x || _a.width != (_scene.width - Docking::DividerWidth) / 2 ||
-                _a.x + _a.width + Docking::DividerWidth != _b.x || _b.x + _b.width != _scene.x + _scene.width ||
+            if (_a.x != _scene.x || _a.width != (_scene.width - Docking::DIVIDER_WIDTH) / 2 ||
+                _a.x + _a.width + Docking::DIVIDER_WIDTH != _b.x || _b.x + _b.width != _scene.x + _scene.width ||
                 _a.height != _scene.height || _b.height != _scene.height || _b.y != _scene.y ||
                 _preview.x != _b.x || _preview.width != _b.width || _rect("project").height != _project.height)
             {
@@ -368,10 +368,10 @@ int main()
         const auto _y = side == 2 ? _main.y + 3 : side == 3 ? _main.y + _main.height - 3 : _cy;
         _historyDrag(_x, _y);
         const auto _placed = _rect("history");
-        if ((side < 2 && _placed.height + Docking::HeaderHeight != _main.height) ||
+        if ((side < 2 && _placed.height + Docking::HEADER_HEIGHT != _main.height) ||
             (side >= 2 && _placed.width != _main.width) || (side == 0 && _placed.x != 0) ||
             (side == 1 && _placed.x + _placed.width != _main.width) ||
-            (side == 2 && _placed.y != _main.y + Docking::HeaderHeight) ||
+            (side == 2 && _placed.y != _main.y + Docking::HEADER_HEIGHT) ||
             (side == 3 && _placed.y + _placed.height != _main.y + _main.height))
         {
             return 59;
@@ -396,8 +396,8 @@ int main()
     _dock.End(false);
     _layout();
     const auto _column = _rect("history");
-    if (_column.x != _main.x || _column.y != _main.y + Docking::HeaderHeight ||
-        _column.height + Docking::HeaderHeight != _main.height || _column.width != _preview.width ||
+    if (_column.x != _main.x || _column.y != _main.y + Docking::HEADER_HEIGHT ||
+        _column.height + Docking::HEADER_HEIGHT != _main.height || _column.width != _preview.width ||
         _preview.y + _preview.height != _main.y + _main.height || _rect("project").x <= _column.width)
     {
         return 63;
@@ -406,8 +406,8 @@ int main()
     _layout();
     _historyDrag(_inspector.x - 4, _cy);
     const auto _nested = _rect("history");
-    if (_nested.height + Docking::HeaderHeight != _main.height ||
-        _nested.x + _nested.width + Docking::DividerWidth != _inspector.x || _rect("inspector").x != _inspector.x)
+    if (_nested.height + Docking::HEADER_HEIGHT != _main.height ||
+        _nested.x + _nested.width + Docking::DIVIDER_WIDTH != _inspector.x || _rect("inspector").x != _inspector.x)
     {
         return 64;
     }
@@ -442,13 +442,13 @@ int main()
     }
 
     Command _command;
-    const auto _press = [&](FlintStd::string_view name, si4 row)
+    const auto _press = [&](FlintEngine::UTF8StringView name, si4 row)
     {
         const auto _header = _rect(name);
         _command = {};
         if (!_menu.Press(_tree, _header.x + 10, _header.y + 5, _command) ||
             !_menu.Press(_tree, _header.x + 10,
-                         _header.y + _header.height + row * FlintEngine::Editor::MenuBar::ItemHeight + 8, _command))
+                         _header.y + _header.height + row * FlintEngine::Editor::MenuBar::ITEM_HEIGHT + 8, _command))
         {
             throw FlintStd::runtime_error("Menu did not consume click");
         }

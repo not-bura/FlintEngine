@@ -21,7 +21,7 @@ namespace FlintEngine::Editor
             Editor,
             Default
         };
-        static constexpr FlintEngine::Array Layers{ Layer::Personal, Layer::Project, Layer::Editor, Layer::Default };
+        static constexpr FlintEngine::Array LAYERS{ Layer::Personal, Layer::Project, Layer::Editor, Layer::Default };
 
         using Keys = FlintEngine::List<UTF8Text>;
 
@@ -39,7 +39,7 @@ namespace FlintEngine::Editor
         };
         FlintEngine::Array<Settings, 4> m_settings;
         using UserSettings = FlintEngine::Array<Preferences, 4>;
-        UserSettings m_user{};
+        UserSettings m_user;
         Path m_userPath;
         ProjectStorage& m_storage;
         Settings& At(Layer layer);

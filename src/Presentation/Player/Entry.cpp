@@ -1,3 +1,4 @@
+#include "Application/Scene/SceneSerializer.h"
 #include "Domain/Std/Core.h"
 #include "Domain/Std/Errors.h"
 #include "Domain/Std/Text.h"
@@ -19,7 +20,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show)
         }
         const auto _path = __argc > _file ? Path::FromNative(__wargv[_file])
                                          : IO::ExecutableDirectory().Join(UTF8Text("main.flint"));
-        auto _data = Runtime::SceneData::Read(IO::ReadText(IO::StartupWorld(_path)));
+        auto _data = Runtime::SceneSerializer::Read(IO::ReadText(IO::StartupWorld(_path)));
         if (!_data.active)
         {
             throw FlintStd::runtime_error("Expected an active scene.");

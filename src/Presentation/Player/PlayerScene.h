@@ -9,8 +9,8 @@
 #include "Infrastructure/GL/Renderer2D.h"
 #include "Infrastructure/GL/Camera3D.h"
 #include "Infrastructure/GL/Primitives.h"
-#include "Runtime/Scene2D.h"
-#include "Runtime/SceneData.h"
+#include "Presentation/Scene/Scene2D.h"
+#include "Domain/Scene/SceneData.h"
 #include <numbers>
 #include <span>
 
@@ -25,7 +25,7 @@ namespace FlintEngine::Presentation
     struct PlayerBatch
     {
         FlintEngine::List<BatchVertex> vertices;
-        FlintEngine::Array<sf4, 4> parameters{};
+        FlintEngine::Array<sf4, 4> parameters = decltype(parameters)::Filled(0.f);
     };
 
     struct PlayerFrame
@@ -48,7 +48,7 @@ namespace FlintEngine::Presentation
         FlintEngine::List<Vector3> m_terrain;
         FlintEngine::Array<Color01, 6> m_colors;
         FlintEngine::List<Color01> m_palette;
-        sf4 m_last{};
+        sf4 m_last = 0.f;
 
         void MeshBatch(si4 width, si4 height)
         {
@@ -58,30 +58,30 @@ namespace FlintEngine::Presentation
                 if (m_view.Objects()[i].Has("Camera"))
                 {
                     const auto _pose = m_view.Pose(i);
-                    constexpr auto _rad = FlintStd::numbers::pi_v<float> / 180;
+                    constexpr auto RAD = FlintStd::numbers::pi_v<float> / 180;
                     _camera = { _pose.position.X, _pose.position.Y, _pose.position.Z,
-                                _pose.rotation.Y * _rad, _pose.rotation.X * _rad };
+                                _pose.rotation.Y * RAD, _pose.rotation.X * RAD };
                     break;
                 }
             }
             const auto _f = 1.f / FlintStd::tan(_camera.verticalFov * 0.5f);
-            constexpr sf4 _near = 0.1f, _far = 1000.f;
+            constexpr sf4 NEAR_PLANE = 0.1f, FAR_PLANE = 1000.f;
             auto& _batch = m_frame.mesh;
-            _batch.parameters = { _f * height / width, -_f, _far / (_far - _near), -_far * _near / (_far - _near) };
+            _batch.parameters = { _f * height / width, -_f, FAR_PLANE / (FAR_PLANE - NEAR_PLANE), -FAR_PLANE * NEAR_PLANE / (FAR_PLANE - NEAR_PLANE) };
             _batch.vertices.clear();
             const auto _view = _camera.View();
             const auto _model = [&](size i)
             {
                 return _view * m_view.transforms.World(i) * Matrix4x4::Scale(0.5f, 0.5f, 0.5f);
             };
-            constexpr ui4 _corners[]{ 0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5,
+            constexpr ui4 CORNERS[]{ 0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5,
                                      0, 2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3,
                                      2, 3, 7, 2, 7, 6, 0, 4, 5, 0, 5, 1 };
             const auto _cube = [&](const Matrix4x4& matrix)
             {
-                for (ui4 j = 0; j < FlintStd::size(_corners); ++j)
+                for (ui4 j = 0; j < FlintStd::size(CORNERS); ++j)
                 {
-                    const auto _k = _corners[j];
+                    const auto _k = CORNERS[j];
                     const Vector3 _point{ _k & 1 ? 1.f : -1.f, _k & 2 ? 1.f : -1.f, _k & 4 ? 1.f : -1.f };
                     _batch.vertices.push_back({ matrix.TransformPoint(_point), m_colors[j / 6] });
                 }
@@ -98,7 +98,7 @@ namespace FlintEngine::Presentation
                     const auto _matrix = _grid.MultiplyAffine(instance);
                     const auto& _m = _matrix.values;
                     // NOTE: Cull boxes fully behind the camera before expanding them into the batch.
-                    if (_m[14] + FlintStd::abs(_m[2]) + FlintStd::abs(_m[6]) + FlintStd::abs(_m[10]) >= _near)
+                    if (_m[14] + FlintStd::abs(_m[2]) + FlintStd::abs(_m[6]) + FlintStd::abs(_m[10]) >= NEAR_PLANE)
                     {
                         _cube(_matrix);
                     }

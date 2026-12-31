@@ -26,7 +26,7 @@ template <> struct std::formatter<FlintEngine::UTF8Char> : std::formatter<FlintE
 
 namespace FlintStd
 {
-    template <class... Args> string format(std::format_string<Args...> pattern, Args&&... args)
+    template <class... Args> FlintEngine::UTF8String format(std::format_string<Args...> pattern, Args&&... args)
     {
         return FromNativeString(std::format(pattern, std::forward<Args>(args)...));
     }

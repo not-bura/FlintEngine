@@ -19,7 +19,7 @@ namespace FlintEngine::Editor
     {
         const auto _text = IO::ReadText(path);
         FlintStd::istringstream _lines{ FlintStd::NativeString(_text.View()) };
-        FlintStd::string _line, _expanded, _styles;
+        UTF8String _line, _expanded, _styles;
         while (FlintStd::getline(_lines, _line))
         {
             if (_line.ends_with('\r'))
@@ -42,7 +42,7 @@ namespace FlintEngine::Editor
                 continue;
             }
             const auto _start = _line.find_first_not_of(' ');
-            if (_start == _line.npos || _line.compare(_start, 9, "include \"") != 0)
+            if (_start == _line.NPOS || _line.compare(_start, 9, "include \"") != 0)
             {
                 _expanded += _line + '\n';
                 continue;
@@ -59,15 +59,15 @@ namespace FlintEngine::Editor
             {
                 const auto _panel = IO::ReadText(path.Parent().Join(UTF8Text(_name)));
                 FlintStd::istringstream _body{ FlintStd::NativeString(_panel.View()) };
-                FlintStd::string _child;
+                UTF8String _child;
                 while (FlintStd::getline(_body, _child))
                 {
-                    if (_child.find_first_not_of(' ') != _child.npos &&
+                    if (_child.find_first_not_of(' ') != _child.NPOS &&
                         _child.substr(_child.find_first_not_of(' ')).starts_with("include "))
                     {
                         throw FlintStd::runtime_error("Nested includes are not supported");
                     }
-                    _expanded += FlintStd::string(_start, ' ') + _child + '\n';
+                    _expanded += UTF8String(_start, ' ') + _child + '\n';
                 }
             }
             catch (const FlintStd::exception& error)

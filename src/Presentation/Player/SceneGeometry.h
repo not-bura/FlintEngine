@@ -1,7 +1,7 @@
 #pragma once
 #include "Domain/Std/Containers.h"
 
-#include "Runtime/SceneProgram.h"
+#include "Application/Scene/SceneProgram.h"
 #include "Domain/Math/Matrix4x4.h"
 
 namespace FlintEngine::Presentation
@@ -30,21 +30,21 @@ namespace FlintEngine::Presentation
     inline FlintEngine::List<Vector3> TerrainPoints(const Runtime::SceneProgram& program)
     {
         const auto _height = program.BindContext("Height");
-        constexpr si4 _side = 129;
+        constexpr si4 SIDE = 129;
         FlintEngine::List<Vector3> _vertices;
         FlintEngine::List<Vector3> _points;
-        for (si4 z = 0; z < _side; ++z)
+        for (si4 z = 0; z < SIDE; ++z)
         {
-            for (si4 x = 0; x < _side; ++x)
+            for (si4 x = 0; x < SIDE; ++x)
             {
-                const sf4 _wx = (x - _side / 2) * 0.5f;
-                const sf4 _wz = (z - _side / 2) * 0.5f;
+                const sf4 _wx = (x - SIDE / 2) * 0.5f;
+                const sf4 _wz = (z - SIDE / 2) * 0.5f;
                 const sf4 _inputs[]{ _wz };
                 _vertices.emplace_back(_wx, _height ? _height(_wx, { _inputs }) : 0.f, _wz);
                 if (x && z)
                 {
-                    const auto _i = z * _side + x;
-                    for (auto offset : { 0, 1, _side, 1, _side + 1, _side })
+                    const auto _i = z * SIDE + x;
+                    for (auto offset : { 0, 1, SIDE, 1, SIDE + 1, SIDE })
                     {
                         _points.push_back(_vertices[_i - offset]);
                     }

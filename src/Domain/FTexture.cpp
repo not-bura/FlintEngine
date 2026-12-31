@@ -1,12 +1,13 @@
 #include "Domain/FTexture.h"
+#include "Domain/Collections/Span.hpp"
 
 #include <algorithm>
 #include <cstring>
 
 namespace
 {
-    constexpr ::size HeaderSize = 12;
-    constexpr ui4 TileSize = 128;
+    constexpr ::size HEADER_SIZE = 12;
+    constexpr ui4 TILE_SIZE = 128;
 
     enum Codec : ui1
     {
@@ -22,7 +23,7 @@ namespace
         return data[0] | (data[1] << 8);
     }
 
-    bool ProcessBlock(std::span<const ui1> data, ui1 codec, ui4 width, ui4 height, ui4* output, ui4 stride,
+    bool ProcessBlock(FlintEngine::Span<const ui1> data, ui1 codec, ui4 width, ui4 height, ui4* output, ui4 stride,
         bool inspect)
     {
         ui4 _w = width;
@@ -117,9 +118,9 @@ namespace
         return true;
     }
 
-    FTexture::Info Process(std::span<const ui1> file, std::span<ui4> pixels, ui4 mip, bool inspect)
+    FTexture::Info Process(FlintEngine::Span<const ui1> file, FlintEngine::Span<ui4> pixels, ui4 mip, bool inspect)
     {
-        if (file.size() < HeaderSize || std::memcmp(file.data(), "FTEX", 4) != 0 ||
+        if (file.size() < HEADER_SIZE || std::memcmp(file.data(), "FTEX", 4) != 0 ||
             file[4] != 2)
         {
             return {};
@@ -138,8 +139,8 @@ namespace
             return {};
         }
 
-        const ui4 _step = _tiled ? TileSize : 16384;
-        ::size _offset = HeaderSize;
+        const ui4 _step = _tiled ? TILE_SIZE : 16384;
+        ::size _offset = HEADER_SIZE;
         if (_indexed)
         {
             for (ui4 level = 0; level < _levels; ++level)
@@ -154,7 +155,7 @@ namespace
             }
         }
 
-        ::size _entry = HeaderSize;
+        ::size _entry = HEADER_SIZE;
         for (ui4 level = 0; level < _levels; ++level)
         {
             const auto _w = std::max(1u, _width >> level);
@@ -200,12 +201,12 @@ namespace
     }
 }
 
-FTexture::Info FTexture::Inspect(std::span<const ui1> file)
+FTexture::Info FTexture::Inspect(FlintEngine::Span<const ui1> file)
 {
     return Process(file, {}, 0, true);
 }
 
-bool FTexture::Decode(std::span<const ui1> file, std::span<ui4> pixels, ui4 mip)
+bool FTexture::Decode(FlintEngine::Span<const ui1> file, FlintEngine::Span<ui4> pixels, ui4 mip)
 {
     return Process(file, pixels, mip, false).width != 0;
 }

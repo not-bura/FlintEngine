@@ -1,4 +1,5 @@
 #include "DynamicGraph.h"
+#include "Domain/Collections/Span.hpp"
 #include "Domain/Std/Streams.h"
 #include "Domain/Std/Thread.h"
 
@@ -81,7 +82,7 @@ namespace FlintEngine::RenderGraph
         m_enabled = enabled;
     }
 
-    FlintStd::span<const DynamicGraph::Step> DynamicGraph::Compile(bool deferred)
+    Span<const DynamicGraph::Step> DynamicGraph::Compile(bool deferred)
     {
         if (!m_enabled || m_nodes.front().pass.shader == PostShader::Invalid)
         {
@@ -99,7 +100,7 @@ namespace FlintEngine::RenderGraph
     }
 
 #ifdef _DEBUG
-    FlintStd::string DynamicGraph::Describe(bool deferred, ui4 width, ui4 height)
+    UTF8String DynamicGraph::Describe(bool deferred, ui4 width, ui4 height)
     {
         const auto _steps = Compile(deferred);
         if (_steps.empty() || !width || !height)
@@ -216,7 +217,7 @@ namespace FlintEngine::RenderGraph
         {
             ::size node;
             ::size next = 0;
-            FlintEngine::Array<::size, 3> sources{};
+            FlintEngine::Array<::size, 3> sources = decltype(sources)::Filled(0);
         };
         FlintEngine::List<Visit> _stack{ { 0 } };
         auto _slots = FlintEngine::List<::size>::WithSize(m_nodes.size());

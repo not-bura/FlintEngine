@@ -1,4 +1,5 @@
 #include "Domain/Std/Containers.h"
+#include "Domain/Collections/Span.hpp"
 #include "Domain/Std/Errors.h"
 #include "Domain/Std/Math.h"
 #include "Domain/Std/Text.h"
@@ -29,10 +30,10 @@ namespace FlintEngine::Editor
         }
     }
 
-    bool ApplyEdit(SceneSession& session, Action action, FlintStd::span<const UTF8Text> args,
-                   FlintStd::span<const CustomProperty> fields)
+    bool ApplyEdit(SceneSession& session, Action action, Span<const UTF8Text> args,
+                   Span<const CustomProperty> fields)
     {
-        if (args.size() != Actions[static_cast<size>(action)].arguments)
+        if (args.size() != ACTIONS[static_cast<size>(action)].arguments)
         {
             return false;
         }

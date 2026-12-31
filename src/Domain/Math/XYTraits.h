@@ -18,8 +18,8 @@ namespace FlintEngine
         && sizeof(T) == sizeof(float) * 2
         && FlintStd::same_as<typename XYTraits<T>::XType, float>
         && FlintStd::same_as<typename XYTraits<T>::YType, float>
-        && XYTraits<T>::m_xOffset == 0
-        && XYTraits<T>::m_yOffset == sizeof(float);
+        && XYTraits<T>::X_OFFSET == 0
+        && XYTraits<T>::Y_OFFSET == sizeof(float);
 
     template <FloatXY To, FloatXY From>
     constexpr To XYCast(const From& value) noexcept

@@ -9,37 +9,37 @@
 
 namespace FlintEngine
 {
-	class GraphicsDevice
-	{
-	private:
+    class GraphicsDevice
+    {
+    private:
 #ifdef FLINT_ENGINE_GL_VULKAN
-		VkPhysicalDevice m_instance{};
+        VkPhysicalDevice m_instance = VK_NULL_HANDLE;
 
-		GraphicsDevice(VkPhysicalDevice instance);
+        GraphicsDevice(VkPhysicalDevice instance);
         friend class GL;
 
     public:
         GraphicsDevice() noexcept = default;
 #endif
-	};
+    };
 
-	class GL
-	{
-	private:
+    class GL
+    {
+    private:
 #ifdef FLINT_ENGINE_GL_VULKAN
-		VkInstance m_instance;
+        VkInstance m_instance;
 
-		GL(VkInstance instance);
+        GL(VkInstance instance);
 #endif // FLINT_ENGINE_GL_VULKAN
 
-	public:
-		GL(const GL&) = delete;
-		GL(GL&& other) noexcept;
+    public:
+        GL(const GL&) = delete;
+        GL(GL&& other) noexcept;
 
-		~GL();
+        ~GL();
 
-		Array<GraphicsDevice> GetPhysicalDevices() const;
+        Array<GraphicsDevice> GetPhysicalDevices() const;
 
-		static FlintStd::optional<GL> TryCreate();
-	};
+        static FlintStd::optional<GL> TryCreate();
+    };
 }

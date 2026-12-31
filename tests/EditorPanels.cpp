@@ -14,7 +14,7 @@ int main()
     const auto _source = LoadLayout(DefaultLayout());
     SceneSession _scene;
     Workspace _view(_source, _scene);
-    const auto _find = [&](FlintStd::string_view id)
+    const auto _find = [&](UTF8StringView id)
     {
         for (ui4 i = 0; i < _source->elements.size(); ++i)
         {

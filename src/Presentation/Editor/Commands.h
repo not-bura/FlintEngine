@@ -9,7 +9,7 @@
 
 namespace FlintEngine::Editor
 {
-    using Commands = FlintStd::map<FlintStd::string, Action, FlintStd::less<>>;
+    using Commands = FlintStd::map<UTF8String, Action, FlintStd::less<>>;
     Commands LoadCommands(const Path& directory);
     Commands LoadCommands();
 }

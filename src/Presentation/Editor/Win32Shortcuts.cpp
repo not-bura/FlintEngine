@@ -42,7 +42,7 @@ namespace FlintEngine::Editor
         {
             return {};
         }
-        FlintStd::string _value;
+        UTF8String _value;
         if (ctrl)
         {
             _value += "Ctrl+";

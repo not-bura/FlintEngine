@@ -13,14 +13,14 @@ using namespace FlintEngine::Editor;
 int main()
 {
     const auto _source = LoadLayout(DefaultLayout());
-    for (size i = 0; i < Samples::SampleComponents.size(); ++i)
+    for (size i = 0; i < Samples::SAMPLE_COMPONENTS.size(); ++i)
     {
-        const FlintStd::string _name(Samples::SampleComponents[i].substr(7));
+        const UTF8String _name(Samples::SAMPLE_COMPONENTS[i].substr(7));
         const auto _file = Path::FromUTF8(UTF8Text(PROJECT_ROOT + _name + "/" + _name + ".flint"));
         const auto _loaded = SceneSession::Restore(IO::ReadText(_file));
         auto _copy = SceneSession::Restore(_loaded.Snapshot());
         if (!FlintStd::ranges::any_of(_copy.Objects(),
-                                 [&](const auto& object) { return object.Has(Samples::SampleComponents[i]); }) ||
+                                 [&](const auto& object) { return object.Has(Samples::SAMPLE_COMPONENTS[i]); }) ||
             _copy.Snapshot() != _loaded.Snapshot())
         {
             return 10 + static_cast<int>(i);

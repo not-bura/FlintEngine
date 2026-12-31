@@ -191,7 +191,7 @@ namespace FlintEngine::Editor
     {
         const auto _min = FlintStd::min(row ? 110 : 60, space / 2);
         const auto _rightMin = m_floating && row && bounds.y == 0 && bounds.x + bounds.width == m_root.bounds.width
-                                   ? FlintStd::min(space - _min, 3 * CaptionButtonWidth + 110)
+                                   ? FlintStd::min(space - _min, 3 * CAPTION_BUTTON_WIDTH + 110)
                                    : _min;
         return FlintStd::clamp(static_cast<si4>(space * ratio), _min, space - _rightMin);
     }
@@ -207,10 +207,10 @@ namespace FlintEngine::Editor
         if (node.children.empty())
         {
             const bool _floating = m_floating && bounds.y == 0;
-            const auto _height = FlintStd::min(_floating ? FloatingHeaderHeight : HeaderHeight, bounds.height);
-            const auto _inset = _floating ? FlintStd::min(FloatingInset, _height) : 0;
+            const auto _height = FlintStd::min(_floating ? FLOATING_HEADER_HEIGHT : HEADER_HEIGHT, bounds.height);
+            const auto _inset = _floating ? FlintStd::min(FLOATING_INSET, _height) : 0;
             const auto _available =
-                _floating ? FlintStd::min(bounds.width, m_root.bounds.width - bounds.x - 3 * CaptionButtonWidth - 42)
+                _floating ? FlintStd::min(bounds.width, m_root.bounds.width - bounds.x - 3 * CAPTION_BUTTON_WIDTH - 42)
                           : bounds.width;
             m_backgrounds.push_back({ bounds.x, bounds.y, bounds.width, _height });
             PlaceTabs(node,
@@ -237,9 +237,9 @@ namespace FlintEngine::Editor
         auto& _bar = node.divider;
         _bar = bounds;
         const auto _total = _row ? bounds.width : bounds.height;
-        const auto _gap = FlintStd::min(DividerWidth, _total);
+        const auto _gap = FlintStd::min(DIVIDER_WIDTH, _total);
         const auto _space = _total - _gap;
-        const auto _strip = FlintStd::min(HeaderHeight, _space / 2);
+        const auto _strip = FlintStd::min(HEADER_HEIGHT, _space / 2);
         const auto _first = node.collapsed == 0   ? _strip
                             : node.collapsed == 1 ? _space - _strip
                                                   : SplitExtent(bounds, _row, node.ratio, _space);
@@ -295,7 +295,7 @@ namespace FlintEngine::Editor
                     continue;
                 }
                 auto _tab = bounds;
-                const auto _width = FlintStd::min(m_titleWidths[TypeOf(panel).value] + TabPadding, _extent / _count--);
+                const auto _width = FlintStd::min(m_titleWidths[TypeOf(panel).value] + TAB_PADDING, _extent / _count--);
                 (vertical ? _tab.height : _tab.width) = _width;
                 m_headers.push_back({ panel, _tab, false, true, vertical });
                 _offset += _width;
@@ -385,7 +385,7 @@ namespace FlintEngine::Editor
         {
             return {};
         }
-        const auto _height = m_floating && !_node->bounds.y ? FloatingHeaderHeight : HeaderHeight;
+        const auto _height = m_floating && !_node->bounds.y ? FLOATING_HEADER_HEIGHT : HEADER_HEIGHT;
         return y < _node->bounds.y + _height ? _node->active : Index{};
     }
 
@@ -786,7 +786,7 @@ namespace FlintEngine::Editor
         const auto _right = _b.width - _left - 1;
         const auto _bottom = _b.height - _top - 1;
         const auto _distance = FlintStd::min({ _left, _right, _top, _bottom });
-        if (_distance >= EdgeDistance || !node.children[0].visible || !node.children[1].visible)
+        if (_distance >= EDGE_DISTANCE || !node.children[0].visible || !node.children[1].visible)
         {
             return EdgeDrop(node.children[0], x, y) || EdgeDrop(node.children[1], x, y);
         }
@@ -821,12 +821,12 @@ namespace FlintEngine::Editor
         const auto _zone = _row ? (_after ? Zone::Right : Zone::Left) : (_after ? Zone::Bottom : Zone::Top);
         auto _preview = _b;
         auto& _extent = _row ? _preview.width : _preview.height;
-        const auto _space = FlintStd::max(0, _extent - DividerWidth);
-        const auto _split = SplitExtent(_b, _row, _after ? 1.f - EdgeRatio : EdgeRatio, _space);
+        const auto _space = FlintStd::max(0, _extent - DIVIDER_WIDTH);
+        const auto _split = SplitExtent(_b, _row, _after ? 1.f - EDGE_RATIO : EDGE_RATIO, _space);
         _extent = _after ? _space - _split : _split;
         if (_after)
         {
-            (_row ? _preview.x : _preview.y) += _split + DividerWidth;
+            (_row ? _preview.x : _preview.y) += _split + DIVIDER_WIDTH;
         }
         m_drop = Drop{ _first, _zone, _preview, _last };
         return true;
@@ -838,10 +838,10 @@ namespace FlintEngine::Editor
         {
             const auto& _b = m_resize->bounds;
             const bool _row = m_resize->horizontal;
-            const auto _length = FlintStd::max(1, (_row ? _b.width : _b.height) - DividerWidth);
+            const auto _length = FlintStd::max(1, (_row ? _b.width : _b.height) - DIVIDER_WIDTH);
             const auto _delta = _row ? x - m_x : y - m_y;
             const auto _position = _row ? x - _b.x : y - _b.y;
-            const auto _edge = FlintStd::min(HeaderHeight + 4, _length / 4);
+            const auto _edge = FlintStd::min(HEADER_HEIGHT + 4, _length / 4);
             m_resize->collapsed = _position <= _edge ? 0 : _position >= _length - _edge ? 1 : -1;
             if (!_delta)
             {
@@ -874,8 +874,8 @@ namespace FlintEngine::Editor
         auto* _group = At(m_root, x, y);
         // NOTE: Keep the workspace perimeter available for full-width or full-height splits.
         const auto& _root = m_root.bounds;
-        const bool _perimeter = x < _root.x + EdgeDistance || x >= _root.x + _root.width - EdgeDistance ||
-                                y < _root.y + EdgeDistance || y >= _root.y + _root.height - EdgeDistance;
+        const bool _perimeter = x < _root.x + EDGE_DISTANCE || x >= _root.x + _root.width - EDGE_DISTANCE ||
+                                y < _root.y + EDGE_DISTANCE || y >= _root.y + _root.height - EDGE_DISTANCE;
         const bool _local = !_perimeter && _group && _group->visible > 1 && !Detached(m_drag) &&
                             _group == Find(m_root, m_drag);
         if (!_local && EdgeDrop(m_root, x, y))
@@ -895,7 +895,7 @@ namespace FlintEngine::Editor
         auto _target = _group->active;
         auto _zone = Zone::Center;
         const auto _dx = static_cast<sf4>(x - _b.x) / _b.width;
-        const auto _header = m_floating && _b.y == 0 ? FloatingHeaderHeight : HeaderHeight;
+        const auto _header = m_floating && _b.y == 0 ? FLOATING_HEADER_HEIGHT : HEADER_HEIGHT;
         if (y >= _b.y + _header)
         {
             const auto _dy = static_cast<sf4>(y - _b.y - _header) / (_b.height - _header);
@@ -911,13 +911,13 @@ namespace FlintEngine::Editor
             {
                 const bool _row = _zone == Zone::Left || _zone == Zone::Right;
                 auto& _extent = _row ? _b.width : _b.height;
-                const auto _space = FlintStd::max(0, _extent - DividerWidth);
+                const auto _space = FlintStd::max(0, _extent - DIVIDER_WIDTH);
                 const auto _split = SplitExtent(_b, _row, 0.5f, _space);
                 const bool _after = _zone == Zone::Right || _zone == Zone::Bottom;
                 _extent = _after ? _space - _split : _split;
                 if (_after)
                 {
-                    (_row ? _b.x : _b.y) += _split + DividerWidth;
+                    (_row ? _b.x : _b.y) += _split + DIVIDER_WIDTH;
                 }
             }
         }
@@ -1011,7 +1011,7 @@ namespace FlintEngine::Editor
         const ui4 _side = _zone == Zone::Left || _zone == Zone::Top ? 0 : 1;
         if (_edge)
         {
-            _split.ratio = _side ? 1.f - EdgeRatio : EdgeRatio;
+            _split.ratio = _side ? 1.f - EDGE_RATIO : EDGE_RATIO;
         }
         _split.children[_side].tabs.push_back(m_drag);
         _split.children[_side].active = m_drag;
@@ -1066,7 +1066,7 @@ namespace FlintEngine::Editor
         {
             return;
         }
-        const auto _width = [&](si4 i) { return m_titleWidths[TypeOf(_tabs[i]).value] + TabPadding; };
+        const auto _width = [&](si4 i) { return m_titleWidths[TypeOf(_tabs[i]).value] + TAB_PADDING; };
         si4 _total = 0;
         for (si4 i = 0; i < _count; ++i)
         {
@@ -1222,14 +1222,14 @@ namespace FlintEngine::Editor
             auto _label = tab.strip ? _r : tab.label;
             if (!tab.strip)
             {
-                _label.y += AccentHeight;
-                _label.height -= AccentHeight;
+                _label.y += ACCENT_HEIGHT;
+                _label.height -= ACCENT_HEIGHT;
             }
             buffer.AddLabel(TextCommand{
                 _label, _tab.color, buffer.source->elements[TypeOf(tab.panel).value].text }, _r, tab.vertical);
-            if (tab.active && _r.height >= AccentHeight)
+            if (tab.active && _r.height >= ACCENT_HEIGHT)
             {
-                _r.height = AccentHeight;
+                _r.height = ACCENT_HEIGHT;
                 buffer.rectangles.emplace_back(DrawRectangle{ _r, _accent });
             }
         }
@@ -1242,8 +1242,8 @@ namespace FlintEngine::Editor
         {
             const auto _accent = tree.StyleOf("dockAccent").background;
             const auto _r = m_drop->preview;
-            const auto _w = FlintStd::min(PreviewBorder, _r.width);
-            const auto _h = FlintStd::min(PreviewBorder, _r.height);
+            const auto _w = FlintStd::min(PREVIEW_BORDER, _r.width);
+            const auto _h = FlintStd::min(PREVIEW_BORDER, _r.height);
             for (si4 offset : { 0, _r.width - _w })
             {
                 buffer.rectangles.emplace_back(DrawRectangle{ { _r.x + offset, _r.y, _w, _r.height }, _accent });

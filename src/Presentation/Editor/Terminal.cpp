@@ -25,7 +25,7 @@ namespace FlintEngine::Editor
 {
     namespace
     {
-        constexpr FlintEngine::Array names{ "PowerShell", "cmd", "WSL", "Git Bash" };
+        constexpr FlintEngine::Array NAMES{ "PowerShell", "cmd", "WSL", "Git Bash" };
     }
 
     struct Terminal::Process
@@ -46,7 +46,7 @@ namespace FlintEngine::Editor
         HPCON console = nullptr;
         FlintStd::mutex mutex;
         FlintStd::condition_variable_any ready;
-        FlintStd::string received, queued;
+        UTF8String received, queued;
         FlintStd::jthread reader, writer;
         COORD dimensions{ 100, 24 };
 
@@ -148,7 +148,7 @@ namespace FlintEngine::Editor
                 {
                     while (!stop.stop_requested())
                     {
-                        FlintStd::string _data;
+                        UTF8String _data;
                         {
                             FlintStd::unique_lock _lock(mutex);
                             if (!ready.wait(_lock, stop, [this] { return !queued.empty(); }))
@@ -176,7 +176,7 @@ namespace FlintEngine::Editor
     {
 #ifdef _WIN32
         auto _process = FlintStd::make_unique<Process>();
-        if (kind < names.size() && _process->Launch(kind, directory))
+        if (kind < NAMES.size() && _process->Launch(kind, directory))
         {
             m_process = FlintStd::move(_process);
             return true;
@@ -190,7 +190,7 @@ namespace FlintEngine::Editor
         return m_process != nullptr;
     }
 
-    void Terminal::Send(FlintStd::string_view bytes)
+    void Terminal::Send(UTF8StringView bytes)
     {
 #ifdef _WIN32
         if (m_process)
@@ -218,7 +218,7 @@ namespace FlintEngine::Editor
                 m_process->console = nullptr;
                 m_process->reader.join();
             }
-            FlintStd::string _data;
+            UTF8String _data;
             {
                 FlintStd::lock_guard _lock(m_process->mutex);
                 _data.swap(m_process->received);
@@ -252,7 +252,7 @@ namespace FlintEngine::Editor
 
     namespace
     {
-        size Offset(FlintStd::string_view line, size column)
+        size Offset(UTF8StringView line, size column)
         {
             size _i = 0;
             while (_i < line.size() && column)
@@ -289,7 +289,7 @@ namespace FlintEngine::Editor
 
     void Terminal::Control(char code)
     {
-        FlintStd::string_view _args(m_sequence);
+        UTF8StringView _args(m_sequence);
         _args.remove_prefix(2);
         if (_args.starts_with('?'))
         {
@@ -299,7 +299,7 @@ namespace FlintEngine::Editor
             }
             return;
         }
-        const auto _number = [](FlintStd::string_view value)
+        const auto _number = [](UTF8StringView value)
         {
             size _value = 0;
             FlintStd::from_chars(value.data(), value.data() + value.size(), _value);
@@ -315,7 +315,7 @@ namespace FlintEngine::Editor
         case 'H':
         case 'f':
             Move(m_top + FlintStd::min(_n, m_height) - 1);
-            m_column = _sep == _args.npos ? 0 : FlintStd::max<size>(1, _number(_args.substr(_sep + 1))) - 1;
+            m_column = _sep == _args.NPOS ? 0 : FlintStd::max<size>(1, _number(_args.substr(_sep + 1))) - 1;
             break;
         case 'A':
             Move(m_row - FlintStd::min(_n, m_row - m_top));
@@ -359,7 +359,7 @@ namespace FlintEngine::Editor
         }
     }
 
-    void Terminal::Feed(FlintStd::string_view bytes)
+    void Terminal::Feed(UTF8StringView bytes)
     {
         if (bytes.empty())
         {
@@ -471,7 +471,7 @@ namespace FlintEngine::Editor
         return m_sessions.empty() ? nullptr : m_sessions[m_current].terminal;
     }
 
-    bool Terminals::Action(FlintStd::string_view id, const Path& project)
+    bool Terminals::Action(UTF8StringView id, const Path& project)
     {
         if (id == "shellNew")
         {
@@ -485,7 +485,7 @@ namespace FlintEngine::Editor
         }
         else if (id == "shellKind")
         {
-            m_kind = (m_kind + 1) % names.size();
+            m_kind = (m_kind + 1) % NAMES.size();
             m_failed = false;
         }
         else if (id == "shellNext" && Current())
@@ -510,11 +510,11 @@ namespace FlintEngine::Editor
         return true;
     }
 
-    UTF8Text Terminals::Label(FlintStd::string_view id) const
+    UTF8Text Terminals::Label(UTF8StringView id) const
     {
         if (id == "shellKind")
         {
-            return UTF8Text(names[m_kind]);
+            return UTF8Text(NAMES[m_kind]);
         }
         if (m_failed)
         {
@@ -525,7 +525,7 @@ namespace FlintEngine::Editor
             return UTF8Text("Select shell, then New");
         }
         return UTF8Text(FlintStd::format("{}/{}  {}  {}", m_current + 1, m_sessions.size(),
-                                    names[m_sessions[m_current].kind], Current()->Running() ? "" : "Exited"));
+                                    NAMES[m_sessions[m_current].kind], Current()->Running() ? "" : "Exited"));
     }
 
     bool Terminals::Poll()

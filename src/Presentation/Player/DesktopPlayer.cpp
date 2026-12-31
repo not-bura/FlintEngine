@@ -6,7 +6,7 @@
 #include "Player.h"
 #include "PlayerScene.h"
 #include "Infrastructure/IO/TextFile.h"
-#include "Script/NativeApi.h"
+#include "Infrastructure/Script/NativeAPI.h"
 #include <iostream>
 #ifdef FLINT_SCRIPT_AOT
 extern "C" __declspec(dllimport) float FLINT_SCRIPT_EXPORT(BackgroundBlue)(float);
@@ -28,17 +28,17 @@ namespace FlintEngine
             }
 #endif
 #ifdef FLINT_SCENE_AOT
-            _program = Runtime::SceneProgram(Script::Assembly::AotGame());
+            _program = Runtime::SceneProgram(Script::Assembly::AOTGame());
 #elif defined(FLINT_PLAYER_ASSEMBLY)
             const auto _root = IO::ExecutableDirectory();
             const auto _game = _root.Native() / "Game.fassembly";
             if (FlintStd::filesystem::is_regular_file(_game))
             {
-                _program = Runtime::SceneProgram(Script::Assembly::Load(_game));
+                _program = Runtime::SceneProgram(Script::Assembly::Load(Path::FromNative(_game)));
             }
             else
             {
-                _program = Runtime::SceneProgram(Runtime::SceneObjects(scene.objects), _root.Native() / "Scenes");
+                _program = Runtime::SceneProgram(Runtime::SceneObjects(scene.objects), _root.Join(UTF8Text("Scenes")));
             }
 #endif
             PlayerScene _scene(FlintStd::move(scene), FlintStd::move(_program));

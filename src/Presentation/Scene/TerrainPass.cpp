@@ -13,13 +13,13 @@ namespace FlintEngine::Presentation
 {
     namespace
     {
-        constexpr ui4 tiles = 32;
-        constexpr ui4 levels = 5;
-        constexpr float width = 4.f;
+        constexpr ui4 TILES = 32;
+        constexpr ui4 LEVELS = 5;
+        constexpr float WIDTH = 4.f;
 
         Vector3 Center(ui4 id)
         {
-            return { (float(id % tiles) - 15.5f) * width, 0.f, (float(id / tiles) - 15.5f) * width };
+            return { (float(id % TILES) - 15.5f) * WIDTH, 0.f, (float(id / TILES) - 15.5f) * WIDTH };
         }
 
         struct Heights
@@ -56,8 +56,8 @@ namespace FlintEngine::Presentation
                 {
                     const float _u = float(i) / _cells;
                     const float _v = float(j) / _cells;
-                    const float _x = (_u - 0.5f) * width;
-                    const float _z = (_v - 0.5f) * width;
+                    const float _x = (_u - 0.5f) * WIDTH;
+                    const float _z = (_v - 0.5f) * WIDTH;
                     const float _wx = _center.X + _x;
                     const float _wz = _center.Z + _z;
                     float _h = heights.Evaluate(_wx, _wz);
@@ -102,8 +102,8 @@ namespace FlintEngine::Presentation
             {
                 for (ui4 x = 0; x < _side; ++x)
                 {
-                    const float _x = _center.X + ((x + 0.5f) / _side - 0.5f) * width;
-                    const float _z = _center.Z + ((y + 0.5f) / _side - 0.5f) * width;
+                    const float _x = _center.X + ((x + 0.5f) / _side - 0.5f) * WIDTH;
+                    const float _z = _center.Z + ((y + 0.5f) / _side - 0.5f) * WIDTH;
                     const sf4 _inputs[]{ _z, static_cast<sf4>(level) };
                     const auto _value = shade ? shade(_x, { _inputs }) : 255.f;
                     const auto _shade = static_cast<ui1>(FlintStd::clamp(_value, 0.f, 255.f));
@@ -123,22 +123,22 @@ namespace FlintEngine::Presentation
                                        { { 2, 0, -2 }, _color, 1, 0 },
                                        { { 2, 0, 2 }, _color, 1, 1 },
                                        { { -2, 0, 2 }, _color, 0, 1 } };
-        constexpr ui4 _indices[] = { 0, 2, 1, 0, 3, 2 };
-        const auto _proxy = context.CreateMesh(_vertices, _indices);
+        constexpr ui4 INDICES[] = { 0, 2, 1, 0, 3, 2 };
+        const auto _proxy = context.CreateMesh(_vertices, INDICES);
 
         StreamSource _source;
         _source.loadGeometry = [_heights](ui4 id, ui4 level) { return LoadGeometry(id, level, _heights); };
         _source.loadTexture = [_shade = program.BindContext("Shade")](ui4 id, ui4 level)
         { return LoadTexture(id, level, _shade); };
-        _source.clusters.reserve(tiles * tiles);
-        constexpr float _errors[] = { 0.24f, 0.085f, 0.023f, 0.006f, 0.f };
-        for (ui4 i = 0; i < tiles * tiles; ++i)
+        _source.clusters.reserve(TILES * TILES);
+        constexpr float ERRORS[] = { 0.24f, 0.085f, 0.023f, 0.006f, 0.f };
+        for (ui4 i = 0; i < TILES * TILES; ++i)
         {
             StreamCluster _cluster{ Center(i), 3.15f, _proxy };
-            for (ui4 level = 0; level < levels; ++level)
+            for (ui4 level = 0; level < LEVELS; ++level)
             {
                 const ui4 _n = 8u << level;
-                _cluster.geometry.push_back({ _errors[level], (_n + 1) * (_n + 1), _n * _n * 6 });
+                _cluster.geometry.push_back({ ERRORS[level], (_n + 1) * (_n + 1), _n * _n * 6 });
                 _cluster.texture.push_back({ 32u << level, 32u << level });
             }
 

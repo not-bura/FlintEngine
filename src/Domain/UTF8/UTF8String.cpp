@@ -6,7 +6,7 @@ namespace FlintEngine
 {
     ::size UTF8String::Storage(::size length)
     {
-        if (length == npos)
+        if (length == NPOS)
         {
             throw std::length_error("UTF8String length");
         }
@@ -24,7 +24,7 @@ namespace FlintEngine
         {
             count = _old - at;
         }
-        if (value.size() >= npos - (_old - count))
+        if (value.size() >= NPOS - (_old - count))
         {
             throw std::length_error("UTF8String length");
         }

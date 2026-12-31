@@ -1,4 +1,5 @@
 #pragma once
+#include "Domain/Collections/Span.hpp"
 #include "Domain/Std/Containers.h"
 #include "Domain/Std/Core.h"
 #include "Domain/Std/Memory.h"
@@ -7,7 +8,6 @@
 #include "Domain/Scene/Transform.h"
 #include "Domain/UTF8/UTF8Text.h"
 #include <memory>
-#include <span>
 #include <vector>
 
 namespace FlintEngine
@@ -22,15 +22,15 @@ namespace FlintEngine
         }
         auto operator<=>(const EntityId&) const = default;
         bool operator==(const EntityId&) const = default;
-        bool operator==(FlintStd::string_view text) const
+        bool operator==(UTF8StringView text) const
         {
             return value == text;
         }
-        FlintStd::string_view View() const& noexcept
+        UTF8StringView View() const& noexcept
         {
             return value.View();
         }
-        FlintStd::string_view View() const&& = delete;
+        UTF8StringView View() const&& = delete;
     };
 
     struct ComponentValue
@@ -57,9 +57,9 @@ namespace FlintEngine
         // NOTE: Keep source fields through edits, duplication and undo.
         ::size sourceIndex = 0;
 
-        FlintStd::span<const ComponentValue> Values() const
+        Span<const ComponentValue> Values() const
         {
-            return extra ? FlintStd::span<const ComponentValue>(extra->values) : FlintStd::span<const ComponentValue>{};
+            return extra ? Span<const ComponentValue>(extra->values) : Span<const ComponentValue>{};
         }
 
         sf4 Value(const UTF8Text& type, const UTF8Text& key, sf4 fallback) const
@@ -80,9 +80,9 @@ namespace FlintEngine
                 : FlintStd::make_shared<const ComponentData>(FlintStd::move(data));
         }
 
-        FlintStd::span<const UTF8Text> Additional() const
+        Span<const UTF8Text> Additional() const
         {
-            return extra ? FlintStd::span<const UTF8Text>(extra->types) : FlintStd::span<const UTF8Text>{};
+            return extra ? Span<const UTF8Text>(extra->types) : Span<const UTF8Text>{};
         }
 
         void SetAdditional(FlintEngine::List<UTF8Text> types)
@@ -91,7 +91,7 @@ namespace FlintEngine
             SetData({ FlintStd::move(types), { _values.begin(), _values.end() } });
         }
 
-        bool Has(FlintStd::string_view type) const
+        bool Has(UTF8StringView type) const
         {
             if (type == "Transform" || component == type)
             {

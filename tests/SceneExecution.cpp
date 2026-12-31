@@ -17,10 +17,10 @@ int main()
                                     { UTF8Text("script"), UTF8Text("Logic"), UTF8Text("Script Cube"), {} } });
     _source.Write()[0].transform.rotation.Y = 10;
     const auto _root = IO::ExecutableDirectory();
-    Runtime::SceneProgram _program(_source, _root.Native() / "Scenes");
+    Runtime::SceneProgram _program(_source, _root.Join(UTF8Text("Scenes")));
     FlintStd::ifstream _file(_root.Native() / "Scenes" / "Cube.fassembly", FlintStd::ios::binary);
     const Runtime::SceneProgram _embedded(Script::Assembly::FromBytes(
-        FlintStd::string(FlintStd::istreambuf_iterator<char>(_file), FlintStd::istreambuf_iterator<char>())));
+        UTF8String(FlintStd::istreambuf_iterator<char>(_file), FlintStd::istreambuf_iterator<char>())));
     const auto _update = _embedded.BindContext("UpdateEntity");
     const auto _key = _program.BindContext("OnKey");
     if (!_update || !_key)
@@ -50,7 +50,7 @@ int main()
     auto& _data = _source.Write();
     _data[0].SetData({ { UTF8Text("Motion") }, { { UTF8Text("Motion"), UTF8Text("speed"), 2.f } } });
     _data[1].component = UTF8Text("Script Motion");
-    Runtime::SceneProgram _motion(_source, _root.Native() / "Scenes");
+    Runtime::SceneProgram _motion(_source, _root.Join(UTF8Text("Scenes")));
     const auto _tick = _motion.BindContext("UpdateEntity");
     _view.Sync(_motion);
     ui1 _keys[256]{};
@@ -64,7 +64,7 @@ int main()
     {
         return 5;
     }
-    auto _assembly = Script::Assembly::AotGame();
+    auto _assembly = Script::Assembly::AOTGame();
     const auto* _function = _assembly.Lookup("UpdateEntity");
     if (!_function || !_function->Native())
     {

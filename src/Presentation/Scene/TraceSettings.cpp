@@ -12,13 +12,13 @@
 #include <stdexcept>
 namespace FlintEngine::Presentation
 {
-    void TraceSettings::Load(const FlintStd::filesystem::path& path)
+    void TraceSettings::Load(const Path& path)
     {
-        FlintStd::ifstream _file(path, FlintStd::ios::binary | FlintStd::ios::ate);
+        FlintStd::ifstream _file(path.Native(), FlintStd::ios::binary | FlintStd::ios::ate);
         const auto _size = _file.tellg();
         if (_size < 20 || _size > 16 * 1024 * 1024 || static_cast<size>(_size) % sizeof(ui4))
         {
-            throw FlintStd::runtime_error("Invalid or missing trace kernel: " + path.string());
+            throw FlintStd::runtime_error("Invalid or missing trace kernel: " + path.Native().string());
         }
         auto _words = FlintStd::make_shared<FlintEngine::List<ui4>>();
         _words->resize(static_cast<size>(_size) / sizeof(ui4));

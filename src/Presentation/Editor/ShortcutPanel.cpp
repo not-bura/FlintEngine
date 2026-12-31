@@ -38,9 +38,9 @@ namespace FlintEngine::Editor
                 , headerWidth(FlintStd::max(1, compact ? header.width / 4 : (header.width - left) / 4))
                 , capacity(rows.height / height)
             {
-                if (capacity && count > static_cast<size>(capacity) && rows.width > ScrollBar::Width)
+                if (capacity && count > static_cast<size>(capacity) && rows.width > ScrollBar::WIDTH)
                 {
-                    width = FlintStd::max(1, (rows.width - left - ScrollBar::Width) / (compact ? 1 : 4));
+                    width = FlintStd::max(1, (rows.width - left - ScrollBar::WIDTH) / (compact ? 1 : 4));
                 }
             }
         };
@@ -80,7 +80,7 @@ namespace FlintEngine::Editor
         for (size i = 0; i < m_entries.size(); ++i)
         {
             size _count = 1;
-            for (auto layer : Shortcuts::Layers)
+            for (auto layer : Shortcuts::LAYERS)
             {
                 if (const auto* _keys = m_keys.Get(layer, m_entries[i].id))
                 {
@@ -147,7 +147,7 @@ namespace FlintEngine::Editor
             {
                 return;
             }
-            const auto _layer = Shortcuts::Layers[_offset / _grid.headerWidth];
+            const auto _layer = Shortcuts::LAYERS[_offset / _grid.headerWidth];
             if (_grid.compact && !right)
             {
                 m_column = _layer;
@@ -173,7 +173,7 @@ namespace FlintEngine::Editor
         {
             return;
         }
-        const auto _layer = _grid.compact ? m_column : Shortcuts::Layers[_col];
+        const auto _layer = _grid.compact ? m_column : Shortcuts::LAYERS[_col];
         const auto& _line = m_rows[_index];
         const auto& _id = m_entries[_line.entry].id;
         const auto* _keys = m_keys.Get(_layer, _id);
@@ -256,7 +256,7 @@ namespace FlintEngine::Editor
         const auto _text = _rows.color, _dim = _rowStyle.color, _accent = _header.color;
         const auto _base = _rows.background, _bar = _header.background,
                    _active = tree.StyleOf("shortcutKey").background;
-        const auto _cell = [&](si4 x, si4 y, si4 w, si4 h, Color32 bg, Color32 fg, FlintStd::string label)
+        const auto _cell = [&](si4 x, si4 y, si4 w, si4 h, Color32 bg, Color32 fg, UTF8String label)
         {
             if (w <= 1 || h <= 1 || x < 0 || x + w > _b.width || y + h > _b.height)
             {
@@ -273,15 +273,15 @@ namespace FlintEngine::Editor
         {
             _cell(0, _grid.header.y - _b.y, _grid.left, _grid.header.height, _bar, _text, "Command");
         }
-        constexpr const char* _names[]{ "Personal", "Project", "Editor", "Default" };
-        for (auto layer : Shortcuts::Layers)
+        constexpr const char* NAMES[]{ "Personal", "Project", "Editor", "Default" };
+        for (auto layer : Shortcuts::LAYERS)
         {
             const auto _i = static_cast<si4>(layer);
             const auto _x = (_grid.compact ? 0 : _grid.left) + _i * _grid.headerWidth;
             const auto _state = !m_keys.Available(layer) ? "—" : m_keys.Enabled(layer) ? "On" : "Off";
             _cell(_x, _grid.header.y - _b.y, _grid.headerWidth, _grid.header.height,
                   _grid.compact && layer == m_column ? _active : _bar, m_keys.Enabled(layer) ? _accent : _dim,
-                  FlintStd::format("{}  {}", _names[_i], _state));
+                  FlintStd::format("{}  {}", NAMES[_i], _state));
         }
         const auto _count = static_cast<si4>(m_rows.size());
         m_first = FlintStd::clamp(m_first, 0, FlintStd::max(0, _count - _grid.capacity));
@@ -294,9 +294,9 @@ namespace FlintEngine::Editor
             const auto _y = _grid.rows.y - _b.y + (i - m_first) * _grid.height;
             const auto _bg = _row.entry % 2 ? _base : _rowStyle.background;
             _cell(0, _y, _grid.left, _grid.height, _bg, _text,
-                  !_row.index || i == m_first ? FlintStd::string(_entry.title.View()) : "");
+                  !_row.index || i == m_first ? UTF8String(_entry.title.View()) : "");
             const auto _effective = m_keys.ActiveLayer(_id);
-            for (auto layer : Shortcuts::Layers)
+            for (auto layer : Shortcuts::LAYERS)
             {
                 if (_grid.compact && layer != m_column)
                 {
@@ -332,7 +332,7 @@ namespace FlintEngine::Editor
                     const auto _prefix = _conflict ? "!  " : "";
                     _cell(_x + _grid.checkWidth, _y, _width - _grid.checkWidth, _grid.height, _color,
                           _selected && !_muted ? _text : _dim,
-                          _editing ? "Press keys..." : _prefix + FlintStd::string(_key.View()));
+                          _editing ? "Press keys..." : _prefix + UTF8String(_key.View()));
                 }
                 else if (!_row.index)
                 {
@@ -358,7 +358,7 @@ namespace FlintEngine::Editor
                     ? (_grid.compact
                            ? "Select a layer   ·   Right-click to toggle"
                            : "First switch: command     ·     Second: key     ·     +  Add     ·     Click key to edit")
-                    : FlintStd::string(m_status.View()));
+                    : UTF8String(m_status.View()));
         }
     }
 }

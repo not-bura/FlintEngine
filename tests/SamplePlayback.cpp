@@ -32,9 +32,9 @@ static int CheckPlayback()
     VulkanViewport _sceneView(_parent, false, [&](size index) { _picked = index; }, _error);
     VulkanViewport _game(_parent, true, [](size) {}, _error);
     const UI::Rect _bounds{ 640, 0, 640, 360 };
-    for (const auto component : Samples::SampleComponents)
+    for (const auto component : Samples::SAMPLE_COMPONENTS)
     {
-        const FlintStd::string _name(component.substr(7));
+        const UTF8String _name(component.substr(7));
         FlintStd::cout << _name << FlintStd::endl;
         const auto _file = Path::FromUTF8(UTF8Text(PROJECT_ROOT + _name + "/" + _name + ".flint"));
         _scene = SceneSession::Restore(IO::ReadText(_file));
@@ -243,7 +243,7 @@ static int CheckDocking()
     GetWindowRect(_gamePanel, &_before);
     MapWindowPoints(nullptr, _editor, reinterpret_cast<POINT*>(&_before), 2);
     const auto _text = CreateDirectWriteRasterizer();
-    const auto _tab = _before.left + _text->Rasterize("Scene", 1024).width + Docking::TabPadding + 12;
+    const auto _tab = _before.left + _text->Rasterize("Scene", 1024).width + Docking::TAB_PADDING + 12;
     const auto _target = MAKELPARAM(_before.right - 8, (_before.top + _before.bottom) / 2);
     SendMessageW(_editor, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(_tab, _before.top - 12));
     SendMessageW(_editor, WM_MOUSEMOVE, MK_LBUTTON, _target);
@@ -260,7 +260,7 @@ static int CheckDocking()
     GetWindowRect(_scenePanel, &_left);
     GetWindowRect(_gamePanel, &_right);
     if (!_preview || !IsWindowVisible(_scenePanel) || !IsWindowVisible(_gamePanel) ||
-        _left.right + Docking::DividerWidth != _right.left || _right.right - _left.left != _before.right - _before.left)
+        _left.right + Docking::DIVIDER_WIDTH != _right.left || _right.right - _left.left != _before.right - _before.left)
     {
         return 15;
     }
@@ -270,11 +270,11 @@ static int CheckDocking()
 
 int main(int argc, char** argv)
 {
-    if (argc == 2 && FlintStd::string_view(argv[1]) == "--ui-project")
+    if (argc == 2 && UTF8StringView(argv[1]) == "--ui-project")
     {
         return CheckUIProject();
     }
-    const auto _result = argc == 2 && FlintStd::string_view(argv[1]) == "--docking" ? CheckDocking() : CheckPlayback();
+    const auto _result = argc == 2 && UTF8StringView(argv[1]) == "--docking" ? CheckDocking() : CheckPlayback();
     if (_result)
     {
         FlintStd::cerr << "Playback check failed at stage " << _result << FlintStd::endl;

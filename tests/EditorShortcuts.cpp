@@ -173,8 +173,8 @@ int main()
     const UTF8Text _triple("Ctrl+Alt+Shift+K"), _original("Ctrl+S");
     _multi.EditKey(Personal, _save, 1, _triple);
     const auto _delta = _storage.Read(_bindings);
-    if (!_delta.View().starts_with("FlintShortcuts 0.1.0\n") || _delta.View().find("Ctrl+S") != FlintStd::string_view::npos ||
-        _delta.View().find("add save-project Ctrl+Alt+Shift+K") == FlintStd::string_view::npos)
+    if (!_delta.View().starts_with("FlintShortcuts 0.1.0\n") || _delta.View().find("Ctrl+S") != UTF8StringView::NPOS ||
+        _delta.View().find("add save-project Ctrl+Alt+Shift+K") == UTF8StringView::NPOS)
     {
         return 28;
     }
@@ -271,7 +271,7 @@ int main()
             break;
         }
         size _rows = 1;
-        for (auto layer : Shortcuts::Layers)
+        for (auto layer : Shortcuts::LAYERS)
         {
             if (const auto* _keys = _restored.Get(layer, entry.id); _keys && _keys->size() > _rows)
             {

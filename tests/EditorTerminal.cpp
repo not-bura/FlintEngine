@@ -32,7 +32,7 @@ int main()
         for (size row = 0; row < _shell->Count(); ++row)
         {
             const auto _line = _shell->Line(row);
-            if (_line.View().find("terminal_ok") != FlintStd::string_view::npos)
+            if (_line.View().find("terminal_ok") != FlintEngine::UTF8StringView::NPOS)
             {
                 _shell->Send("exit\r");
                 for (si4 j = 0; j < 200 && _shell->Running(); ++j)
@@ -52,7 +52,7 @@ int main()
                     for (size k = 0; k < _power->Count(); ++k)
                     {
                         const auto _output = _power->Line(k);
-                        if (_output.View().find("power_ok") != FlintStd::string_view::npos)
+                        if (_output.View().find("power_ok") != FlintEngine::UTF8StringView::NPOS)
                         {
                             _power.reset();
                             _shells.Action("shellClose", {});

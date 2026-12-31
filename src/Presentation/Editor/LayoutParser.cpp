@@ -18,7 +18,7 @@ namespace FlintEngine::Editor
     using namespace UI;
     namespace
     {
-        template <typename T> T Number(FlintStd::string_view text, int base = 10)
+        template <typename T> T Number(UTF8StringView text, int base = 10)
         {
             T _number{};
             const auto _end = text.data() + text.size();
@@ -38,18 +38,18 @@ namespace FlintEngine::Editor
             return _number;
         }
 
-        FlintStd::string Quoted(FlintStd::string_view text)
+        UTF8String Quoted(UTF8StringView text)
         {
             if (text.size() < 2 || text.front() != '"' || text.find('"', 1) != text.size() - 1)
             {
                 throw FlintStd::runtime_error("Expected quoted text");
             }
-            return FlintStd::string(text.substr(1, text.size() - 2));
+            return UTF8String(text.substr(1, text.size() - 2));
         }
 
-        void SkipSpace(FlintStd::string_view& text);
+        void SkipSpace(UTF8StringView& text);
 
-        ShadowId ReadShadow(Definition& def, FlintStd::string_view text)
+        ShadowId ReadShadow(Definition& def, UTF8StringView text)
         {
             if (text == "none")
             {
@@ -80,7 +80,7 @@ namespace FlintEngine::Editor
             return { static_cast<ui4>(def.shadows.size()) };
         }
 
-        Value ReadValue(Definition& def, FlintStd::string_view name, FlintStd::string_view text)
+        Value ReadValue(Definition& def, UTF8StringView name, UTF8StringView text)
         {
             if (name == "box-shadow")
             {
@@ -144,14 +144,14 @@ namespace FlintEngine::Editor
             {
                 return def.AddString(Quoted(text));
             }
-            if (text.find('.') != text.npos)
+            if (text.find('.') != text.NPOS)
             {
                 return Number<sf4>(text);
             }
             return Number<si4>(text);
         }
 
-        FlintStd::string_view Name(FlintStd::string_view& text)
+        UTF8StringView Name(UTF8StringView& text)
         {
             const auto _end =
                 text.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-");
@@ -167,7 +167,7 @@ namespace FlintEngine::Editor
         struct Rule
         {
             enum Specificity { Type, Class, Id } specificity = Type;
-            FlintStd::string_view selector;
+            UTF8StringView selector;
             FlintEngine::List<Property> properties;
 
             bool Matches(const Definition& def, const Element& node) const
@@ -187,12 +187,12 @@ namespace FlintEngine::Editor
             }
         };
 
-        void SkipSpace(FlintStd::string_view& text)
+        void SkipSpace(UTF8StringView& text)
         {
             text.remove_prefix(FlintStd::min(text.size(), text.find_first_not_of(" \t\r\n")));
         }
 
-        bool Consume(FlintStd::string_view& text, char token)
+        bool Consume(UTF8StringView& text, char token)
         {
             SkipSpace(text);
             if (!text.starts_with(token))
@@ -204,7 +204,7 @@ namespace FlintEngine::Editor
             return true;
         }
 
-        void ApplyStyles(Definition& def, FlintStd::string_view text)
+        void ApplyStyles(Definition& def, UTF8StringView text)
         {
             SkipSpace(text);
             if (text.empty())
@@ -231,7 +231,7 @@ namespace FlintEngine::Editor
                     if (_name != "width" && _name != "height" && _name != "color" && _name != "background" &&
                         _name != "border-radius" && _name != "box-shadow")
                     {
-                        throw FlintStd::runtime_error(("Unknown style property " + FlintStd::string(_name)).c_str());
+                        throw FlintStd::runtime_error(("Unknown style property " + UTF8String(_name)).c_str());
                     }
                     if (!Consume(text, ':'))
                     {
@@ -240,7 +240,7 @@ namespace FlintEngine::Editor
                     auto _value = text.substr(0, text.find_first_of(";}"));
                     text.remove_prefix(_value.size());
                     _value = _value.substr(0, _value.find_last_not_of(" \r\n\t") + 1);
-                    _rule.properties.push_back({ def.AddString(FlintStd::string(_name)), ReadValue(def, _name, _value) });
+                    _rule.properties.push_back({ def.AddString(UTF8String(_name)), ReadValue(def, _name, _value) });
                     if (!Consume(text, ';') && !text.starts_with('}'))
                     {
                         throw FlintStd::runtime_error("Expected ';' or '}' after style value");
@@ -272,10 +272,10 @@ namespace FlintEngine::Editor
             def.properties.swap(_properties);
         }
 
-        void Space(FlintStd::string_view& text)
+        void Space(UTF8StringView& text)
         {
             const auto _start = text.find_first_not_of(' ');
-            if (!_start || _start == text.npos)
+            if (!_start || _start == text.NPOS)
             {
                 throw FlintStd::runtime_error("Expected space and value");
             }
@@ -283,11 +283,11 @@ namespace FlintEngine::Editor
         }
     }
 
-    FlintStd::shared_ptr<const Definition> Parse(FlintStd::string_view source, FlintStd::string_view styles)
+    FlintStd::shared_ptr<const Definition> Parse(UTF8StringView source, UTF8StringView styles)
     {
         auto _def = FlintStd::make_shared<Definition>();
         FlintEngine::List<Index> _path;
-        FlintStd::unordered_set<FlintStd::string_view> _ids;
+        FlintStd::unordered_set<UTF8StringView> _ids;
         ui4 _line = 0;
         if (source.starts_with("\xef\xbb\xbf"))
         {
@@ -322,7 +322,7 @@ namespace FlintEngine::Editor
                     Space(_text);
                     const auto _name = Name(_text);
                     Space(_text);
-                    _def->properties.push_back({ _def->AddString(FlintStd::string(_name)), ReadValue(*_def, _name, _text) });
+                    _def->properties.push_back({ _def->AddString(UTF8String(_name)), ReadValue(*_def, _name, _text) });
                     ++_def->elements.back().propertyCount;
                     continue;
                 }
@@ -333,7 +333,7 @@ namespace FlintEngine::Editor
                 {
                     _node.parent = _path.back();
                 }
-                _node.type = _def->AddString(FlintStd::string(Name(_text)));
+                _node.type = _def->AddString(UTF8String(Name(_text)));
                 if (_text.starts_with('#'))
                 {
                     _text.remove_prefix(1);
@@ -342,13 +342,13 @@ namespace FlintEngine::Editor
                     {
                         throw FlintStd::runtime_error("Duplicate ID");
                     }
-                    _node.id = _def->AddString(FlintStd::string(_id));
+                    _node.id = _def->AddString(UTF8String(_id));
                 }
                 _node.classStart = static_cast<ui4>(_def->classes.size());
                 while (_text.starts_with('.'))
                 {
                     _text.remove_prefix(1);
-                    _def->classes.push_back(_def->AddString(FlintStd::string(Name(_text))));
+                    _def->classes.push_back(_def->AddString(UTF8String(Name(_text))));
                     ++_node.classCount;
                 }
                 if (!_text.empty())

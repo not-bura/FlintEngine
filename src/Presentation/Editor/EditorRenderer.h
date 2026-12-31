@@ -1,11 +1,11 @@
 #pragma once
+#include "Domain/Collections/Span.hpp"
 #include "Domain/Std/Containers.h"
 #include "Domain/Std/Memory.h"
 #include "Domain/Std/Text.h"
 
 #include "Presentation/UI/UI.h"
 #include "Domain/Graphics/MaskVertex.h"
-#include <span>
 
 namespace FlintEngine::Editor
 {
@@ -13,8 +13,8 @@ namespace FlintEngine::Editor
     {
     public:
         virtual ~Surface() = default;
-        virtual void UpdateAtlas(si4 width, si4 height, FlintStd::span<const Color32> pixels) = 0;
-        virtual bool Present(FlintStd::span<const MaskVertex> vertices, FlintStd::span<const ui4> indices) = 0;
+        virtual void UpdateAtlas(si4 width, si4 height, Span<const Color32> pixels) = 0;
+        virtual bool Present(Span<const MaskVertex> vertices, Span<const ui4> indices) = 0;
     };
 
     struct TextMask
@@ -28,7 +28,7 @@ namespace FlintEngine::Editor
     {
     public:
         virtual ~TextRasterizer() = default;
-        virtual TextMask Rasterize(FlintStd::string_view text, si4 limit) = 0;
+        virtual TextMask Rasterize(UTF8StringView text, si4 limit) = 0;
     };
 
     class EditorRenderer

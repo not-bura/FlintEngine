@@ -2,7 +2,7 @@
 
 #include <windows.h>
 #include "TraceSettings.h"
-#include "Runtime/SceneProgram.h"
+#include "Application/Scene/SceneProgram.h"
 #include "Infrastructure/GL/GraphicsSettings.h"
 
 namespace FlintEngine::Presentation

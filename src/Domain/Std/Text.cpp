@@ -2,12 +2,12 @@
 
 namespace FlintStd
 {
-    std::string NativeString(string_view text)
+    std::string NativeString(FlintEngine::UTF8StringView text)
     {
         return { text.data(), text.size() };
     }
 
-    string FromNativeString(const std::string& text)
+    FlintEngine::UTF8String FromNativeString(const std::string& text)
     {
         return { text.data(), text.size() };
     }

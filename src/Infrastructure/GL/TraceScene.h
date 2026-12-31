@@ -12,9 +12,9 @@ namespace FlintEngine
     struct TraceScene
     {
         FlintStd::shared_ptr<const FlintEngine::List<ui4>> kernel;
-        FlintEngine::Array<ui4, 28> parameters{};
-        ui4 sampleWord{};
-        ui4 sampleLimit{};
+        FlintEngine::Array<ui4, 28> parameters = decltype(parameters)::Filled(0);
+        ui4 sampleWord = 0;
+        ui4 sampleLimit = 0;
 
         bool IsValid() const noexcept
         {

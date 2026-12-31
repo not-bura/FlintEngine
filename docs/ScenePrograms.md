@@ -89,7 +89,7 @@ export fn OnKey(key: Key) -> float {
 | TraceInit | trace.* への書き込み |
 | TraceParameters | trace.*、target.position、target.scale の参照と payload.* への書き込み |
 
-`OnKey` はリピートを除くキー押下時に呼ばれ、共通の画質操作が優先されます。利用できる型やフィールドの一覧は [SceneApi.h](../src/Script/SceneApi.h) にあります。異なる列挙型の代入、未定義名、読み取り専用フィールドへの書き込みはコンパイルエラーです。
+`OnKey` はリピートを除くキー押下時に呼ばれ、共通の画質操作が優先されます。利用できる型やフィールドの一覧は [SceneAPI.h](../src/Domain/Script/SceneAPI.h) にあります。異なる列挙型の代入、未定義名、読み取り専用フィールドへの書き込みはコンパイルエラーです。
 
 [Cornell](../projects/Cornell/Game.fscript) は独自の enum と構造体を使います。TraceState は最大 7 フィールド、TracePayload は最大 14 フィールドを宣言順に配置します。TraceParameters の戻り値は蓄積回数の上限です。出力はシェーダーの 28 ワード中 7、11、15、16..23、25..27 に格納され、24 はサンプル番号です。
 

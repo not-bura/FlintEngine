@@ -1,4 +1,5 @@
 #include "Domain/Type.h"
+#include "Domain/Collections/Span.hpp"
 #include "Domain/Std/Algorithm.h"
 #include "Domain/Std/Containers.h"
 #include "Domain/Std/Core.h"
@@ -27,7 +28,6 @@
 #include <cmath>
 #include <stdexcept>
 #include "../RenderContext.h"
-#include <span>
 #include <cstring>
 #include <bit>
 #include <atomic>
@@ -46,41 +46,41 @@ namespace FlintEngine
     namespace
     {
 #ifndef FLINT_FLAT_ONLY
-        constexpr ui4 shadowCode[] =
+        constexpr ui4 SHADOW_CODE[] =
 #include "shadow.vert.inc"
             ;
 
-        constexpr ui4 meshCode[] =
+        constexpr ui4 MESH_CODE[] =
 #include "mesh.vert.inc"
             ;
 
-        constexpr ui4 meshFragment[] =
+        constexpr ui4 MESH_FRAGMENT[] =
 #include "mesh.frag.inc"
             ;
 
-        constexpr ui4 opaqueFragment[] =
+        constexpr ui4 OPAQUE_FRAGMENT[] =
 #include "opaque.frag.inc"
             ;
 
-        constexpr ui4 geometryFragment[] =
+        constexpr ui4 GEOMETRY_FRAGMENT[] =
 #include "geometry.frag.inc"
             ;
 
-        constexpr ui4 geometryTextureFragment[] =
+        constexpr ui4 GEOMETRY_TEXTURE_FRAGMENT[] =
 #include "geometryTexture.frag.inc"
             ;
 
-        constexpr ui4 lightingFragment[] =
+        constexpr ui4 LIGHTING_FRAGMENT[] =
 #include "lighting.frag.inc"
             ;
 
 #endif
         struct PipelineStore
         {
-            static constexpr ui4 maxBytes = 64u << 20;
-            FlintStd::filesystem::path path;
+            static constexpr ui4 MAX_BYTES = 64u << 20;
+            std::filesystem::path path;
 
-            static ui4 Checksum(FlintStd::span<const ui1> data)
+            static ui4 Checksum(Span<const ui1> data)
             {
                 ui4 _hash = 2166136261u;
                 for (auto byte : data)
@@ -105,11 +105,11 @@ namespace FlintEngine
                 {
                     _key += L"-" + FlintStd::to_wstring(byte);
                 }
-                path = FlintStd::filesystem::path(_root) / L"FlintEngine" / (_key + L".vkcache");
+                path = std::filesystem::path(_root) / L"FlintEngine" / (_key + L".vkcache");
                 FlintStd::ifstream _file(path, FlintStd::ios::binary | FlintStd::ios::ate);
                 const FlintStd::streamoff _length = _file.tellg();
                 if (_length < static_cast<FlintStd::streamoff>(sizeof(VkPipelineCacheHeaderVersionOne) + sizeof(ui4)) ||
-                    _length > maxBytes + sizeof(ui4))
+                    _length > MAX_BYTES + sizeof(ui4))
                 {
                     return {};
                 }
@@ -139,7 +139,7 @@ namespace FlintEngine
             {
                 ::size _size = 0;
                 if (path.empty() || vkGetPipelineCacheData(device, cache, &_size, nullptr) != VK_SUCCESS || !_size ||
-                    _size > maxBytes)
+                    _size > MAX_BYTES)
                 {
                     return;
                 }
@@ -171,7 +171,7 @@ namespace FlintEngine
             Matrix4x4 modelView;
             float projection[4];
             Color01 tint{ 1.f, 1.f, 1.f, 1.f };
-            float surface[4]{};
+            float surface[4]{ 0.f, 0.f, 0.f, 0.f };
             ui4 instanceStart = 0;
         };
 
@@ -194,15 +194,15 @@ namespace FlintEngine
             Composite
         };
 
-        constexpr auto gbufferFormat = vk::Format::eR8G8B8A8Unorm;
-        constexpr auto sceneFormat = vk::Format::eR16G16B16A16Sfloat;
+        constexpr auto GBUFFER_FORMAT = vk::Format::eR8G8B8A8Unorm;
+        constexpr auto SCENE_FORMAT = vk::Format::eR16G16B16A16Sfloat;
 
         vk::Format ColorFormat(TargetFormat format)
         {
             switch (format)
             {
             case TargetFormat::RGBA16Float:
-                return sceneFormat;
+                return SCENE_FORMAT;
             case TargetFormat::RGBA8Unorm:
                 return vk::Format::eR8G8B8A8Unorm;
             case TargetFormat::R8Unorm:
@@ -215,24 +215,24 @@ namespace FlintEngine
             throw FlintStd::invalid_argument("Unknown color target format");
         }
 
-        constexpr auto readOnlyDepth = vk::ImageLayout::eDepthStencilReadOnlyOptimal;
-        constexpr auto depthLayout = vk::ImageLayout::eDepthStencilAttachmentOptimal;
-        constexpr vk::ImageSubresourceRange depthRange(vk::ImageAspectFlagBits::eDepth, 0, 1, 0, 1);
+        constexpr auto READ_ONLY_DEPTH = vk::ImageLayout::eDepthStencilReadOnlyOptimal;
+        constexpr auto DEPTH_LAYOUT = vk::ImageLayout::eDepthStencilAttachmentOptimal;
+        constexpr vk::ImageSubresourceRange DEPTH_RANGE(vk::ImageAspectFlagBits::eDepth, 0, 1, 0, 1);
 
-        constexpr ui4 vertexCode[] =
+        constexpr ui4 VERTEX_CODE[] =
 #include "flat.vert.inc"
             ;
-        constexpr ui4 fragmentCode[] =
+        constexpr ui4 FRAGMENT_CODE[] =
 #include "flat.frag.inc"
             ;
 
-        constexpr ui4 compositeVertex[] =
+        constexpr ui4 COMPOSITE_VERTEX[] =
 #include "composite.vert.inc"
             ;
-        constexpr ui4 bloomFragment[] =
+        constexpr ui4 BLOOM_FRAGMENT[] =
 #include "bloom.frag.inc"
             ;
-        constexpr ui4 compositeFragment[] =
+        constexpr ui4 COMPOSITE_FRAGMENT[] =
 #include "composite.frag.inc"
             ;
 
@@ -248,8 +248,8 @@ namespace FlintEngine
             Buffer storage;
             FlintStd::unique_ptr<Buffer> staging;
 
-            StaticMesh(vk::PhysicalDevice gpu, vk::Device device, FlintStd::span<const Vertex3D> vertices,
-                       FlintStd::span<const ui4> indices)
+            StaticMesh(vk::PhysicalDevice gpu, vk::Device device, Span<const Vertex3D> vertices,
+                       Span<const ui4> indices)
                 : indexOffset(vertices.size_bytes())
                 , indexCount(static_cast<ui4>(indices.size()))
                 , bounds(vertices)
@@ -276,18 +276,18 @@ namespace FlintEngine
             }
         };
 
-        constexpr auto vertex = vk::ShaderStageFlagBits::eVertex;
-        constexpr auto output = vk::PipelineStageFlagBits::eColorAttachmentOutput;
-        constexpr auto attachment = vk::ImageLayout::eColorAttachmentOptimal;
-        constexpr auto present = vk::ImageLayout::ePresentSrcKHR;
-        constexpr vk::ImageSubresourceRange range(vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1);
+        constexpr auto VERTEX = vk::ShaderStageFlagBits::eVertex;
+        constexpr auto OUTPUT = vk::PipelineStageFlagBits::eColorAttachmentOutput;
+        constexpr auto ATTACHMENT = vk::ImageLayout::eColorAttachmentOptimal;
+        constexpr auto PRESENT = vk::ImageLayout::ePresentSrcKHR;
+        constexpr vk::ImageSubresourceRange RANGE(vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1);
     }
 
     namespace
     {
-        constexpr auto sampled = vk::ImageLayout::eShaderReadOnlyOptimal;
-        constexpr auto fragment = vk::ShaderStageFlagBits::eFragment;
-        constexpr auto textureBinding = vk::DescriptorType::eCombinedImageSampler;
+        constexpr auto SAMPLED = vk::ImageLayout::eShaderReadOnlyOptimal;
+        constexpr auto FRAGMENT = vk::ShaderStageFlagBits::eFragment;
+        constexpr auto TEXTURE_BINDING = vk::DescriptorType::eCombinedImageSampler;
 
         struct Image2D
         {
@@ -330,26 +330,26 @@ namespace FlintEngine
             vk::UniquePipeline compute;
             vk::UniquePipeline resolve;
             FlintStd::unique_ptr<Image2D> history;
-            Parameters previous{};
+            Parameters previous = Parameters::Filled(0);
             vk::Extent2D extent;
             ui4 samples = 0;
 
 #ifndef FLINT_FLAT_ONLY
             void Warmup(vk::Device device, vk::PipelineCache cache, const FlintStd::shared_ptr<const FlintEngine::List<ui4>>& code)
             {
-                constexpr auto _compute = vk::ShaderStageFlagBits::eCompute;
-                constexpr auto _storage = vk::DescriptorType::eStorageImage;
-                vk::DescriptorSetLayoutBinding _binding(0, _storage, 1, _compute | fragment);
+                constexpr auto COMPUTE_STAGE = vk::ShaderStageFlagBits::eCompute;
+                constexpr auto STORAGE_TYPE = vk::DescriptorType::eStorageImage;
+                vk::DescriptorSetLayoutBinding _binding(0, STORAGE_TYPE, 1, COMPUTE_STAGE | FRAGMENT);
                 setLayout = device.createDescriptorSetLayoutUnique({ {}, 1, &_binding });
-                vk::DescriptorPoolSize _size(_storage, 1);
+                vk::DescriptorPoolSize _size(STORAGE_TYPE, 1);
                 pool = device.createDescriptorPoolUnique({ {}, 1, 1, &_size });
                 set = device.allocateDescriptorSets({ *pool, 1, &*setLayout }).front();
 
-                vk::PushConstantRange _push(_compute, 0, sizeof(Parameters));
+                vk::PushConstantRange _push(COMPUTE_STAGE, 0, sizeof(Parameters));
                 layout = device.createPipelineLayoutUnique({ {}, 1, &*setLayout, 1, &_push });
                 kernel = code;
                 auto _module = device.createShaderModuleUnique({ {}, code->size() * sizeof(ui4), code->data() });
-                vk::PipelineShaderStageCreateInfo _stage({}, _compute, *_module, "main");
+                vk::PipelineShaderStageCreateInfo _stage({}, COMPUTE_STAGE, *_module, "main");
                 compute = device.createComputePipelineUnique(cache, { {}, _stage, *layout }).value;
             }
 
@@ -366,7 +366,7 @@ namespace FlintEngine
                 if (!history || extent != imageExtent)
                 {
                     history = FlintStd::make_unique<Image2D>(gpu, device, imageExtent, vk::Format::eR32G32B32A32Sfloat,
-                                                          vk::ImageUsageFlagBits::eStorage, range);
+                                                          vk::ImageUsageFlagBits::eStorage, RANGE);
                     extent = imageExtent;
                     samples = 0;
                     vk::DescriptorImageInfo _image({}, *history->view, vk::ImageLayout::eGeneral);
@@ -392,11 +392,11 @@ namespace FlintEngine
             {
                 using Stage = vk::PipelineStageFlagBits;
                 using Access = vk::AccessFlagBits;
-                constexpr auto _general = vk::ImageLayout::eGeneral;
-                constexpr auto _ignored = VK_QUEUE_FAMILY_IGNORED;
+                constexpr auto GENERAL_LAYOUT = vk::ImageLayout::eGeneral;
+                constexpr auto IGNORED_FAMILY = VK_QUEUE_FAMILY_IGNORED;
                 vk::ImageMemoryBarrier _write({}, Access::eShaderWrite | Access::eShaderRead,
-                                              samples ? _general : vk::ImageLayout::eUndefined, _general, _ignored,
-                                              _ignored, *history->image, range);
+                                              samples ? GENERAL_LAYOUT : vk::ImageLayout::eUndefined, GENERAL_LAYOUT, IGNORED_FAMILY,
+                                              IGNORED_FAMILY, *history->image, RANGE);
                 if (samples)
                 {
                     _write.srcAccessMask = Access::eShaderWrite | Access::eShaderRead;
@@ -411,8 +411,8 @@ namespace FlintEngine
                 cmd.pushConstants(*layout, vk::ShaderStageFlagBits::eCompute, 0, sizeof(_params), &_params);
                 cmd.dispatch((extent.width + 7) / 8, (extent.height + 7) / 8, 1);
 
-                vk::ImageMemoryBarrier _read(Access::eShaderWrite, Access::eShaderRead, _general, _general, _ignored,
-                                             _ignored, *history->image, range);
+                vk::ImageMemoryBarrier _read(Access::eShaderWrite, Access::eShaderRead, GENERAL_LAYOUT, GENERAL_LAYOUT, IGNORED_FAMILY,
+                                             IGNORED_FAMILY, *history->image, RANGE);
                 cmd.pipelineBarrier(Stage::eComputeShader, Stage::eFragmentShader, {}, {}, {}, _read);
             }
 
@@ -436,15 +436,15 @@ namespace FlintEngine
 
             TextureBindings(vk::PhysicalDevice gpu, vk::Device device)
             {
-                vk::DescriptorSetLayoutBinding _binding(0, textureBinding, 1, fragment);
+                vk::DescriptorSetLayoutBinding _binding(0, TEXTURE_BINDING, 1, FRAGMENT);
                 layout = device.createDescriptorSetLayoutUnique({ {}, 1, &_binding });
 
                 vk::SamplerCreateInfo _info;
                 _info.addressModeU = _info.addressModeV = vk::SamplerAddressMode::eClampToEdge;
-                constexpr auto _required = vk::FormatFeatureFlagBits::eBlitSrc | vk::FormatFeatureFlagBits::eBlitDst |
+                constexpr auto REQUIRED_FLAGS = vk::FormatFeatureFlagBits::eBlitSrc | vk::FormatFeatureFlagBits::eBlitDst |
                                            vk::FormatFeatureFlagBits::eSampledImageFilterLinear;
                 const auto _features = gpu.getFormatProperties(vk::Format::eR8G8B8A8Unorm).optimalTilingFeatures;
-                mipmaps = (_features & _required) == _required;
+                mipmaps = (_features & REQUIRED_FLAGS) == REQUIRED_FLAGS;
                 _info.maxLod = VK_LOD_CLAMP_NONE;
                 nearest = device.createSamplerUnique(_info);
                 _info.magFilter = _info.minFilter = vk::Filter::eLinear;
@@ -463,7 +463,7 @@ namespace FlintEngine
         struct Texture
         {
             vk::Extent3D extent;
-            vk::ImageSubresourceRange range;
+            vk::ImageSubresourceRange RANGE;
             Image2D image;
             FlintStd::unique_ptr<Buffer> staging;
             vk::UniqueDescriptorPool pool;
@@ -472,14 +472,14 @@ namespace FlintEngine
             vk::DescriptorSet anisotropic;
 
             Texture(vk::PhysicalDevice gpu, vk::Device device, const TextureBindings& bindings, ui4 width, ui4 height,
-                    FlintStd::span<const Color32> pixels)
+                    Span<const Color32> pixels)
                 : extent(width, height, 1)
-                , range(vk::ImageAspectFlagBits::eColor, 0,
+                , RANGE(vk::ImageAspectFlagBits::eColor, 0,
                           TextureFootprint(width, height, bindings.mipmaps).levels, 0, 1)
                 , image(gpu, device, { width, height }, vk::Format::eR8G8B8A8Unorm,
                           vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eSampled |
-                              (range.levelCount > 1 ? vk::ImageUsageFlagBits::eTransferSrc : vk::ImageUsageFlags{}),
-                          range)
+                              (RANGE.levelCount > 1 ? vk::ImageUsageFlagBits::eTransferSrc : vk::ImageUsageFlags{}),
+                          RANGE)
             {
                 const auto _bytes = pixels.size_bytes();
                 staging = FlintStd::make_unique<Buffer>(gpu, device, _bytes, vk::BufferUsageFlagBits::eTransferSrc,
@@ -491,7 +491,7 @@ namespace FlintEngine
 
                 // NOTE: Immutable sets let adjacent draws sample the same image with different filters.
                 const ui4 _count = bindings.anisotropic ? 3u : 2u;
-                vk::DescriptorPoolSize _size(textureBinding, _count);
+                vk::DescriptorPoolSize _size(TEXTURE_BINDING, _count);
                 pool = device.createDescriptorPoolUnique({ {}, _count, 1, &_size });
                 const vk::DescriptorSetLayout _layouts[]{ *bindings.layout, *bindings.layout, *bindings.layout };
                 const auto _sets = device.allocateDescriptorSets({ *pool, _count, _layouts });
@@ -503,36 +503,36 @@ namespace FlintEngine
                 vk::WriteDescriptorSet _writes[3];
                 for (ui4 i = 0; i < _count; ++i)
                 {
-                    _images[i] = vk::DescriptorImageInfo(_samplers[i], *image.view, sampled);
-                    _writes[i] = vk::WriteDescriptorSet(_sets[i], 0, 0, 1, textureBinding, &_images[i]);
+                    _images[i] = vk::DescriptorImageInfo(_samplers[i], *image.view, SAMPLED);
+                    _writes[i] = vk::WriteDescriptorSet(_sets[i], 0, 0, 1, TEXTURE_BINDING, &_images[i]);
                 }
                 device.updateDescriptorSets(vk::ArrayProxy<const vk::WriteDescriptorSet>(_count, _writes), {});
             }
 
             void Upload(vk::CommandBuffer cmd) const
             {
-                constexpr auto _transfer = vk::ImageLayout::eTransferDstOptimal;
+                constexpr auto TRANSFER_DESTINATION_LAYOUT = vk::ImageLayout::eTransferDstOptimal;
                 const vk::ImageMemoryBarrier _begin({}, vk::AccessFlagBits::eTransferWrite, vk::ImageLayout::eUndefined,
-                                                    _transfer, VK_QUEUE_FAMILY_IGNORED, VK_QUEUE_FAMILY_IGNORED,
-                                                    *image.image, range);
+                                                    TRANSFER_DESTINATION_LAYOUT, VK_QUEUE_FAMILY_IGNORED, VK_QUEUE_FAMILY_IGNORED,
+                                                    *image.image, RANGE);
                 cmd.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe, vk::PipelineStageFlagBits::eTransfer, {}, {},
                                     {}, _begin);
 
                 const vk::BufferImageCopy _region(0, 0, 0, { vk::ImageAspectFlagBits::eColor, 0, 0, 1 }, {}, extent);
-                cmd.copyBufferToImage(*staging->buffer, *image.image, _transfer, _region);
+                cmd.copyBufferToImage(*staging->buffer, *image.image, TRANSFER_DESTINATION_LAYOUT, _region);
 
                 // NOTE: Generate lower levels on the GPU. Only level zero crosses the upload buffer.
                 using Stage = vk::PipelineStageFlagBits;
                 using Access = vk::AccessFlagBits;
-                constexpr auto _source = vk::ImageLayout::eTransferSrcOptimal;
-                constexpr auto _ignored = VK_QUEUE_FAMILY_IGNORED;
-                auto _level = range;
+                constexpr auto TRANSFER_SOURCE_LAYOUT = vk::ImageLayout::eTransferSrcOptimal;
+                constexpr auto IGNORED_FAMILY = VK_QUEUE_FAMILY_IGNORED;
+                auto _level = RANGE;
                 vk::Offset3D _size(si4(extent.width), si4(extent.height), 1);
-                for (ui4 i = 1; i < range.levelCount; ++i)
+                for (ui4 i = 1; i < RANGE.levelCount; ++i)
                 {
                     _level.baseMipLevel = i - 1;
-                    vk::ImageMemoryBarrier _read(Access::eTransferWrite, Access::eTransferRead, _transfer, _source,
-                                                 _ignored, _ignored, *image.image, _level);
+                    vk::ImageMemoryBarrier _read(Access::eTransferWrite, Access::eTransferRead, TRANSFER_DESTINATION_LAYOUT, TRANSFER_SOURCE_LAYOUT,
+                                                 IGNORED_FAMILY, IGNORED_FAMILY, *image.image, _level);
                     cmd.pipelineBarrier(Stage::eTransfer, Stage::eTransfer, {}, {}, {}, _read);
 
                     const vk::Offset3D _next(FlintStd::max(1, _size.x / 2), FlintStd::max(1, _size.y / 2), 1);
@@ -541,25 +541,25 @@ namespace FlintEngine
                     _blit.dstSubresource = vk::ImageSubresourceLayers(vk::ImageAspectFlagBits::eColor, i, 0, 1);
                     _blit.srcOffsets[1] = _size;
                     _blit.dstOffsets[1] = _next;
-                    cmd.blitImage(*image.image, _source, *image.image, _transfer, _blit, vk::Filter::eLinear);
+                    cmd.blitImage(*image.image, TRANSFER_SOURCE_LAYOUT, *image.image, TRANSFER_DESTINATION_LAYOUT, _blit, vk::Filter::eLinear);
                     _size = _next;
                 }
 
-                _level.baseMipLevel = range.levelCount - 1;
+                _level.baseMipLevel = RANGE.levelCount - 1;
                 vk::ImageMemoryBarrier _ready[2];
-                _ready[0] = vk::ImageMemoryBarrier(Access::eTransferWrite, Access::eShaderRead, _transfer, sampled,
-                                                   _ignored, _ignored, *image.image, _level);
-                if (range.levelCount > 1)
+                _ready[0] = vk::ImageMemoryBarrier(Access::eTransferWrite, Access::eShaderRead, TRANSFER_DESTINATION_LAYOUT, SAMPLED,
+                                                   IGNORED_FAMILY, IGNORED_FAMILY, *image.image, _level);
+                if (RANGE.levelCount > 1)
                 {
                     _level.baseMipLevel = 0;
-                    _level.levelCount = range.levelCount - 1;
+                    _level.levelCount = RANGE.levelCount - 1;
                     _ready[1] =
                         vk::ImageMemoryBarrier(Access::eTransferRead | Access::eTransferWrite, Access::eShaderRead,
-                                               _source, sampled, _ignored, _ignored, *image.image, _level);
+                                               TRANSFER_SOURCE_LAYOUT, SAMPLED, IGNORED_FAMILY, IGNORED_FAMILY, *image.image, _level);
                 }
                 cmd.pipelineBarrier(
                     Stage::eTransfer, Stage::eFragmentShader, {}, {}, {},
-                    vk::ArrayProxy<const vk::ImageMemoryBarrier>(range.levelCount > 1 ? 2u : 1u, _ready));
+                    vk::ArrayProxy<const vk::ImageMemoryBarrier>(RANGE.levelCount > 1 ? 2u : 1u, _ready));
             }
         };
 
@@ -590,12 +590,12 @@ namespace FlintEngine
 
             explicit LightBindings(vk::Device device)
             {
-                constexpr auto _uniform = vk::DescriptorType::eUniformBuffer;
-                vk::DescriptorSetLayoutBinding _bindings[]{ { 0, _uniform, 1,
-                                                              vertex | fragment | vk::ShaderStageFlagBits::eCompute },
-                                                            { 1, textureBinding, 1, fragment } };
+                constexpr auto UNIFORM_TYPE = vk::DescriptorType::eUniformBuffer;
+                vk::DescriptorSetLayoutBinding _bindings[]{ { 0, UNIFORM_TYPE, 1,
+                                                              VERTEX | FRAGMENT | vk::ShaderStageFlagBits::eCompute },
+                                                            { 1, TEXTURE_BINDING, 1, FRAGMENT } };
                 layout = device.createDescriptorSetLayoutUnique({ {}, 2, _bindings });
-                vk::DescriptorPoolSize _sizes[]{ { _uniform, 1 }, { textureBinding, 1 } };
+                vk::DescriptorPoolSize _sizes[]{ { UNIFORM_TYPE, 1 }, { TEXTURE_BINDING, 1 } };
                 pool = device.createDescriptorPoolUnique({ {}, 1, 2, _sizes });
                 set = device.allocateDescriptorSets({ *pool, 1, &*layout }).front();
             }
@@ -603,7 +603,7 @@ namespace FlintEngine
             void Update(vk::PhysicalDevice gpu, vk::Device device, vk::Format format, vk::Sampler sampler,
                         const LightData& data)
             {
-                buffer.Upload(gpu, device, FlintStd::span<const LightData>(&data, 1),
+                buffer.Upload(gpu, device, Span<const LightData>(&data, 1),
                                 vk::BufferUsageFlagBits::eUniformBuffer);
                 // NOTE: Disabled shadows still require a valid sampler binding.
                 const ui4 _size = FlintStd::max(1u, data.resolution);
@@ -615,14 +615,14 @@ namespace FlintEngine
                 const vk::Extent2D _extent(_size, _size);
                 shadow = FlintStd::make_unique<Image2D>(
                     gpu, device, _extent, format,
-                    vk::ImageUsageFlagBits::eDepthStencilAttachment | vk::ImageUsageFlagBits::eSampled, depthRange);
+                    vk::ImageUsageFlagBits::eDepthStencilAttachment | vk::ImageUsageFlagBits::eSampled, DEPTH_RANGE);
                 extent = _extent;
                 pendingFallback = !data.resolution;
                 vk::DescriptorBufferInfo _info(*buffer.buffer, 0, sizeof(LightData));
-                vk::DescriptorImageInfo _image(sampler, *shadow->view, sampled);
+                vk::DescriptorImageInfo _image(sampler, *shadow->view, SAMPLED);
                 const vk::WriteDescriptorSet _writes[]{ { set, 0, 0, 1, vk::DescriptorType::eUniformBuffer, nullptr,
                                                           &_info },
-                                                        { set, 1, 0, 1, textureBinding, &_image } };
+                                                        { set, 1, 0, 1, TEXTURE_BINDING, &_image } };
                 device.updateDescriptorSets(_writes, {});
             }
         };
@@ -656,15 +656,15 @@ namespace FlintEngine
                 _sampler.minFilter = _sampler.magFilter = vk::Filter::eLinear;
                 linear = device.createSamplerUnique(_sampler);
 
-                vk::DescriptorSetLayoutBinding _bindings[]{ { 0, textureBinding, 1, fragment },
-                                                            { 1, textureBinding, 1, fragment },
-                                                            { 2, textureBinding, 1, fragment } };
+                vk::DescriptorSetLayoutBinding _bindings[]{ { 0, TEXTURE_BINDING, 1, FRAGMENT },
+                                                            { 1, TEXTURE_BINDING, 1, FRAGMENT },
+                                                            { 2, TEXTURE_BINDING, 1, FRAGMENT } };
                 setLayout = device.createDescriptorSetLayoutUnique({ {}, inputs, _bindings });
-                vk::DescriptorPoolSize _size(textureBinding, inputs);
+                vk::DescriptorPoolSize _size(TEXTURE_BINDING, inputs);
                 pool = device.createDescriptorPoolUnique({ {}, 1, 1, &_size });
                 set = device.allocateDescriptorSets({ *pool, 1, &*setLayout }).front();
 
-                vk::PushConstantRange _settings(fragment, 0, sizeof(Parameters));
+                vk::PushConstantRange _settings(FRAGMENT, 0, sizeof(Parameters));
                 const vk::DescriptorSetLayout _layouts[]{ *setLayout, lights };
                 layout =
                     device.createPipelineLayoutUnique({ {}, lights ? 2u : 1u, _layouts, lights ? 0u : 1u, &_settings });
@@ -673,8 +673,8 @@ namespace FlintEngine
             void SetSource(vk::Device device, vk::ImageView view, ScaleFilter filter, ui4 binding = 0)
             {
                 const auto _sampler = filter == ScaleFilter::Linear ? *linear : *nearest;
-                vk::DescriptorImageInfo _image(_sampler, view, sampled);
-                vk::WriteDescriptorSet _write(set, binding, 0, 1, textureBinding, &_image);
+                vk::DescriptorImageInfo _image(_sampler, view, SAMPLED);
+                vk::WriteDescriptorSet _write(set, binding, 0, 1, TEXTURE_BINDING, &_image);
                 device.updateDescriptorSets(_write, {});
             }
 
@@ -690,7 +690,7 @@ namespace FlintEngine
                                           ui4(encode) };
                 cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *pipeline);
                 cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *layout, 0, set, {});
-                cmd.pushConstants(*layout, fragment, 0, sizeof(_params), &_params);
+                cmd.pushConstants(*layout, FRAGMENT, 0, sizeof(_params), &_params);
                 cmd.draw(3, 1, 0, 0);
             }
         };
@@ -709,9 +709,9 @@ namespace FlintEngine
         explicit VulkanDevice(HWND hwnd)
             : window(hwnd)
         {
-            static_assert(EngineVersion.Major() < 128 && EngineVersion.Minor() < 1024 && EngineVersion.Patch() < 4096);
-            constexpr ui4 _version = VK_MAKE_API_VERSION(0, EngineVersion.Major(), EngineVersion.Minor(), EngineVersion.Patch());
-            vk::ApplicationInfo _app("FlintEngine", _version, "FlintEngine", _version, VK_API_VERSION_1_3);
+            static_assert(ENGINE_VERSION.Major() < 128 && ENGINE_VERSION.Minor() < 1024 && ENGINE_VERSION.Patch() < 4096);
+            constexpr ui4 API_VERSION_VALUE = VK_MAKE_API_VERSION(0, ENGINE_VERSION.Major(), ENGINE_VERSION.Minor(), ENGINE_VERSION.Patch());
+            vk::ApplicationInfo _app("FlintEngine", API_VERSION_VALUE, "FlintEngine", API_VERSION_VALUE, VK_API_VERSION_1_3);
             const char* _extensions[] = { VK_KHR_SURFACE_EXTENSION_NAME, VK_KHR_WIN32_SURFACE_EXTENSION_NAME };
             instance = vk::createInstanceUnique({ {}, &_app, 0, nullptr, 2, _extensions });
             surface = instance->createWin32SurfaceKHRUnique({ {}, GetModuleHandle(nullptr), window });
@@ -733,8 +733,8 @@ namespace FlintEngine
                 auto _families = candidate.getQueueFamilyProperties();
                 for (ui4 i = 0; i < _families.size(); ++i)
                 {
-                    constexpr auto _required = vk::QueueFlagBits::eGraphics | vk::QueueFlagBits::eCompute;
-                    if ((_families[i].queueFlags & _required) != _required ||
+                    constexpr auto REQUIRED_FLAGS = vk::QueueFlagBits::eGraphics | vk::QueueFlagBits::eCompute;
+                    if ((_families[i].queueFlags & REQUIRED_FLAGS) != REQUIRED_FLAGS ||
                         !candidate.getSurfaceSupportKHR(i, *surface))
                     {
                         continue;
@@ -923,7 +923,7 @@ namespace FlintEngine
             commands.pool = device->createCommandPoolUnique({ {}, family });
             commands.cmd =
                 device->allocateCommandBuffers({ *commands.pool, vk::CommandBufferLevel::ePrimary, 1 }).front();
-            vk::PushConstantRange _constants(vertex, 0, sizeof(Point2D));
+            vk::PushConstantRange _constants(VERTEX, 0, sizeof(Point2D));
             layout = device->createPipelineLayoutUnique({ {}, 0, nullptr, 1, &_constants });
             maskLayout = device->createPipelineLayoutUnique({ {}, 1, &*bindings.layout, 1, &_constants });
             acquired = device->createSemaphoreUnique({});
@@ -942,23 +942,23 @@ namespace FlintEngine
         void QuerySampleCounts(const vk::PhysicalDeviceLimits& limits)
         {
             using Feature = vk::FormatFeatureFlagBits;
-            constexpr auto _hdr = Feature::eColorAttachment | Feature::eColorAttachmentBlend | Feature::eSampledImage |
+            constexpr auto HDR = Feature::eColorAttachment | Feature::eColorAttachmentBlend | Feature::eSampledImage |
                                   Feature::eSampledImageFilterLinear;
-            if ((gpu.getFormatProperties(sceneFormat).optimalTilingFeatures & _hdr) != _hdr)
+            if ((gpu.getFormatProperties(SCENE_FORMAT).optimalTilingFeatures & HDR) != HDR)
             {
                 throw FlintStd::runtime_error("RGBA16F scene rendering requires blending and linear filtering");
             }
 
             const auto _color =
-                gpu.getImageFormatProperties(sceneFormat, vk::ImageType::e2D, vk::ImageTiling::eOptimal,
+                gpu.getImageFormatProperties(SCENE_FORMAT, vk::ImageType::e2D, vk::ImageTiling::eOptimal,
                                                vk::ImageUsageFlagBits::eColorAttachment, {});
             auto _supported = _color.sampleCounts & limits.framebufferColorSampleCounts;
 
             for (auto format : { vk::Format::eD32Sfloat, vk::Format::eD16Unorm })
             {
-                const auto _required =
+                constexpr auto REQUIRED_FLAGS =
                     vk::FormatFeatureFlagBits::eDepthStencilAttachment | vk::FormatFeatureFlagBits::eSampledImage;
-                if ((gpu.getFormatProperties(format).optimalTilingFeatures & _required) == _required)
+                if ((gpu.getFormatProperties(format).optimalTilingFeatures & REQUIRED_FLAGS) == REQUIRED_FLAGS)
                 {
                     depthFormat = format;
                     const auto _depth =
@@ -975,16 +975,16 @@ namespace FlintEngine
 #ifndef FLINT_FLAT_ONLY
         SurfacePipelines CreateSurfacePipelines(PipelineKind kind, vk::SampleCountFlagBits sampleCount)
         {
-            using Code = FlintStd::span<const ui4>;
+            using Code = Span<const ui4>;
             const bool _geometry = kind == PipelineKind::Geometry;
-            const Code _solid = _geometry ? Code(geometryFragment) : Code(opaqueFragment);
-            const Code _textured = _geometry ? Code(geometryTextureFragment) : Code(meshFragment);
+            const Code _solid = _geometry ? Code(GEOMETRY_FRAGMENT) : Code(OPAQUE_FRAGMENT);
+            const Code _textured = _geometry ? Code(GEOMETRY_TEXTURE_FRAGMENT) : Code(MESH_FRAGMENT);
 
             SurfacePipelines _result;
             _result.solid =
-                CreatePipeline(sceneFormat, *meshLayout, meshCode, _solid, kind, sampleCount, depthFormat);
+                CreatePipeline(SCENE_FORMAT, *meshLayout, MESH_CODE, _solid, kind, sampleCount, depthFormat);
             _result.textured =
-                CreatePipeline(sceneFormat, *meshLayout, meshCode, _textured, kind, sampleCount, depthFormat);
+                CreatePipeline(SCENE_FORMAT, *meshLayout, MESH_CODE, _textured, kind, sampleCount, depthFormat);
             return _result;
         }
 
@@ -997,7 +997,7 @@ namespace FlintEngine
                 return;
             }
             tracer = {};
-            static constexpr ui4 _resolve[] =
+            static constexpr ui4 RESOLVE[] =
 #include "resolve.frag.inc"
                 ;
             tracer.Warmup(*device, *cache, scene.kernel);
@@ -1005,13 +1005,13 @@ namespace FlintEngine
             ++display.pipelineCount;
 #endif
             tracer.resolve =
-                CreatePipeline(sceneFormat, *tracer.layout, compositeVertex, _resolve, PipelineKind::Composite);
+                CreatePipeline(SCENE_FORMAT, *tracer.layout, COMPOSITE_VERTEX, RESOLVE, PipelineKind::Composite);
         }
 #endif
         void Warmup()
         {
-            horizontal.pipeline = CreatePipeline(sceneFormat, *horizontal.layout, compositeVertex,
-                                                     bloomFragment, PipelineKind::Composite);
+            horizontal.pipeline = CreatePipeline(SCENE_FORMAT, *horizontal.layout, COMPOSITE_VERTEX,
+                                                     BLOOM_FRAGMENT, PipelineKind::Composite);
 #ifndef FLINT_FLAT_ONLY
             const bool _depth = depthFormat != vk::Format::eUndefined;
             if (_depth)
@@ -1020,15 +1020,15 @@ namespace FlintEngine
 #ifdef _DEBUG
                 ++display.pipelineCount;
 #endif
-                vk::PushConstantRange _constants(vertex, 0, sizeof(CameraConstants));
+                vk::PushConstantRange _constants(VERTEX, 0, sizeof(CameraConstants));
                 const vk::DescriptorSetLayout _layouts[]{ *bindings.layout, *lights.layout,
                                                           *instancing.layout };
                 meshLayout = device->createPipelineLayoutUnique({ {}, 3, _layouts, 1, &_constants });
-                lights.pipeline = CreatePipeline(sceneFormat, *meshLayout, shadowCode, {}, PipelineKind::Shadow,
+                lights.pipeline = CreatePipeline(SCENE_FORMAT, *meshLayout, SHADOW_CODE, {}, PipelineKind::Shadow,
                                                      vk::SampleCountFlagBits::e1, depthFormat);
                 deferred = CreateSurfacePipelines(PipelineKind::Geometry, vk::SampleCountFlagBits::e1);
                 lighting.pipeline =
-                    CreatePipeline(sceneFormat, *lighting.layout, compositeVertex, lightingFragment,
+                    CreatePipeline(SCENE_FORMAT, *lighting.layout, COMPOSITE_VERTEX, LIGHTING_FRAGMENT,
                                    PipelineKind::Composite, vk::SampleCountFlagBits::e1, depthFormat);
             }
 
@@ -1043,15 +1043,15 @@ namespace FlintEngine
                 auto& _variant = variants[FlintStd::countr_zero(count)];
                 const auto _samples = static_cast<vk::SampleCountFlagBits>(count);
                 _variant.flat =
-                    CreatePipeline(sceneFormat, *layout, vertexCode, fragmentCode, PipelineKind::Flat, _samples);
+                    CreatePipeline(SCENE_FORMAT, *layout, VERTEX_CODE, FRAGMENT_CODE, PipelineKind::Flat, _samples);
 #ifndef FLINT_FLAT_ONLY
                 if (_depth)
                 {
-                    _variant.flatWithDepth = CreatePipeline(sceneFormat, *layout, vertexCode, fragmentCode,
+                    _variant.flatWithDepth = CreatePipeline(SCENE_FORMAT, *layout, VERTEX_CODE, FRAGMENT_CODE,
                                                               PipelineKind::Flat, _samples, depthFormat);
                     _variant.forward = CreateSurfacePipelines(PipelineKind::Opaque, _samples);
                     _variant.equal = CreateSurfacePipelines(PipelineKind::ForwardEqual, _samples);
-                    _variant.depthOnly = CreatePipeline(sceneFormat, *meshLayout, meshCode, {},
+                    _variant.depthOnly = CreatePipeline(SCENE_FORMAT, *meshLayout, MESH_CODE, {},
                                                           PipelineKind::ForwardDepth, _samples, depthFormat);
                     _variant.transparent = CreateSurfacePipelines(PipelineKind::Transparent, _samples);
                 }
@@ -1073,7 +1073,7 @@ namespace FlintEngine
                                                         (samples == vk::SampleCountFlagBits::e1
                                                              ? vk::ImageUsageFlagBits::eSampled
                                                              : vk::ImageUsageFlags{}),
-                                                    depthRange, samples);
+                                                    DEPTH_RANGE, samples);
             }
 
             if (useDeferred && !gbuffer[1])
@@ -1083,13 +1083,13 @@ namespace FlintEngine
                 for (ui4 i = 0; i < 2; ++i)
                 {
                     gbuffer[i] = FlintStd::make_unique<Image2D>(
-                        gpu, *device, sceneExtent, gbufferFormat,
-                        vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eSampled, range);
-                    _images[i] = vk::DescriptorImageInfo(*lighting.nearest, *gbuffer[i]->view, sampled);
-                    _writes[i] = vk::WriteDescriptorSet(lighting.set, i, 0, 1, textureBinding, &_images[i]);
+                        gpu, *device, sceneExtent, GBUFFER_FORMAT,
+                        vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eSampled, RANGE);
+                    _images[i] = vk::DescriptorImageInfo(*lighting.nearest, *gbuffer[i]->view, SAMPLED);
+                    _writes[i] = vk::WriteDescriptorSet(lighting.set, i, 0, 1, TEXTURE_BINDING, &_images[i]);
                 }
-                _images[2] = vk::DescriptorImageInfo(*lighting.nearest, *depth->view, readOnlyDepth);
-                _writes[2] = vk::WriteDescriptorSet(lighting.set, 2, 0, 1, textureBinding, &_images[2]);
+                _images[2] = vk::DescriptorImageInfo(*lighting.nearest, *depth->view, READ_ONLY_DEPTH);
+                _writes[2] = vk::WriteDescriptorSet(lighting.set, 2, 0, 1, TEXTURE_BINDING, &_images[2]);
                 device->updateDescriptorSets(_writes, {});
             }
         }
@@ -1110,7 +1110,7 @@ namespace FlintEngine
                 auto& _barrier = _barriers[_count++];
                 _barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
                 _barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-                _barrier.subresourceRange = range;
+                _barrier.subresourceRange = RANGE;
                 switch (_id)
                 {
                 case Bright:
@@ -1127,11 +1127,11 @@ namespace FlintEngine
                     break;
                 case Shadow:
                     _barrier.image = *lights.shadow->image;
-                    _barrier.subresourceRange = depthRange;
+                    _barrier.subresourceRange = DEPTH_RANGE;
                     break;
                 case Depth:
                     _barrier.image = *depth->image;
-                    _barrier.subresourceRange = depthRange;
+                    _barrier.subresourceRange = DEPTH_RANGE;
                     break;
                 case Albedo:
                 case Normal:
@@ -1146,14 +1146,14 @@ namespace FlintEngine
                 {
                     const bool _depth = _id == Depth || _id == Shadow;
                     _src |= _depth ? Stage::eEarlyFragmentTests | Stage::eLateFragmentTests
-                                   : vk::PipelineStageFlags(output);
-                    _barrier.oldLayout = _depth ? depthLayout : attachment;
+                                   : vk::PipelineStageFlags(OUTPUT);
+                    _barrier.oldLayout = _depth ? DEPTH_LAYOUT : ATTACHMENT;
                     _barrier.srcAccessMask =
                         _depth ? Access::eDepthStencilAttachmentWrite : Access::eColorAttachmentWrite;
                     if (_id == BackBuffer)
                     {
                         _dst |= Stage::eBottomOfPipe;
-                        _barrier.newLayout = present;
+                        _barrier.newLayout = PRESENT;
                     }
                     else
                     {
@@ -1162,13 +1162,13 @@ namespace FlintEngine
                         {
                             _dst |= Stage::eComputeShader;
                         }
-                        _barrier.newLayout = sampled;
+                        _barrier.newLayout = SAMPLED;
                         _barrier.dstAccessMask = Access::eShaderRead;
                         if (_id == Depth)
                         {
                             // NOTE: Lighting samples depth and transparent surfaces test it without modifying it.
                             _dst |= Stage::eEarlyFragmentTests | Stage::eLateFragmentTests;
-                            _barrier.newLayout = readOnlyDepth;
+                            _barrier.newLayout = READ_ONLY_DEPTH;
                             _barrier.dstAccessMask |= Access::eDepthStencilAttachmentRead;
                         }
                     }
@@ -1177,15 +1177,15 @@ namespace FlintEngine
                 {
                     _src |= Stage::eTopOfPipe;
                     _dst |= Stage::eEarlyFragmentTests | Stage::eLateFragmentTests;
-                    _barrier.newLayout = depthLayout;
+                    _barrier.newLayout = DEPTH_LAYOUT;
                     _barrier.dstAccessMask = Access::eDepthStencilAttachmentRead | Access::eDepthStencilAttachmentWrite;
                 }
                 else
                 {
                     // NOTE: Match the acquire semaphore wait stage before discarding the swapchain image.
-                    _src |= _id == BackBuffer ? output : Stage::eTopOfPipe;
-                    _dst |= output;
-                    _barrier.newLayout = attachment;
+                    _src |= _id == BackBuffer ? OUTPUT : Stage::eTopOfPipe;
+                    _dst |= OUTPUT;
+                    _barrier.newLayout = ATTACHMENT;
                     _barrier.dstAccessMask = Access::eColorAttachmentWrite;
                 }
             }
@@ -1202,14 +1202,14 @@ namespace FlintEngine
             SetViewport(lights.extent);
             vk::RenderingAttachmentInfo _depth;
             _depth.imageView = *lights.shadow->view;
-            _depth.imageLayout = depthLayout;
+            _depth.imageLayout = DEPTH_LAYOUT;
             _depth.loadOp = vk::AttachmentLoadOp::eClear;
             _depth.storeOp = vk::AttachmentStoreOp::eStore;
             _depth.clearValue.depthStencil = vk::ClearDepthStencilValue(1.f, 0);
             commands.cmd.beginRendering({ {}, { { 0, 0 }, lights.extent }, 1, 0, 0, nullptr, &_depth });
         }
 
-        void PrepareGraph(FlintStd::span<const RenderGraph::DynamicGraph::Step> steps)
+        void PrepareGraph(Span<const RenderGraph::DynamicGraph::Step> steps)
         {
             // NOTE: The previous frame fence protects both descriptor updates and target replacement.
             graphSlots.resize(steps.size());
@@ -1223,8 +1223,8 @@ namespace FlintEngine
                 {
                     throw FlintStd::invalid_argument("Render target exceeds device limits");
                 }
-                const bool _compute = postShaders.at(_step.pass.shader).compute;
-                if (!_compute && !_slot.inputs)
+                const bool COMPUTE_STAGE = postShaders.at(_step.pass.shader).compute;
+                if (!COMPUTE_STAGE && !_slot.inputs)
                 {
                     _slot.inputs = FlintStd::make_unique<FullscreenPass>(*device, 3);
                 }
@@ -1235,28 +1235,28 @@ namespace FlintEngine
                     _slot.target.reset();
                 }
                 else if (!_slot.target || _slot.extent != _extent || _slot.format != _step.format ||
-                         _slot.compute != _compute)
+                         _slot.compute != COMPUTE_STAGE)
                 {
                     const auto _usage = vk::ImageUsageFlagBits::eSampled |
-                                        (_compute ? vk::ImageUsageFlagBits::eStorage : vk::ImageUsageFlagBits::eColorAttachment);
+                                        (COMPUTE_STAGE ? vk::ImageUsageFlagBits::eStorage : vk::ImageUsageFlagBits::eColorAttachment);
                     _slot.target = FlintStd::make_unique<Image2D>(gpu, *device, _extent, ColorFormat(_step.format),
-                                                               _usage, range);
+                                                               _usage, RANGE);
                     _slot.format = _step.format;
                 }
                 _slot.extent = _extent;
-                _slot.compute = _compute;
+                _slot.compute = COMPUTE_STAGE;
                 vk::ImageView _sources[3];
                 for (ui4 j = 0; j < _step.sources.size(); ++j)
                 {
                     const auto _source = _step.sources[j];
                     const auto& _image = _source ? *graphSlots[steps[_source - 1].owner].target : *scene;
                     _sources[j] = *_image.view;
-                    if (!_compute)
+                    if (!COMPUTE_STAGE)
                     {
                         _slot.inputs->SetSource(*device, _sources[j], ScaleFilter::Linear, j);
                     }
                 }
-                if (_compute)
+                if (COMPUTE_STAGE)
                 {
                     const auto& _target = graphSlots[_step.owner].target;
                     const auto& _dst = _target ? *_target : *scratch;
@@ -1265,8 +1265,8 @@ namespace FlintEngine
             }
         }
 
-        void RunPost(FlintStd::span<const PostPass> passes, const CameraConstants& camera, bool useDeferred,
-                     FlintStd::span<const RenderGraph::DynamicGraph::Step> steps)
+        void RunPost(Span<const PostPass> passes, const CameraConstants& camera, bool useDeferred,
+                     Span<const RenderGraph::DynamicGraph::Step> steps)
         {
             using Access = vk::AccessFlagBits;
             using Stage = vk::PipelineStageFlagBits;
@@ -1281,19 +1281,19 @@ namespace FlintEngine
             Parameters _params{};
             _params.deferred = ui4(useDeferred);
             FlintStd::memcpy(_params.projection, camera.projection, sizeof(_params.projection));
-            constexpr auto _readers = Stage::eFragmentShader | Stage::eComputeShader;
+            constexpr auto READERS = Stage::eFragmentShader | Stage::eComputeShader;
             const auto _draw = [&](const PostPass& pass, const FullscreenPass& input, const Image2D& dst,
                                    vk::Extent2D extent)
             {
                 SetViewport(extent);
                 vk::ImageMemoryBarrier _barrier({}, Access::eColorAttachmentWrite, vk::ImageLayout::eUndefined,
-                                                attachment, VK_QUEUE_FAMILY_IGNORED, VK_QUEUE_FAMILY_IGNORED,
-                                                *dst.image, range);
-                _cmd.pipelineBarrier(_readers, output, {}, {}, {}, _barrier);
+                                                ATTACHMENT, VK_QUEUE_FAMILY_IGNORED, VK_QUEUE_FAMILY_IGNORED,
+                                                *dst.image, RANGE);
+                _cmd.pipelineBarrier(READERS, OUTPUT, {}, {}, {}, _barrier);
 
                 vk::RenderingAttachmentInfo _target;
                 _target.imageView = *dst.view;
-                _target.imageLayout = attachment;
+                _target.imageLayout = ATTACHMENT;
                 _target.loadOp = vk::AttachmentLoadOp::eDontCare;
                 _target.storeOp = vk::AttachmentStoreOp::eStore;
                 _cmd.beginRendering({ {}, { { 0, 0 }, extent }, 1, 0, 1, &_target });
@@ -1302,15 +1302,15 @@ namespace FlintEngine
                 const vk::DescriptorSet _sets[]{ input.set, useDeferred ? lighting.set : input.set };
                 _cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *postLayout, 0, _sets, {});
                 FlintStd::memcpy(_params.user, pass.parameters, sizeof(_params.user));
-                _cmd.pushConstants(*postLayout, fragment, 0, sizeof(_params), &_params);
+                _cmd.pushConstants(*postLayout, FRAGMENT, 0, sizeof(_params), &_params);
                 _cmd.draw(3, 1, 0, 0);
                 _cmd.endRendering();
 
-                _barrier.oldLayout = attachment;
-                _barrier.newLayout = sampled;
+                _barrier.oldLayout = ATTACHMENT;
+                _barrier.newLayout = SAMPLED;
                 _barrier.srcAccessMask = Access::eColorAttachmentWrite;
                 _barrier.dstAccessMask = Access::eShaderRead;
-                _cmd.pipelineBarrier(output, _readers, {}, {}, {}, _barrier);
+                _cmd.pipelineBarrier(OUTPUT, READERS, {}, {}, {}, _barrier);
             };
 
             for (::size i = 0; i < steps.size(); ++i)
@@ -1325,15 +1325,15 @@ namespace FlintEngine
                     continue;
                 }
 
-                constexpr auto _general = vk::ImageLayout::eGeneral;
-                vk::ImageMemoryBarrier _write({}, Access::eShaderWrite, vk::ImageLayout::eUndefined, _general,
-                                              VK_QUEUE_FAMILY_IGNORED, VK_QUEUE_FAMILY_IGNORED, *_dst.image, range);
-                _cmd.pipelineBarrier(_readers, Stage::eComputeShader, {}, {}, {}, _write);
+                constexpr auto GENERAL_LAYOUT = vk::ImageLayout::eGeneral;
+                vk::ImageMemoryBarrier _write({}, Access::eShaderWrite, vk::ImageLayout::eUndefined, GENERAL_LAYOUT,
+                                              VK_QUEUE_FAMILY_IGNORED, VK_QUEUE_FAMILY_IGNORED, *_dst.image, RANGE);
+                _cmd.pipelineBarrier(READERS, Stage::eComputeShader, {}, {}, {}, _write);
                 compute.Dispatch(_cmd, *postShaders.at(_pass.shader).pipeline, _slot.bindings.set,
                                    _pass.parameters, _slot.extent);
-                vk::ImageMemoryBarrier _read(Access::eShaderWrite, Access::eShaderRead, _general, sampled,
-                                             VK_QUEUE_FAMILY_IGNORED, VK_QUEUE_FAMILY_IGNORED, *_dst.image, range);
-                _cmd.pipelineBarrier(Stage::eComputeShader, _readers, {}, {}, {}, _read);
+                vk::ImageMemoryBarrier _read(Access::eShaderWrite, Access::eShaderRead, GENERAL_LAYOUT, SAMPLED,
+                                             VK_QUEUE_FAMILY_IGNORED, VK_QUEUE_FAMILY_IGNORED, *_dst.image, RANGE);
+                _cmd.pipelineBarrier(Stage::eComputeShader, READERS, {}, {}, {}, _read);
             }
 
             ::size _index = steps.empty() ? 0 : 1;
@@ -1354,7 +1354,7 @@ namespace FlintEngine
             const auto _cmd = commands.cmd;
             vk::RenderingAttachmentInfo _target;
             _target.imageView = isHorizontal ? *bright->view : *glow->view;
-            _target.imageLayout = attachment;
+            _target.imageLayout = ATTACHMENT;
             _target.loadOp = vk::AttachmentLoadOp::eDontCare;
             _target.storeOp = vk::AttachmentStoreOp::eStore;
             _cmd.beginRendering({ {}, { { 0, 0 }, bloomExtent }, 1, 0, 1, &_target });
@@ -1365,7 +1365,7 @@ namespace FlintEngine
             const auto _set = isHorizontal ? horizontal.set : vertical.set;
             _cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, *horizontal.pipeline);
             _cmd.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *horizontal.layout, 0, _set, {});
-            _cmd.pushConstants(*horizontal.layout, fragment, 0, sizeof(_params), _params);
+            _cmd.pushConstants(*horizontal.layout, FRAGMENT, 0, sizeof(_params), _params);
             _cmd.draw(3, 1, 0, 0);
         }
 
@@ -1374,12 +1374,12 @@ namespace FlintEngine
             const auto _cmd = commands.cmd;
             vk::RenderingAttachmentInfo _target;
             _target.imageView = *scene->view;
-            _target.imageLayout = attachment;
+            _target.imageLayout = ATTACHMENT;
             _target.loadOp = vk::AttachmentLoadOp::eDontCare;
             _target.storeOp = vk::AttachmentStoreOp::eStore;
             vk::RenderingAttachmentInfo _depth;
             _depth.imageView = *depth->view;
-            _depth.imageLayout = readOnlyDepth;
+            _depth.imageLayout = READ_ONLY_DEPTH;
             _depth.loadOp = vk::AttachmentLoadOp::eLoad;
             _depth.storeOp = vk::AttachmentStoreOp::eNone;
             _cmd.beginRendering({ {}, { { 0, 0 }, sceneExtent }, 1, 0, 1, &_target, &_depth });
@@ -1395,7 +1395,7 @@ namespace FlintEngine
             const auto& _color = multisample ? *multisample : *scene;
             vk::RenderingAttachmentInfo _target;
             _target.imageView = *_color.view;
-            _target.imageLayout = attachment;
+            _target.imageLayout = ATTACHMENT;
             _target.loadOp = vk::AttachmentLoadOp::eClear;
             _target.storeOp = vk::AttachmentStoreOp::eStore;
             _target.clearValue.color = vk::ClearColorValue{};
@@ -1410,7 +1410,7 @@ namespace FlintEngine
                 _target.storeOp = vk::AttachmentStoreOp::eDontCare;
                 _target.resolveMode = vk::ResolveModeFlagBits::eAverage;
                 _target.resolveImageView = *scene->view;
-                _target.resolveImageLayout = attachment;
+                _target.resolveImageLayout = ATTACHMENT;
             }
 
             if (!opaque)
@@ -1421,7 +1421,7 @@ namespace FlintEngine
 
             vk::RenderingAttachmentInfo _depth;
             _depth.imageView = *depth->view;
-            _depth.imageLayout = depthLayout;
+            _depth.imageLayout = DEPTH_LAYOUT;
             _depth.loadOp = vk::AttachmentLoadOp::eClear;
             _depth.storeOp = useDeferred ? vk::AttachmentStoreOp::eStore : vk::AttachmentStoreOp::eDontCare;
             _depth.clearValue.depthStencil = vk::ClearDepthStencilValue(1.f, 0);
@@ -1488,13 +1488,13 @@ namespace FlintEngine
         {
             auto _cmd = commands.cmd;
             _cmd.bindPipeline(vk::PipelineBindPoint::eGraphics, pipeline);
-            _cmd.pushConstants(layout, vertex, 0, sizeof(constants), &constants);
+            _cmd.pushConstants(layout, VERTEX, 0, sizeof(constants), &constants);
             _cmd.bindVertexBuffers(0, vertices, vk::DeviceSize{ 0 });
             _cmd.bindIndexBuffer(indices, offset, vk::IndexType::eUint32);
             if (indirect)
             {
-                constexpr auto _stride = sizeof(VkDrawIndexedIndirectCommand);
-                _cmd.drawIndexedIndirect(indirect, shadow ? _stride : 0, 1, _stride);
+                constexpr auto STRIDE = sizeof(VkDrawIndexedIndirectCommand);
+                _cmd.drawIndexedIndirect(indirect, shadow ? STRIDE : 0, 1, STRIDE);
             }
             else
             {
@@ -1503,7 +1503,7 @@ namespace FlintEngine
         }
 
         template <class T>
-        void DrawIndexed(vk::Pipeline pipeline, ::size pass, FlintStd::span<const T> vertices, FlintStd::span<const ui4> indices,
+        void DrawIndexed(vk::Pipeline pipeline, ::size pass, Span<const T> vertices, Span<const ui4> indices,
                          vk::PipelineLayout layout, const auto& constants)
         {
             auto& _geometry = commands.geometry[pass];
@@ -1514,8 +1514,8 @@ namespace FlintEngine
                         static_cast<ui4>(indices.size()));
         }
 
-        void Draw2D(vk::Pipeline pipeline, ::size pass, FlintStd::span<const Vertex2D> vertices,
-                    FlintStd::span<const ui4> indices)
+        void Draw2D(vk::Pipeline pipeline, ::size pass, Span<const Vertex2D> vertices,
+                    Span<const ui4> indices)
         {
             if (indices.empty())
             {
@@ -1527,7 +1527,7 @@ namespace FlintEngine
         }
 
         vk::UniquePipeline CreatePipeline(vk::Format format, vk::PipelineLayout pipelineLayout,
-                                          FlintStd::span<const ui4> vertexShader, FlintStd::span<const ui4> fragmentShader,
+                                          Span<const ui4> vertexShader, Span<const ui4> fragmentShader,
                                           PipelineKind kind,
                                           vk::SampleCountFlagBits sampleCount = vk::SampleCountFlagBits::e1,
                                           vk::Format depthAttachmentFormat = vk::Format::eUndefined)
@@ -1548,7 +1548,7 @@ namespace FlintEngine
                 _fs = device->createShaderModuleUnique({ {}, fragmentShader.size_bytes(), fragmentShader.data() });
             }
             vk::PipelineShaderStageCreateInfo _stages[] = {
-                { {}, vertex, *_vs, "main" }, { {}, vk::ShaderStageFlagBits::eFragment, _fs.get(), "main" }
+                { {}, VERTEX, *_vs, "main" }, { {}, vk::ShaderStageFlagBits::eFragment, _fs.get(), "main" }
             };
 
             const auto _stride = _mesh ? sizeof(Vertex3D) : _mask ? sizeof(MaskVertex) : sizeof(Vertex2D);
@@ -1567,8 +1567,8 @@ namespace FlintEngine
             vk::PipelineInputAssemblyStateCreateInfo _assembly({}, vk::PrimitiveTopology::eTriangleList);
 
             // NOTE: Resizing a target does not change the pipeline's shader or attachment formats.
-            constexpr vk::DynamicState _states[] = { vk::DynamicState::eViewport, vk::DynamicState::eScissor };
-            vk::PipelineDynamicStateCreateInfo _dynamic({}, 2, _states);
+            constexpr vk::DynamicState STATES[] = { vk::DynamicState::eViewport, vk::DynamicState::eScissor };
+            vk::PipelineDynamicStateCreateInfo _dynamic({}, 2, STATES);
             vk::PipelineViewportStateCreateInfo _view({}, 1, nullptr, 1, nullptr);
             vk::PipelineRasterizationStateCreateInfo _raster;
             _raster.lineWidth = 1;
@@ -1586,7 +1586,7 @@ namespace FlintEngine
             }
             const ui4 _count = _shadow ? 0u : _geometry ? 2u : 1u;
             const vk::PipelineColorBlendAttachmentState _blends[]{ _blend, _blend };
-            const vk::Format _formats[]{ _geometry ? gbufferFormat : format, _geometry ? gbufferFormat : format };
+            const vk::Format _formats[]{ _geometry ? GBUFFER_FORMAT : format, _geometry ? GBUFFER_FORMAT : format };
             vk::PipelineColorBlendStateCreateInfo _colors({}, false, {}, _count, _blends);
 
             vk::PipelineRenderingCreateInfo _rendering(0, _count, _formats);
@@ -1629,8 +1629,8 @@ namespace FlintEngine
             if (_resize)
             {
                 scene = FlintStd::make_unique<Image2D>(
-                    gpu, *device, _extent, sceneFormat,
-                    vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eSampled, range);
+                    gpu, *device, _extent, SCENE_FORMAT,
+                    vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eSampled, RANGE);
                 sceneExtent = _extent;
                 display.sceneWidth = _extent.width;
                 display.sceneHeight = _extent.height;
@@ -1650,8 +1650,8 @@ namespace FlintEngine
                 if (_count > 1)
                 {
                     multisample =
-                        FlintStd::make_unique<Image2D>(gpu, *device, _extent, sceneFormat,
-                                                  vk::ImageUsageFlagBits::eColorAttachment, range, samples);
+                        FlintStd::make_unique<Image2D>(gpu, *device, _extent, SCENE_FORMAT,
+                                                  vk::ImageUsageFlagBits::eColorAttachment, RANGE, samples);
                 }
 
                 display.samples = _count;
@@ -1670,7 +1670,7 @@ namespace FlintEngine
                 {
                     _usage |= vk::ImageUsageFlagBits::eStorage;
                 }
-                scratch = FlintStd::make_unique<Image2D>(gpu, *device, _extent, sceneFormat, _usage, range);
+                scratch = FlintStd::make_unique<Image2D>(gpu, *device, _extent, SCENE_FORMAT, _usage, RANGE);
                 for (ui4 i = 0; i < 3; ++i)
                 {
                     postInputs[0]->SetSource(*device, *scene->view, ScaleFilter::Linear, i);
@@ -1686,9 +1686,9 @@ namespace FlintEngine
                 if (_bloom)
                 {
                     bloomExtent = vk::Extent2D((_extent.width + 1) / 2, (_extent.height + 1) / 2);
-                    constexpr auto _usage = vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eSampled;
-                    bright = FlintStd::make_unique<Image2D>(gpu, *device, bloomExtent, sceneFormat, _usage, range);
-                    glow = FlintStd::make_unique<Image2D>(gpu, *device, bloomExtent, sceneFormat, _usage, range);
+                    constexpr auto USAGE = vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eSampled;
+                    bright = FlintStd::make_unique<Image2D>(gpu, *device, bloomExtent, SCENE_FORMAT, USAGE, RANGE);
+                    glow = FlintStd::make_unique<Image2D>(gpu, *device, bloomExtent, SCENE_FORMAT, USAGE, RANGE);
                     horizontal.SetSource(*device, _source, ScaleFilter::Linear);
                     vertical.SetSource(*device, *bright->view, ScaleFilter::Linear);
                 }
@@ -1775,16 +1775,16 @@ namespace FlintEngine
             for (auto image : swapchain.images)
             {
                 swapchain.views.push_back(
-                    device->createImageViewUnique({ {}, image, vk::ImageViewType::e2D, _format.format, {}, range }));
+                    device->createImageViewUnique({ {}, image, vk::ImageViewType::e2D, _format.format, {}, RANGE }));
                 swapchain.ready.push_back(device->createSemaphoreUnique({}));
             }
 
             if (_format.format != outputFormat)
             {
                 maskPipeline.reset();
-                overlay = CreatePipeline(_format.format, *layout, vertexCode, fragmentCode, PipelineKind::Flat);
-                composite.pipeline = CreatePipeline(_format.format, *composite.layout, compositeVertex,
-                                                        compositeFragment, PipelineKind::Composite);
+                overlay = CreatePipeline(_format.format, *layout, VERTEX_CODE, FRAGMENT_CODE, PipelineKind::Flat);
+                composite.pipeline = CreatePipeline(_format.format, *composite.layout, COMPOSITE_VERTEX,
+                                                        COMPOSITE_FRAGMENT, PipelineKind::Composite);
                 store.Save(*device, *cache);
                 outputFormat = _format.format;
             }
@@ -1830,7 +1830,7 @@ namespace FlintEngine
         return m_state->display;
     }
 
-    TextureHandle RenderContext::CreateTexture(ui4 width, ui4 height, FlintStd::span<const Color32> pixels)
+    TextureHandle RenderContext::CreateTexture(ui4 width, ui4 height, Span<const Color32> pixels)
     {
         const auto _limit = m_state->gpu.getProperties().limits.maxImageDimension2D;
         if (!width || !height || width > _limit || height > _limit || ui8(width) * height != pixels.size())
@@ -1858,7 +1858,7 @@ namespace FlintEngine
         m_state->textures.erase(_it);
     }
 
-    InstanceHandle RenderContext::CreateInstances(FlintStd::span<const Matrix4x4> models)
+    InstanceHandle RenderContext::CreateInstances(Span<const Matrix4x4> models)
     {
         const auto _limits = m_state->gpu.getProperties().limits;
         if (models.empty() || models.size_bytes() > _limits.maxStorageBufferRange ||
@@ -1895,7 +1895,7 @@ namespace FlintEngine
         m_state->instances.erase(_it);
     }
 
-    PostShader RenderContext::CreatePostShader(FlintStd::span<const ui4> spirv, TargetFormat format,
+    PostShader RenderContext::CreatePostShader(Span<const ui4> spirv, TargetFormat format,
                                                 PostStage stage)
     {
         if (spirv.size() < 5 || spirv.front() != 0x07230203u)
@@ -1904,18 +1904,18 @@ namespace FlintEngine
         }
         auto& _s = *m_state;
         using Feature = vk::FormatFeatureFlagBits;
-        const bool _compute = stage == PostStage::Compute;
-        if ((_compute && format != TargetFormat::RGBA16Float) || (!_compute && stage != PostStage::Fragment))
+        const bool COMPUTE_STAGE = stage == PostStage::Compute;
+        if ((COMPUTE_STAGE && format != TargetFormat::RGBA16Float) || (!COMPUTE_STAGE && stage != PostStage::Fragment))
         {
             throw FlintStd::invalid_argument("Compute passes require an RGBA16Float storage image");
         }
-        auto _required = Feature::eColorAttachment | Feature::eSampledImage | Feature::eSampledImageFilterLinear;
-        if (_compute)
+        auto REQUIRED_FLAGS = Feature::eColorAttachment | Feature::eSampledImage | Feature::eSampledImageFilterLinear;
+        if (COMPUTE_STAGE)
         {
-            _required |= Feature::eStorageImage;
+            REQUIRED_FLAGS |= Feature::eStorageImage;
         }
         const auto _format = ColorFormat(format);
-        if ((_s.gpu.getFormatProperties(_format).optimalTilingFeatures & _required) != _required)
+        if ((_s.gpu.getFormatProperties(_format).optimalTilingFeatures & REQUIRED_FLAGS) != REQUIRED_FLAGS)
         {
             throw FlintStd::invalid_argument("Unsupported render target format");
         }
@@ -1932,14 +1932,14 @@ namespace FlintEngine
         if (!_s.postLayout)
         {
             const vk::DescriptorSetLayout _layouts[]{ *_s.postInputs[0]->setLayout, *_s.lighting.setLayout };
-            const vk::PushConstantRange _range(fragment, 0, 36);
+            const vk::PushConstantRange _range(FRAGMENT, 0, 36);
             _s.postLayout = _s.device->createPipelineLayoutUnique({ {}, 2, _layouts, 1, &_range });
         }
         const auto _id = static_cast<PostShader>(_next.fetch_add(1, FlintStd::memory_order_relaxed));
-        auto _pipeline = _compute ? _s.compute.Create(*_s.device, *_s.cache, spirv)
-                                  : _s.CreatePipeline(_format, *_s.postLayout, compositeVertex, spirv,
+        auto _pipeline = COMPUTE_STAGE ? _s.compute.Create(*_s.device, *_s.cache, spirv)
+                                  : _s.CreatePipeline(_format, *_s.postLayout, COMPOSITE_VERTEX, spirv,
                                                       PipelineKind::Composite);
-        _s.postShaders.emplace(_id, State::PostPipeline{ format, _compute, FlintStd::move(_pipeline) });
+        _s.postShaders.emplace(_id, State::PostPipeline{ format, COMPUTE_STAGE, FlintStd::move(_pipeline) });
         return _id;
     }
 
@@ -1953,7 +1953,7 @@ namespace FlintEngine
         _s.postShaders.erase(shader);
     }
 
-    MeshHandle RenderContext::CreateMesh(FlintStd::span<const Vertex3D> vertices, FlintStd::span<const ui4> indices)
+    MeshHandle RenderContext::CreateMesh(Span<const Vertex3D> vertices, Span<const ui4> indices)
     {
         if (indices.empty() || indices.size() % 3 != 0 || indices.size() > UINT32_MAX)
         {
@@ -1991,17 +1991,17 @@ namespace FlintEngine
 
     bool RenderContext::Render(Color01 background, const Renderer2D& batch)
     {
-        return Render(background, FlintStd::span<const Renderer2D>(&batch, 1));
+        return Render(background, Span<const Renderer2D>(&batch, 1));
     }
 
-    bool RenderContext::Render(Color01 background, FlintStd::span<const Renderer2D> passes)
+    bool RenderContext::Render(Color01 background, Span<const Renderer2D> passes)
     {
         return Render(background, passes, CompositeEffect::Copy, {});
     }
 
-    bool RenderContext::Render(Color01 background, FlintStd::span<const Renderer2D> scene, CompositeEffect effect,
-                               FlintStd::span<const Renderer2D> overlays, const Renderer3D* opaque, const TraceScene* trace,
-                               FlintStd::span<const PostPass> post, RenderGraph::DynamicGraph* graph, const MaskBatch* masks)
+    bool RenderContext::Render(Color01 background, Span<const Renderer2D> scene, CompositeEffect effect,
+                               Span<const Renderer2D> overlays, const Renderer3D* opaque, const TraceScene* trace,
+                               Span<const PostPass> post, RenderGraph::DynamicGraph* graph, const MaskBatch* masks)
     {
 #ifdef FLINT_FLAT_ONLY
         if (opaque || trace || masks || !post.empty() || graph)
@@ -2049,7 +2049,8 @@ namespace FlintEngine
 #ifdef _DEBUG
         const ui4 _viewMode = ui4(_s.settings.debugView);
 #else
-        constexpr ui4 _viewMode = 0;
+        constexpr ui4 DEFAULT_VIEW_MODE = 0;
+        const ui4 _viewMode = DEFAULT_VIEW_MODE;
 #endif
         const bool _debug = _meshCount && _viewMode != 0;
         if (trace && (_meshCount || !trace->IsValid()))
@@ -2061,7 +2062,7 @@ namespace FlintEngine
         {
             post = {};
         }
-        FlintStd::span<const RenderGraph::DynamicGraph::Step> _steps;
+        Span<const RenderGraph::DynamicGraph::Step> _steps;
         if (graph && !_debug)
         {
             _steps = graph->Compile(_deferred);
@@ -2088,8 +2089,8 @@ namespace FlintEngine
                 throw FlintStd::invalid_argument("Expected an HDR post shader");
             }
         }
-        const bool _storage = !_steps.empty() && _s.postShaders.at(_steps.back().pass.shader).compute;
-        _s.PrepareScene(_deferred || trace, _debug, _postCount, _storage);
+        const bool STORAGE_TYPE = !_steps.empty() && _s.postShaders.at(_steps.back().pass.shader).compute;
+        _s.PrepareScene(_deferred || trace, _debug, _postCount, STORAGE_TYPE);
         _s.PrepareGraph(_steps);
 #ifndef FLINT_FLAT_ONLY
         if (trace)
@@ -2209,14 +2210,14 @@ namespace FlintEngine
             _frame.textures.push_back(_atlas);
             if (!_s.maskPipeline)
             {
-                static constexpr ui4 _maskVertex[] =
+                static constexpr ui4 MASK_VERTEX[] =
 #include "mask2d.vert.inc"
                     ;
-                static constexpr ui4 _maskFragment[] =
+                static constexpr ui4 MASK_FRAGMENT[] =
 #include "mask2d.frag.inc"
                     ;
-                _s.maskPipeline = _s.CreatePipeline(_s.outputFormat, *_s.maskLayout, _maskVertex,
-                                                       _maskFragment, PipelineKind::Mask);
+                _s.maskPipeline = _s.CreatePipeline(_s.outputFormat, *_s.maskLayout, MASK_VERTEX,
+                                                       MASK_FRAGMENT, PipelineKind::Mask);
             }
         }
 #endif
@@ -2287,9 +2288,9 @@ namespace FlintEngine
         if (_meshCount && _s.lights.pendingFallback)
         {
             // NOTE: Transition the unused 1x1 binding once, without recording a shadow pass.
-            vk::ImageMemoryBarrier _ready({}, vk::AccessFlagBits::eShaderRead, vk::ImageLayout::eUndefined, sampled,
+            vk::ImageMemoryBarrier _ready({}, vk::AccessFlagBits::eShaderRead, vk::ImageLayout::eUndefined, SAMPLED,
                                           VK_QUEUE_FAMILY_IGNORED, VK_QUEUE_FAMILY_IGNORED,
-                                          *_s.lights.shadow->image, depthRange);
+                                          *_s.lights.shadow->image, DEPTH_RANGE);
             _cmd.pipelineBarrier(vk::PipelineStageFlagBits::eTopOfPipe, vk::PipelineStageFlagBits::eFragmentShader, {},
                                  {}, {}, _ready);
         }
@@ -2339,7 +2340,7 @@ namespace FlintEngine
             }
         };
 
-        const auto& _basePlan = trace ? RenderGraph::tracePlans[_s.glow != nullptr]
+        const auto& _basePlan = trace ? RenderGraph::TRACE_PLANS[_s.glow != nullptr]
                                   : RenderGraph::Select(_meshCount != 0, _deferred, _s.multisample != nullptr,
                                                         _shadowSize != 0, _s.glow != nullptr);
         const auto _plan = _postCount ? RenderGraph::WithPost(_basePlan) : _basePlan;
@@ -2416,7 +2417,7 @@ namespace FlintEngine
             {
                 _s.SetViewport(_swap.extent);
                 vk::RenderingAttachmentInfo _target;
-                _target.imageLayout = attachment;
+                _target.imageLayout = ATTACHMENT;
                 _target.storeOp = vk::AttachmentStoreOp::eStore;
                 _target.imageView = *_swap.views[_swap.index];
                 _target.loadOp = vk::AttachmentLoadOp::eDontCare;
@@ -2484,7 +2485,7 @@ namespace FlintEngine
         _cmd.end();
 
         // NOTE: Reuse a presentation semaphore only after reacquiring its image.
-        vk::PipelineStageFlags _wait = output;
+        vk::PipelineStageFlags _wait = OUTPUT;
         auto _signal = *_swap.ready[_swap.index];
         _s.device->resetFences(*_s.finished);
         _s.queue.submit(vk::SubmitInfo(1, &*_s.acquired, &_wait, 1, &_cmd, 1, &_signal), *_s.finished);

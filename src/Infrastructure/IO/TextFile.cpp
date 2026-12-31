@@ -3,7 +3,7 @@
 #include "Domain/Std/Text.h"
 
 #include "TextFile.h"
-#include "Runtime/WorldDocument.h"
+#include "Application/Scene/WorldDocument.h"
 #include <fstream>
 #include <iterator>
 #include <stdexcept>
@@ -71,6 +71,6 @@ namespace FlintEngine::IO
             throw FlintStd::runtime_error("Cannot open text file");
         }
         _file.exceptions(FlintStd::ios::badbit);
-        return UTF8Text(FlintStd::string(FlintStd::istreambuf_iterator<char>{ _file }, {}));
+        return UTF8Text(UTF8String(FlintStd::istreambuf_iterator<char>{ _file }, {}));
     }
 }

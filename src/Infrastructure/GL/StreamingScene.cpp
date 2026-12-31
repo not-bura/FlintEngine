@@ -24,20 +24,20 @@ namespace FlintEngine
 {
     namespace
     {
-        constexpr ui4 missing = ~ui4{ 0 };
+        constexpr ui4 MISSING = ~ui4{ 0 };
         using Page = FlintStd::variant<GeometryPage, FlintEngine::List<Color32>>;
 
         struct Slot
         {
-            ui4 level = missing;
-            ui4 wanted = missing;
-            ui4 failed = missing;
+            ui4 level = MISSING;
+            ui4 wanted = MISSING;
+            ui4 failed = MISSING;
             ui8 bytes = 0;
             ui8 lastUse = 0;
             MeshHandle mesh = MeshHandle::Invalid;
             TextureHandle texture = TextureHandle::None;
             bool busy = false;
-            ui4 residentIndex = missing;
+            ui4 residentIndex = MISSING;
         };
 
         struct Request
@@ -60,8 +60,8 @@ namespace FlintEngine
             float radius;
             ui4 first;
             ui4 end;
-            ui4 left = missing;
-            ui4 right = missing;
+            ui4 left = MISSING;
+            ui4 right = MISSING;
         };
 
         struct Visible
@@ -129,7 +129,7 @@ namespace FlintEngine
             , mipmaps(context.GetDisplayInfo().mipmaps)
             , slots(FlintEngine::List<Slot>::WithSize(source.clusters.size() * 2))
         {
-            if (source.clusters.size() > missing / 2)
+            if (source.clusters.size() > MISSING / 2)
             {
                 throw FlintStd::invalid_argument("Too many streaming clusters");
             }
@@ -241,17 +241,17 @@ namespace FlintEngine
                 slot.texture = TextureHandle::None;
             }
 
-            if (slot.residentIndex != missing)
+            if (slot.residentIndex != MISSING)
             {
                 residents[slot.residentIndex] = residents.back();
                 slots[residents.back()].residentIndex = slot.residentIndex;
                 residents.pop_back();
-                slot.residentIndex = missing;
+                slot.residentIndex = MISSING;
             }
 
             stats.residentBytes -= slot.bytes;
             slot.bytes = 0;
-            slot.level = missing;
+            slot.level = MISSING;
         }
 
         ~State()
@@ -268,8 +268,8 @@ namespace FlintEngine
         {
             for (const auto& item : visible)
             {
-                slots[item.id * 2].wanted = missing;
-                slots[item.id * 2 + 1].wanted = missing;
+                slots[item.id * 2].wanted = MISSING;
+                slots[item.id * 2 + 1].wanted = MISSING;
             }
             visible.clear();
             stats.tested = 0;
@@ -300,7 +300,7 @@ namespace FlintEngine
                     return;
                 }
 
-                if (_node.left != missing)
+                if (_node.left != MISSING)
                 {
                     visit(visit, _node.left);
                     visit(visit, _node.right);
@@ -375,7 +375,7 @@ namespace FlintEngine
                         }
 
                         // NOTE: Use a lower threshold when retaining a finer resident page.
-                        const float _bias = _slot.level != missing && _slot.level >= level ? 0.85f : 1.f;
+                        const float _bias = _slot.level != MISSING && _slot.level >= level ? 0.85f : 1.f;
                         if (level && !needsDetail(levels[level - 1], _bias))
                         {
                             return;
@@ -408,7 +408,7 @@ namespace FlintEngine
                 const auto _enqueue = [&](ui4 slotIndex, const auto& levels)
                 {
                     const auto& _slot = slots[slotIndex];
-                    if (_slot.wanted != missing && _slot.wanted != _slot.level)
+                    if (_slot.wanted != MISSING && _slot.wanted != _slot.level)
                     {
                         const auto& _level = levels[_slot.wanted];
                         requests.push_back({ slotIndex, _slot.wanted, ResidentBytes(_level), Bytes(_level) });
@@ -576,7 +576,7 @@ namespace FlintEngine
                 auto _matrix = view;
                 _matrix.SetTranslation(item.position.X, item.position.Y, item.position.Z);
 
-                const bool _proxy = _geometry.level == missing;
+                const bool _proxy = _geometry.level == MISSING;
                 if (_proxy)
                 {
                     ++stats.proxies;
