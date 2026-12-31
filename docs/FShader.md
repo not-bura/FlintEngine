@@ -1,12 +1,18 @@
 # FShader
 
-FShader は頂点とフラグメントの入出力をまとめて宣言する中間形式です。Windows の Vulkan・Direct3D 11・OpenGL 4.5、Android の OpenGL ES 3.0、macOS の Metal が [flat.fshader](../shader/flat.fshader) と [mesh.fshader](../shader/mesh.fshader) を共有します。頂点やマテリアルのデータを渡す処理は各描画バックエンドが担当します。ポストエフェクトとコンピュートは従来の GLSL を使います。
+FShader は頂点とフラグメントの入出力をまとめて宣言する中間形式です。<br>
+Windows の Vulkan・Direct3D 11・OpenGL 4.5、Android の OpenGL ES 3.0、macOS の Metal が [flat.fshader](../shader/flat.fshader) と<br>
+[mesh.fshader](../shader/mesh.fshader) を共有します。頂点やマテリアルのデータを渡す処理は各描画バックエンドが担当します。<br>
+ポストエフェクトとコンピュートは従来の GLSL を使います。
 
 ## Player ビルドで使う
 
-Editor の File → Build... で Platform と Graphics API を選択し、Build を押します。変換コマンドの手動実行は不要です。Windows は既定で Vulkan、Android は OpenGL ES 3.0 固定です。Editor 自体の描画は Vulkan のままです。
+Editor の File → Build... で Platform と Graphics API を選択し、Build を押します。<br>
+変換コマンドの手動実行は不要です。Windows は既定で Vulkan、Android は OpenGL ES 3.0 固定です。<br>
+Editor 自体の描画は Vulkan のままです。
 
-プロジェクト専用のシェーダーを使う場合は、開いている .flint の隣に `Shaders` ディレクトリを作り、変更したいファイルだけをエンジンの `shader` からコピーします。
+プロジェクト専用のシェーダーを使う場合は、開いている .flint の隣に `Shaders` ディレクトリを作り、<br>
+変更したいファイルだけをエンジンの `shader` からコピーします。
 
 ```text
 MyGame/
@@ -17,7 +23,10 @@ MyGame/
         mesh.fshader
 ```
 
-例えば、コピーした `flat.fshader` の `@fragment` で `pixel = tint;` を `pixel = vec4(tint.bgr, tint.a);` に変更してビルドすると、2D 図形の赤と青が入れ替わります。ファイルを外すと次回のビルドで標準定義に戻ります。属性の位置、型、パラメーター名は各描画処理の契約に合わせてください。任意のファイル名をマテリアルに割り当てる機能はありません。
+例えば、コピーした `flat.fshader` の `@fragment` で `pixel = tint;` を `pixel = vec4(tint.bgr, tint.a);` に<br>
+変更してビルドすると、2D 図形の赤と青が入れ替わります。ファイルを外すと次回のビルドで標準定義に戻ります。<br>
+属性の位置、型、パラメーター名は各描画処理の契約に合わせてください。<br>
+任意のファイル名をマテリアルに割り当てる機能はありません。
 
 | Player | ビルド時 | 起動時 |
 | --- | --- | --- |
@@ -34,7 +43,8 @@ Windows でのコマンド例です。
 ./Setup.ps1 -Build -App Player -PlayerProfile Scene -GraphicsAPI OpenGL -Configuration Release
 ```
 
-macOS は Mac 上で CMake、Xcode の Metal ツール、glslc と spirv-cross を用意します。後者の 2 つは PATH または VULKAN_SDK/bin から検索します。macOS では Player がビルド対象です。
+macOS は Mac 上で CMake、Xcode の Metal ツール、glslc と spirv-cross を用意します。<br>
+後者の 2 つは PATH または VULKAN_SDK/bin から検索します。macOS では Player がビルド対象です。
 
 ```sh
 cmake -S . -B out/build/macos -DCMAKE_BUILD_TYPE=Release -DFLINT_PLAYER_SCENE="$PWD/projects/Mixed/Mixed.flint"
@@ -42,7 +52,10 @@ cmake --build out/build/macos --target Player
 open out/build/macos/Player.app
 ```
 
-Direct3D、OpenGL、Metal の Player では `FLINT_PLAYER` を定義します。2D はスクリーン座標、3D はカメラ座標で頂点と色を渡します。メッシュには簡易の方向光を使います。Vulkan の PBR、トゥーン、ポストエフェクト、パストレーシングやデスクトップ操作系の全機能は提供していません。Android は `GL_ES` を使った別の入力形式です。
+Direct3D、OpenGL、Metal の Player では `FLINT_PLAYER` を定義します。<br>
+2D はスクリーン座標、3D はカメラ座標で頂点と色を渡します。メッシュには簡易の方向光を使います。<br>
+Vulkan の PBR、トゥーン、ポストエフェクト、パストレーシングや<br>
+デスクトップ操作系の全機能は提供していません。Android は `GL_ES` を使った別の入力形式です。
 
 ## 最小例
 
@@ -67,7 +80,8 @@ void main()
 }
 ```
 
-先頭にバージョンを置き、1 行ごとに宣言します。宣言にはセミコロンを付けません。ステージ内は GLSL で記述します。バージョンと精度指定はコンパイラが生成します。
+先頭にバージョンを置き、1 行ごとに宣言します。宣言にはセミコロンを付けません。<br>
+ステージ内は GLSL で記述します。バージョンと精度指定はコンパイラが生成します。
 
 | 宣言 | 用途 |
 | --- | --- |
@@ -76,17 +90,22 @@ void main()
 | `output 0 vec4 pixel` | フラグメントの色出力です。 |
 | `param vec2 scale` | Vulkan のプッシュ定数または ES の uniform です。CPU 側のレイアウトや設定処理も合わせて変更してください。 |
 
-型は float、vec2〜vec4、mat2〜mat4 を扱います。param には int と bool も指定できます。利用できる位置や型の組み合わせは出力先の GLSL と GPU の制約に従います。プラットフォーム固有のコードには `#ifdef GL_ES` を使います。Vulkan では varying の位置を明示し、ES では名前で接続します。
+型は float、vec2〜vec4、mat2〜mat4 を扱います。param には int と bool も指定できます。<br>
+利用できる位置や型の組み合わせは出力先の GLSL と GPU の制約に従います。<br>
+プラットフォーム固有のコードには `#ifdef GL_ES` を使います。<br>
+Vulkan では varying の位置を明示し、ES では名前で接続します。
 
 ## DirectX・OpenGL・Metal への出力
 
-Windows で `./Setup.ps1 -Target Windows` を実行すると、固定バージョンの Vulkan SDK から glslc と SPIRV-Cross が展開されます。導入済みの旧構成にも SPIRV-Cross が追加されます。
+Windows で `./Setup.ps1 -Target Windows` を実行すると、固定バージョンの Vulkan SDK から<br>
+glslc と SPIRV-Cross が展開されます。導入済みの旧構成にも SPIRV-Cross が追加されます。
 
 ```powershell
 cmake --build out/build/windows-x64/obj --config Debug --target FlintShaderExport
 ```
 
-上記のターゲットは flat と mesh を `out/build/windows-x64/shaders/Debug/<対象>/` に一括出力します。任意のファイルを変換する場合は次のように指定します。
+上記のターゲットは flat と mesh を `out/build/windows-x64/shaders/Debug/<対象>/` に一括出力します。<br>
+任意のファイルを変換する場合は次のように指定します。
 
 ```powershell
 $tool = './out/build/windows-x64/obj/Debug/fshader.exe'
@@ -101,16 +120,25 @@ $tool = './out/build/windows-x64/obj/Debug/fshader.exe'
 | opengl / glsl | GLSL 4.50 Core の .vert.glsl と .frag.glsl | main |
 | metal / msl | Metal Shading Language 2.1 の .vert.metal と .frag.metal | flint_mesh_vert と flint_mesh_frag など |
 
-変換には Vulkan 向けのステージを使い、glslc で SPIR-V を生成してから SPIRV-Cross に渡します。中間ファイルは出力先の `.fshader/` に残ります。対象別の処理が必要な場合は `FLINT_DIRECTX`、`FLINT_OPENGL`、`FLINT_METAL` を使って分岐できます。デスクトップ OpenGL では `GL_ES` は定義されません。
+変換には Vulkan 向けのステージを使い、glslc で SPIR-V を生成してから SPIRV-Cross に渡します。<br>
+中間ファイルは出力先の `.fshader/` に残ります。対象別の処理が必要な場合は `FLINT_DIRECTX`、<br>
+`FLINT_OPENGL`、`FLINT_METAL` を使って分岐できます。デスクトップ OpenGL では `GL_ES` は定義されません。
 
-- 頂点のクリップ座標は Vulkan の正のビューポート高さを前提に Y を反転し、OpenGL では深度を −W〜W に変換します。呼び出し側で同じ補正を重ねないでください。
-- OpenGL ではプッシュ定数を std140 の uniform ブロックとして出力します。ブロック名とバインディングを描画側で対応付けてください。Vulkan の descriptor set は OpenGL にはないため、リソース番号が重なる場合は再割り当てが必要です。
-- Metal の関数名にはファイル名の拡張子を除いた部分を使い、英数字以外をアンダースコアに置換します。複数のシェーダーをまとめる場合は変換後の名前が重複しないようにしてください。
-- 一括出力は単体のシェーダーソースです。Player の頂点形式で出力するには単体コマンドの末尾に `--player` を追加します。
+- 頂点のクリップ座標は Vulkan の正のビューポート高さを前提に Y を反転し、<br>
+  OpenGL では深度を −W〜W に変換します。呼び出し側で同じ補正を重ねないでください。
+- OpenGL ではプッシュ定数を std140 の uniform ブロックとして出力します。<br>
+  ブロック名とバインディングを描画側で対応付けてください。<br>
+  Vulkan の descriptor set は OpenGL にはないため、リソース番号が重なる場合は再割り当てが必要です。
+- Metal の関数名にはファイル名の拡張子を除いた部分を使い、英数字以外をアンダースコアに置換します。<br>
+  複数のシェーダーをまとめる場合は変換後の名前が重複しないようにしてください。
+- 一括出力は単体のシェーダーソースです。<br>
+  Player の頂点形式で出力するには単体コマンドの末尾に `--player` を追加します。
 
 ## ビルド
 
-通常は Editor または Player のビルド時に自動変換されます。Android の初回ビルドでは Setup.ps1 が Windows 用の fshader.exe もビルドします。出力だけを確認する場合はリポジトリ直下で次のコマンドを実行できます。
+通常は Editor または Player のビルド時に自動変換されます。<br>
+Android の初回ビルドでは Setup.ps1 が Windows 用の fshader.exe もビルドします。<br>
+出力だけを確認する場合はリポジトリ直下で次のコマンドを実行できます。
 
 ```powershell
 cmake --build out/build/windows-x64/obj --config Debug --target fshader
@@ -119,4 +147,7 @@ $tool = './out/build/windows-x64/obj/Debug/fshader.exe'
 & $tool gles shader/mesh.fshader out/build/inspect/gles
 ```
 
-vulkan と gles の変換結果は .vert と .frag です。ES では C++ 埋め込み用の .inc も出力します。宣言やステージ構成の誤りは fshader が報告します。ステージ内の GLSL は Windows では glslc が、Android では起動時に GLES ドライバーが検査します。新規ファイルを描画に使う場合は、各 CMake の入力一覧と描画側のプログラム登録が必要です。
+vulkan と gles の変換結果は .vert と .frag です。ES では C++ 埋め込み用の .inc も出力します。<br>
+宣言やステージ構成の誤りは fshader が報告します。<br>
+ステージ内の GLSL は Windows では glslc が、Android では起動時に GLES ドライバーが検査します。<br>
+新規ファイルを描画に使う場合は、各 CMake の入力一覧と描画側のプログラム登録が必要です。
