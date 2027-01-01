@@ -53,7 +53,7 @@ In Project の一覧に Easing が表示されます。
 Packages/Cache に実体を保存します。別の PC にプロジェクトを渡すときは Packages ごと含めてください。<br>
 古い形式の Packages/Registry も読み取ります。
 
-Windows 2D のスクリプト有効ビルドでは Game.fscript、Packages 直下の .fscript、<br>
+Windows 2D のスクリプト有効ビルドでは Main.fscript、Packages 直下の .fscript、<br>
 解決済みパッケージの Runtime 以下の .fscript を結合します。<br>
 同じ名前の関数を複数定義しないでください。信頼できるコードのみを導入してください。<br>
 Unity の C# パッケージ実行、Asset Store、オンライン UPM レジストリとの同期には対応していません。

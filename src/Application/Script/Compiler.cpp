@@ -120,10 +120,10 @@ namespace FlintEngine::Script
             Check(m_next < 256);
             return { static_cast<ui1>(m_next++), type };
         }
-        Value Emit(Op op, Text type, ui1 a = 0, ui1 b = 0, ui4 data = 0)
+        Value Emit(Operator code, Text type, ui1 a = 0, ui1 b = 0, ui4 data = 0)
         {
             auto _dst = Allocate(type);
-            (op == Op::Literal ? m_constants : m_body).push_back({ op, _dst.reg, a, b, data });
+            (code == Operator::Literal ? m_constants : m_body).push_back({ code, _dst.reg, a, b, data });
             return _dst;
         }
         bool IsScalar(Text type) const
@@ -236,7 +236,7 @@ namespace FlintEngine::Script
         Value ReadField(const SceneField& field)
         {
             Check(field.input >= 0);
-            return Emit(Op::LoadInput, field.type, 0, 0, static_cast<ui4>(field.input));
+            return Emit(Operator::LoadInput, field.type, 0, 0, static_cast<ui4>(field.input));
         }
         Value Variable(Text name)
         {
@@ -261,7 +261,7 @@ namespace FlintEngine::Script
                 {
                     const auto _code = _keyCode();
                     Need(")");
-                    return Emit(Op::LoadKey, "bool", 0, 0, _code);
+                    return Emit(Operator::LoadKey, "bool", 0, 0, _code);
                 }
                 ui4 _positive{}, _negative{};
                 if (Take("\"Horizontal\""))
@@ -281,16 +281,16 @@ namespace FlintEngine::Script
                     _negative = _keyCode();
                 }
                 Need(")");
-                const auto _a = Emit(Op::LoadKey, "float", 0, 0, _positive);
-                const auto _b = Emit(Op::LoadKey, "float", 0, 0, _negative);
-                return Emit(Op::Sub, "float", _a.reg, _b.reg);
+                const auto _a = Emit(Operator::LoadKey, "float", 0, 0, _positive);
+                const auto _b = Emit(Operator::LoadKey, "float", 0, 0, _negative);
+                return Emit(Operator::Sub, "float", _a.reg, _b.reg);
             }
             if (_key.size() > name.size())
             {
                 const auto _value = Constant(name, Text(_key).substr(name.size() + 1));
                 if (_value >= 0)
                 {
-                    return Emit(Op::Literal, name, 0, 0, FlintStd::bit_cast<ui4>(static_cast<sf4>(_value)));
+                    return Emit(Operator::Literal, name, 0, 0, FlintStd::bit_cast<ui4>(static_cast<sf4>(_value)));
                 }
             }
             Check(m_vars.contains(_key));
@@ -311,9 +311,9 @@ namespace FlintEngine::Script
             {
                 Check(field.type == "float");
                 const auto _old = ReadField(field);
-                _value = Emit(_add ? Op::Add : Op::Sub, "float", _old.reg, _value.reg);
+                _value = Emit(_add ? Operator::Add : Operator::Sub, "float", _old.reg, _value.reg);
             }
-            m_body.push_back({ Op::StoreOutput, 0, _value.reg, 0, static_cast<ui4>(field.output) });
+            m_body.push_back({ Operator::StoreOutput, 0, _value.reg, 0, static_cast<ui4>(field.output) });
             Need(";");
         }
         Value Atom(int depth)
@@ -328,15 +328,15 @@ namespace FlintEngine::Script
             {
                 auto _x = Expr(depth + 1, 4);
                 Check(_x.type == "float");
-                return Emit(Op::Neg, "float", _x.reg);
+                return Emit(Operator::Neg, "float", _x.reg);
             }
             if (Take("true"))
             {
-                return Emit(Op::Literal, "bool", 0, 0, FlintStd::bit_cast<ui4>(1.f));
+                return Emit(Operator::Literal, "bool", 0, 0, FlintStd::bit_cast<ui4>(1.f));
             }
             if (Take("false"))
             {
-                return Emit(Op::Literal, "bool");
+                return Emit(Operator::Literal, "bool");
             }
             Check(!m_rest.empty());
             if (Digit(m_rest.ByteAt(0)) || m_rest.ByteAt(0) == '.')
@@ -345,7 +345,7 @@ namespace FlintEngine::Script
                 auto _result = ParseFloat(m_rest.data(), m_rest.data() + m_rest.size(), _x);
                 Check(_result.ec == FlintStd::errc{} && FlintStd::isfinite(_x));
                 m_rest.remove_prefix(_result.ptr - m_rest.data());
-                return Emit(Op::Literal, "float", 0, 0, FlintStd::bit_cast<ui4>(_x));
+                return Emit(Operator::Literal, "float", 0, 0, FlintStd::bit_cast<ui4>(_x));
             }
             auto _name = Id();
             if (!Take("("))
@@ -372,10 +372,10 @@ namespace FlintEngine::Script
                         _src = _value.reg;
                     }
                     Need(")");
-                    return Emit(_name == "property" ? Op::Property : Op::SetProperty, "float", _src, 0, _id);
+                    return Emit(_name == "property" ? Operator::Property : Operator::SetProperty, "float", _src, 0, _id);
                 }
                 Need(")");
-                return Emit(_name == "has" ? Op::Has : Op::Entity, "bool", 0, 0, static_cast<ui4>(m_names.size() - 1));
+                return Emit(_name == "has" ? Operator::Has : Operator::Entity, "bool", 0, 0, static_cast<ui4>(m_names.size() - 1));
             }
             auto _x = Expr(depth + 1);
             if (m_signatures.contains(_name))
@@ -383,7 +383,7 @@ namespace FlintEngine::Script
                 const auto [_input, _output] = m_signatures.at(_name);
                 Check(_input == _x.type);
                 Need(")");
-                return Emit(Op::Call, _output, _x.reg, 0, m_symbols.at(_name));
+                return Emit(Operator::Call, _output, _x.reg, 0, m_symbols.at(_name));
             }
             Check(_x.type == "float");
             // A literal index has no other uses. Release its register before compiling the value.
@@ -401,11 +401,11 @@ namespace FlintEngine::Script
                     const auto _value = Expr(depth + 1);
                     Check(_value.type == "float");
                     Need(")");
-                    m_body.push_back({ Op::StoreOutput, 0, _value.reg, 0, _index });
-                    return Emit(Op::Copy, "float", _value.reg);
+                    m_body.push_back({ Operator::StoreOutput, 0, _value.reg, 0, _index });
+                    return Emit(Operator::Copy, "float", _value.reg);
                 }
                 Need(")");
-                return Emit(_name == "read" ? Op::LoadInput : Op::LoadKey, "float", 0, 0, _index);
+                return Emit(_name == "read" ? Operator::LoadInput : Operator::LoadKey, "float", 0, 0, _index);
             }
             if (_name == "store" || _name == "mod")
             {
@@ -413,19 +413,19 @@ namespace FlintEngine::Script
                 auto _y = Expr(depth + 1);
                 Check(_y.type == "float");
                 Need(")");
-                return Emit(_name == "store" ? Op::Write : Op::Mod, "float", _x.reg, _y.reg);
+                return Emit(_name == "store" ? Operator::Write : Operator::Mod, "float", _x.reg, _y.reg);
             }
             Need(")");
             if (_name == "read" || _name == "held")
             {
-                return Emit(_name == "read" ? Op::Read : Op::Held, "float", _x.reg);
+                return Emit(_name == "read" ? Operator::Read : Operator::Held, "float", _x.reg);
             }
             if (_name == "sin" || _name == "cos")
             {
-                return Emit(_name == "sin" ? Op::Sin : Op::Cos, "float", _x.reg);
+                return Emit(_name == "sin" ? Operator::Sin : Operator::Cos, "float", _x.reg);
             }
             Check(m_symbols.contains(_name));
-            return Emit(Op::Call, "float", _x.reg, 0, m_symbols.at(_name));
+            return Emit(Operator::Call, "float", _x.reg, 0, m_symbols.at(_name));
         }
         Value Expr(int depth, int minimum = 1)
         {
@@ -454,13 +454,13 @@ namespace FlintEngine::Script
                 {
                     FlintStd::swap(_x, _y);
                 }
-                const auto _op = _c == '+'   ? Op::Add
-                                 : _c == '-' ? Op::Sub
-                                 : _c == '*' ? Op::Mul
-                                 : _c == '/' ? Op::Div
-                                 : _c == '=' ? Op::Equal
-                                             : Op::Less;
-                _x = Emit(_op, _level == 1 ? "bool" : "float", _x.reg, _y.reg);
+                const auto _code = _c == '+'   ? Operator::Add
+                                 : _c == '-' ? Operator::Sub
+                                 : _c == '*' ? Operator::Mul
+                                 : _c == '/' ? Operator::Div
+                                 : _c == '=' ? Operator::Equal
+                                             : Operator::Less;
+                _x = Emit(_code, _level == 1 ? "bool" : "float", _x.reg, _y.reg);
             }
             return _x;
         }
@@ -468,7 +468,7 @@ namespace FlintEngine::Script
         {
             auto _value = Expr(0);
             Check(_value.type == type && !m_vars.contains(key));
-            m_vars.emplace(key, Emit(Op::Copy, type, _value.reg));
+            m_vars.emplace(key, Emit(Operator::Copy, type, _value.reg));
         }
         ui4 Position() const
         {
@@ -521,24 +521,24 @@ namespace FlintEngine::Script
                     Need(")");
                     Check(_condition.type == "bool");
                     auto _branch = Position();
-                    if (Position() > _start && m_body.back().op == Op::Less)
+                    if (Position() > _start && m_body.back().code == Operator::Less)
                     {
                         _branch--;
-                        m_body.back().op = Op::BranchLessFalse;
+                        m_body.back().code = Operator::BranchLessFalse;
                     }
                     else
                     {
-                        m_body.push_back({ Op::Branch, 0, _condition.reg });
+                        m_body.push_back({ Operator::Branch, 0, _condition.reg });
                     }
                     Block(depth + 1);
                     if (_loop)
                     {
-                        m_body.push_back({ Op::Jump, 0, 0, 0, _start });
+                        m_body.push_back({ Operator::Jump, 0, 0, 0, _start });
                     }
                     else if (Take("else"))
                     {
                         auto _end = Position();
-                        m_body.push_back({ Op::Jump });
+                        m_body.push_back({ Operator::Jump });
                         m_body[_branch].data = Position();
                         _branch = _end;
                         Block(depth + 1);
@@ -550,7 +550,7 @@ namespace FlintEngine::Script
                 {
                     auto _result = Expr(0);
                     Check(_result.type == m_return);
-                    m_body.push_back({ Op::Return, 0, _result.reg });
+                    m_body.push_back({ Operator::Return, 0, _result.reg });
                     Need(";");
                     Need("}");
                     break;
@@ -573,7 +573,7 @@ namespace FlintEngine::Script
                 }
                 else
                 {
-                    m_body.push_back({ Op::Copy, _dst.reg, _value.reg });
+                    m_body.push_back({ Operator::Copy, _dst.reg, _value.reg });
                 }
                 Need(";");
             }
@@ -688,24 +688,24 @@ namespace FlintEngine::Script
                 Block(0);
                 for (auto& _i : m_body)
                 {
-                    if (_i.op == Op::Jump || _i.op == Op::Branch || _i.op == Op::BranchLessFalse)
+                    if (_i.code == Operator::Jump || _i.code == Operator::Branch || _i.code == Operator::BranchLessFalse)
                     {
                         Check(_i.data < m_body.size());
                         _i.data += static_cast<ui4>(m_constants.size());
                     }
                 }
                 m_body.insert(m_body.begin(), m_constants.begin(), m_constants.end());
-                Check(!m_body.empty() && m_body.back().op == Op::Return && m_body.size() < 65536);
+                Check(!m_body.empty() && m_body.back().code == Operator::Return && m_body.size() < 65536);
                 Symbol(_name);
                 m_signatures.emplace(_name, FlintStd::pair{ _argType, m_return });
                 const auto _count = static_cast<ui2>(m_body.size());
                 m_bytes.append(reinterpret_cast<const char*>(&_count), 2);
                 m_bytes.append(reinterpret_cast<const char*>(m_body.data()), m_body.size() * sizeof(Instruction));
-                for (const auto& _op : m_body)
+                for (const auto& _instruction : m_body)
                 {
-                    if (_op.op >= Op::Has && _op.op <= Op::SetProperty)
+                    if (_instruction.code >= Operator::Has && _instruction.code <= Operator::SetProperty)
                     {
-                        Name(m_names.at(_op.data));
+                        Name(m_names.at(_instruction.data));
                     }
                 }
                 m_names.clear();

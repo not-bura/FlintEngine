@@ -85,7 +85,7 @@ int main()
     };
     const auto _bounds = [&](FlintEngine::UTF8StringView name) { return _workspace.Bounds(_find(name).index); };
     _editor.Arrange({ 0, 0, 1280, 800 });
-    if (!_bounds("grid").height || _bounds("game").height || _bounds("console").height ||
+    if (!_bounds("grid").height || _bounds("preview").height || _bounds("console").height ||
         _bounds("inspector").height <= _bounds("hierarchy").height)
     {
         return 8;
@@ -96,10 +96,10 @@ int main()
     {
         return 30;
     }
-    _editor.Activate(_find("Game"));
+    _editor.Activate(_find("Preview"));
     _editor.Activate(_find("Console"));
     _editor.Arrange({ 0, 0, 960, 600 });
-    if (_bounds("grid").height || !_bounds("game").height || !_bounds("console").height || _bounds("project").height)
+    if (_bounds("grid").height || !_bounds("preview").height || !_bounds("console").height || _bounds("project").height)
     {
         return 9;
     }

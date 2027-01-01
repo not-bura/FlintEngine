@@ -13,26 +13,26 @@ namespace FlintEngine::Runtime
     class SceneObjects
     {
     private:
-        FlintStd::shared_ptr<FlintEngine::List<SceneObject>> m_data;
+        FlintStd::shared_ptr<FlintEngine::List<SceneObject>> m_buffer;
 
     public:
-        explicit SceneObjects(FlintEngine::List<SceneObject> data)
-            : m_data(FlintStd::make_shared<FlintEngine::List<SceneObject>>(FlintStd::move(data)))
+        explicit SceneObjects(FlintEngine::List<SceneObject> buffer)
+            : m_buffer(FlintStd::make_shared<FlintEngine::List<SceneObject>>(FlintStd::move(buffer)))
         {
         }
 
         const FlintEngine::List<SceneObject>& Read() const& noexcept
         {
-            return *m_data;
+            return *m_buffer;
         }
 
         FlintEngine::List<SceneObject>& Write() &
         {
-            if (m_data.use_count() > 1)
+            if (m_buffer.use_count() > 1)
             {
-                m_data = FlintStd::make_shared<FlintEngine::List<SceneObject>>(*m_data);
+                m_buffer = FlintStd::make_shared<FlintEngine::List<SceneObject>>(*m_buffer);
             }
-            return *m_data;
+            return *m_buffer;
         }
     };
 }

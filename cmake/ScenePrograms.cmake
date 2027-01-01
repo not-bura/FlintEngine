@@ -9,7 +9,7 @@ endfunction()
 # Compile once per project and configuration. Only tooling needs the entire library.
 set(scene_dir "${CMAKE_BINARY_DIR}/scene-modules/$<CONFIG>")
 file(GLOB scene_inputs CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/projects/*/Trace.comp" "${CMAKE_SOURCE_DIR}/projects/*/*.flint")
-file(GLOB scene_sources CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/projects/*/Game.fscript")
+file(GLOB scene_sources CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/projects/*/Main.fscript")
 foreach(source IN LISTS scene_sources)
     get_filename_component(folder "${source}" DIRECTORY)
     get_filename_component(module "${folder}" NAME)
@@ -54,7 +54,7 @@ function(flint_player_program)
     endif()
     set(destination "${CMAKE_BINARY_DIR}/player/$<CONFIG>/Scenes")
     set(output "${destination}/${module}.fassembly")
-    if(EXISTS "${folder}/Game.fscript")
+    if(EXISTS "${folder}/Main.fscript")
         if(EXISTS "${folder}/Trace.comp")
             flint_scene_kernel("${folder}" "${module}" "${destination}")
             set(kernel "${destination}/${module}.spv")
@@ -69,8 +69,8 @@ function(flint_player_program)
         endif()
         add_custom_command(OUTPUT "${output}"
             COMMAND ${CMAKE_COMMAND} -E make_directory "${destination}"
-            COMMAND fscript build "${folder}/Game.fscript" "${output}"
-            DEPENDS fscript "${folder}/Game.fscript" VERBATIM)
+            COMMAND fscript build "${folder}/Main.fscript" "${output}"
+            DEPENDS fscript "${folder}/Main.fscript" VERBATIM)
         add_custom_target(PlayerProgram DEPENDS "${output}" ${kernel})
         add_dependencies(Player PlayerProgram)
         install(FILES "${output}" DESTINATION Scenes COMPONENT Player)

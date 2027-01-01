@@ -104,8 +104,8 @@ div#workspace
                     tabs
                         panel#scene "Scene"
                             include "Panels/Scene.fview"
-                        panel#game "Game"
-                            include "Panels/Game.fview"
+                        panel#preview "Preview"
+                            include "Panels/Preview.fview"
                 tabs
                     panel#project "Project"
                         include "Panels/Project.fview"

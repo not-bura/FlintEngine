@@ -15,9 +15,9 @@ Editor 自体の描画は Vulkan のままです。
 変更したいファイルだけをエンジンの `shader` からコピーします。
 
 ```text
-MyGame/
-    MyGame.flint
-    Game.fscript
+MyProject/
+    MyProject.flint
+    Main.fscript
     Shaders/
         flat.fshader
         mesh.fshader

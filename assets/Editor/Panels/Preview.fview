@@ -1,2 +1,2 @@
-viewport#gameView
+viewport#previewView
     @ background #101318

@@ -138,7 +138,7 @@ int main()
     {
         return 44;
     }
-    SendMessageW(_main, WM_LBUTTONDBLCLK, MK_LBUTTON, MAKELPARAM(240 + _sceneWidth + _width("Game"), 64));
+    SendMessageW(_main, WM_LBUTTONDBLCLK, MK_LBUTTON, MAKELPARAM(240 + _sceneWidth + _width("Preview"), 64));
     const auto _detached = OwnedPanel(_main, L"Shortcuts");
     if (!_detached)
     {
@@ -460,14 +460,14 @@ int main()
         return 29;
     }
     SendMessageW(_main, WM_LBUTTONDBLCLK, MK_LBUTTON, _header);
-    const auto _game = OwnedPanel(_main, L"Game");
-    if (!_game)
+    const auto _previewView = OwnedPanel(_main, L"Preview");
+    if (!_previewView)
     {
         return 17;
     }
-    SetWindowPos(_game, nullptr, 20, 200, 400, 400, SWP_NOZORDER | SWP_NOACTIVATE);
-    Drag(_game, MAKELPARAM(30, 15), _host, { 580, 200 });
-    if (IsWindow(_game) || Hit(_host, 330, 16) != HTCLIENT)
+    SetWindowPos(_previewView, nullptr, 20, 200, 400, 400, SWP_NOZORDER | SWP_NOACTIVATE);
+    Drag(_previewView, MAKELPARAM(30, 15), _host, { 580, 200 });
+    if (IsWindow(_previewView) || Hit(_host, 330, 16) != HTCLIENT)
     {
         return 18;
     }

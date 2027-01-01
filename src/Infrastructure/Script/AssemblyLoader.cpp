@@ -118,19 +118,19 @@ namespace FlintEngine::Script
                 auto _fn = FlintStd::shared_ptr<Function>(new Function());
                 _fn->m_body.resize(_count);
                 _file.read(reinterpret_cast<char*>(_fn->m_body.data()), sizeof(Instruction) * _count);
-                Check(_fn->m_body.back().op == Op::Return);
+                Check(_fn->m_body.back().code == Operator::Return);
                 for (auto& _i : _fn->m_body)
                 {
-                    Check(_i.op <= Op::LoadKey);
-                    if (_i.op >= Op::LoadInput)
+                    Check(_i.code <= Operator::LoadKey);
+                    if (_i.code >= Operator::LoadInput)
                     {
                         Check(_i.data < 256);
                         const auto _count = _i.data + 1;
-                        _fn->m_required.Include({ _i.op == Op::LoadInput ? _count : 0,
-                                                  _i.op == Op::StoreOutput ? _count : 0,
-                                                  _i.op == Op::LoadKey ? _count : 0 });
+                        _fn->m_required.Include({ _i.code == Operator::LoadInput ? _count : 0,
+                                                  _i.code == Operator::StoreOutput ? _count : 0,
+                                                  _i.code == Operator::LoadKey ? _count : 0 });
                     }
-                    else if (_i.op >= Op::Has)
+                    else if (_i.code >= Operator::Has)
                     {
                         _fn->m_required.named = true;
                         const auto _length = _file.get();
@@ -139,15 +139,15 @@ namespace FlintEngine::Script
                         _file.read(_text.Bytes(), _length);
                         _i.data = static_cast<ui4>(_fn->m_names.size() - 1);
                     }
-                    if (_i.op == Op::Jump || _i.op == Op::Branch || _i.op == Op::BranchLessFalse)
+                    if (_i.code == Operator::Jump || _i.code == Operator::Branch || _i.code == Operator::BranchLessFalse)
                     {
                         Check(_i.data < _count);
                     }
-                    if (_i.op == Op::Literal)
+                    if (_i.code == Operator::Literal)
                     {
                         Check(FlintStd::isfinite(FlintStd::bit_cast<sf4>(_i.data)));
                     }
-                    if (_i.op == Op::Call)
+                    if (_i.code == Operator::Call)
                     {
                         Check(_i.data < _links.size());
                         _fn->m_required.Include(_links[_i.data]->Required());

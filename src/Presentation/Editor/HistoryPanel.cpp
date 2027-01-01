@@ -24,25 +24,25 @@ namespace FlintEngine::Editor
             }
             const auto& _edit = session.History()[index - 1];
             const auto _name = _edit.name.View();
-            using Op = SceneSession::Operation;
-            if (_edit.operation == Op::Property)
+            using Operation = SceneSession::Operation;
+            if (_edit.operation == Operation::Property)
             {
                 return UTF8Text(FlintStd::format("{}    Set {}    ·    {}", index, _edit.newName.View(), _name));
             }
-            if (_edit.operation == Op::Components)
+            if (_edit.operation == Operation::Components)
             {
                 const auto _type = _edit.newName.View();
                 const auto _verb = _edit.branch.back().Has(_type) ? "Add" : "Remove";
                 return UTF8Text(FlintStd::format("{}    {} {}    ·    {}", index, _verb, _type, _name));
             }
-            if (_edit.operation == Op::Rename)
+            if (_edit.operation == Operation::Rename)
             {
                 return UTF8Text(FlintStd::format("{}    Rename    {} → {}", index, _name, _edit.newName.View()));
             }
-            if (_edit.operation == Op::Create || _edit.operation == Op::Duplicate || _edit.operation == Op::Delete)
+            if (_edit.operation == Operation::Create || _edit.operation == Operation::Duplicate || _edit.operation == Operation::Delete)
             {
-                const auto _action = _edit.operation == Op::Create   ? "Create"
-                                     : _edit.operation == Op::Delete ? "Delete"
+                const auto _action = _edit.operation == Operation::Create   ? "Create"
+                                     : _edit.operation == Operation::Delete ? "Delete"
                                                                      : "Duplicate";
                 return UTF8Text(FlintStd::format("{}    {}    ·    {}", index, _action, _name));
             }

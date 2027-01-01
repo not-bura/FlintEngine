@@ -212,20 +212,20 @@ int main()
     _dock.Reset();
     _layout();
     const auto _sceneId = _dock.TabAt(_scene.x + 12, _scene.y - 12);
-    const auto _gameId = _dock.Tabs(_sceneId).back();
+    const auto _previewID = _dock.Tabs(_sceneId).back();
     const auto _tabY = _scene.y - 12;
     for (bool active : { false, true })
     {
         for (si4 inset : { 1, 48 })
         {
-            _dock.Select(active ? _gameId : _sceneId);
+            _dock.Select(active ? _previewID : _sceneId);
             _layout();
             auto _x = _scene.x;
-            while (_x < _scene.x + _scene.width && _dock.TabAt(_x, _tabY) != _gameId)
+            while (_x < _scene.x + _scene.width && _dock.TabAt(_x, _tabY) != _previewID)
             {
                 ++_x;
             }
-            if (!_dock.Begin(_x, _tabY) || _dock.Dragged() != _gameId)
+            if (!_dock.Begin(_x, _tabY) || _dock.Dragged() != _previewID)
             {
                 return 90;
             }
@@ -234,7 +234,7 @@ int main()
             _dock.End(false);
             _layout();
             const auto _a = _rect("scene");
-            const auto _b = _rect("game");
+            const auto _b = _rect("preview");
             if (_a.x != _scene.x || _a.width != (_scene.width - Docking::DIVIDER_WIDTH) / 2 ||
                 _a.x + _a.width + Docking::DIVIDER_WIDTH != _b.x || _b.x + _b.width != _scene.x + _scene.width ||
                 _a.height != _scene.height || _b.height != _scene.height || _b.y != _scene.y ||
@@ -254,18 +254,18 @@ int main()
         return 78;
     }
     _layout();
-    if (_dock.TabAt(_scene.x + 32, _tabY) != _sceneId || _dock.TabAt(_rightArrow - 24, _tabY) != _gameId ||
+    if (_dock.TabAt(_scene.x + 32, _tabY) != _sceneId || _dock.TabAt(_rightArrow - 24, _tabY) != _previewID ||
         _dock.TabAt(_rightArrow, _tabY) != Index{} || !_rect("scene").height || !_dock.ScrollTabs(_scene.x + 8, _tabY))
     {
         return 79;
     }
     _layout();
-    if (_dock.TabAt(_scene.x + 32, _tabY) != _sceneId || !_dock.Select(_gameId))
+    if (_dock.TabAt(_scene.x + 32, _tabY) != _sceneId || !_dock.Select(_previewID))
     {
         return 80;
     }
     _layout();
-    if (_dock.TabAt(_rightArrow - 24, _tabY) != _gameId || !_rect("game").height)
+    if (_dock.TabAt(_rightArrow - 24, _tabY) != _previewID || !_rect("preview").height)
     {
         return 81;
     }
@@ -297,8 +297,8 @@ int main()
     _dock.Move(_scene.x + 100, _scene.y - 12);
     _dock.End(false);
     _layout();
-    if (_dock.TabAt(_scene.x + 12, _scene.y - 12) != _gameId || !_rect("scene").height ||
-        _dock.Tabs(_sceneId) != FlintEngine::List<Index>{ _gameId, _sceneId })
+    if (_dock.TabAt(_scene.x + 12, _scene.y - 12) != _previewID || !_rect("scene").height ||
+        _dock.Tabs(_sceneId) != FlintEngine::List<Index>{ _previewID, _sceneId })
     {
         return 70;
     }
@@ -599,20 +599,20 @@ int main()
         return 21;
     }
     _layout();
-    if (_rect("scene").height || !_rect("game").height)
+    if (_rect("scene").height || !_rect("preview").height)
     {
         return 22;
     }
     _editor.Execute({ Action::ShowPanel, _sceneId });
     _layout();
-    if (!_rect("scene").height || _rect("game").height)
+    if (!_rect("scene").height || _rect("preview").height)
     {
         return 23;
     }
     const auto _target = _dock.HeaderAt(_left.x + _left.width - 4, _left.y - 10);
     _dock.AddTab(_target, _tab);
     _layout();
-    if (_rect("hierarchy").height || _rect("scene").x != _left.x || !_rect("game").height)
+    if (_rect("hierarchy").height || _rect("scene").x != _left.x || !_rect("preview").height)
     {
         return 41;
     }

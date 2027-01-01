@@ -162,12 +162,12 @@ namespace FlintEngine::Editor
             else
             {
                 const auto& _edit = session.History()[_cursor - 1];
-                using Op = SceneSession::Operation;
-                const auto _verb = _edit.operation == Op::Create           ? "Create"
-                                   : _edit.operation == Op::Duplicate      ? "Duplicate"
-                                   : _edit.operation == Op::Delete         ? "Delete"
-                                   : _edit.operation == Op::Rename         ? "Rename"
-                                   : _edit.operation == Op::ResetTransform ? "Reset Transform"
+                using Operation = SceneSession::Operation;
+                const auto _verb = _edit.operation == Operation::Create           ? "Create"
+                                   : _edit.operation == Operation::Duplicate      ? "Duplicate"
+                                   : _edit.operation == Operation::Delete         ? "Delete"
+                                   : _edit.operation == Operation::Rename         ? "Rename"
+                                   : _edit.operation == Operation::ResetTransform ? "Reset Transform"
                                                                            : "Transform";
                 Log(UTF8Text(FlintStd::format("{}    {}", _verb, _edit.name.View())));
             }

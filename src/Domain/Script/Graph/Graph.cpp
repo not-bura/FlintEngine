@@ -20,7 +20,7 @@ namespace FlintEngine::Script
     {
         struct Node
         {
-            UTF8String op;
+            UTF8String operation;
             FlintEngine::List<UTF8String> inputs;
             bool visiting = false;
             UTF8String variable;
@@ -60,7 +60,7 @@ namespace FlintEngine::Script
                         continue;
                     }
                     Node _node;
-                    Require((_row >> _node.op) && m_nodes.size() < 128, _id);
+                    Require((_row >> _node.operation) && m_nodes.size() < 128, _id);
                     while (_row >> _token)
                     {
                         _node.inputs.push_back(_token);
@@ -89,16 +89,16 @@ namespace FlintEngine::Script
                     return _node.variable;
                 }
                 _node.visiting = true;
-                const auto& _op = _node.op;
+                const auto& _operation = _node.operation;
                 const auto& _pins = _node.inputs;
                 const auto _arity = [&](size count) { Require(_pins.size() == count, id); };
                 UTF8String _expr;
-                if (_op == "input")
+                if (_operation == "input")
                 {
                     _arity(0);
                     _expr = "x";
                 }
-                else if (_op == "constant")
+                else if (_operation == "constant")
                 {
                     _arity(1);
                     sf4 _value{};
@@ -108,12 +108,12 @@ namespace FlintEngine::Script
                     Require(_parse.ec == FlintStd::errc{} && _parse.ptr == _end && FlintStd::isfinite(_value), id);
                     _expr = _pins[0];
                 }
-                else if (_op == "sin" || _op == "cos")
+                else if (_operation == "sin" || _operation == "cos")
                 {
                     _arity(1);
-                    _expr = _op + "(" + Visit(_pins[0]) + ")";
+                    _expr = _operation + "(" + Visit(_pins[0]) + ")";
                 }
-                else if (_op == "select")
+                else if (_operation == "select")
                 {
                     _arity(3);
                     const auto _condition = Visit(_pins[0]);
@@ -129,14 +129,14 @@ namespace FlintEngine::Script
                     static const FlintStd::map<UTF8String, UTF8String> _operators{
                         { "add", "+" }, { "sub", "-" }, { "mul", "*" }, { "div", "/" }, { "less", "<" }
                     };
-                    Require(_operators.contains(_op), id);
+                    Require(_operators.contains(_operation), id);
                     _arity(2);
                     const auto _lhs = Visit(_pins[0]);
                     const auto _rhs = Visit(_pins[1]);
-                    _expr = _lhs + " " + _operators.at(_op) + " " + _rhs;
+                    _expr = _lhs + " " + _operators.at(_operation) + " " + _rhs;
                 }
                 _node.variable = "v" + FlintStd::to_string(m_count++);
-                m_code += "    let " + _node.variable + (_op == "less" ? ": bool = " : ": float = ") + _expr + ";\n";
+                m_code += "    let " + _node.variable + (_operation == "less" ? ": bool = " : ": float = ") + _expr + ";\n";
                 _node.visiting = false;
                 return _node.variable;
             }

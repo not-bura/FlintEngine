@@ -26,7 +26,7 @@ Win32 のコールバックは各ウィンドウから所有元を取得しま�
 
 DirectX や OpenGL を追加する場合は `Surface` を実装し、[Windows の生成処理](../src/Presentation/Editor/Win32Renderer.h) とビルド対象に接続します。<br>
 Metal で macOS に対応する場合はウィンドウ管理と `TextRasterizer` の実装も必要です。Scene と<br>
-Game は [VulkanViewport](../src/Presentation/Editor/VulkanViewport.cpp) から [SceneViewport](../src/Presentation/Scene/SceneViewport.cpp) を呼び、各パネルの Vulkan スワップチェーンに描画します。
+Preview は [VulkanViewport](../src/Presentation/Editor/VulkanViewport.cpp) から [SceneViewport](../src/Presentation/Scene/SceneViewport.cpp) を呼び、各パネルの Vulkan スワップチェーンに描画します。
 
 ## UI の所有関係と描画
 
@@ -61,7 +61,7 @@ _tree.Emit(_buffer);
 
 [UI Showcase](../projects/UIShowcase/README.md) は File → Open Project... から `projects/UIShowcase/UIShowcase.flint` を開くか、<br>
 `./projects/UIShowcase/Preview.ps1` で起動します。プロジェクト直下に `Main.fview` がある場合、<br>
-Editor の Game タブにはその UI がシーンの代わりに表示されます。F5 で再読み込みできます。<br>
+Editor の Preview タブにはその UI がシーンの代わりに表示されます。F5 で再読み込みできます。<br>
 単独のビューは `editor.exe ui preview projects/UIShowcase/Main.fview` で表示できます。<br>
 `box-shadow: 0px 4px 8px #14274740;` の順は横移動、縦移動、ぼかし幅、色です。<br>
 `none` で影を解除できます。余白や文字の背景には `background: transparent;` を使えます。

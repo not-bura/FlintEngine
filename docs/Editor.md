@@ -4,7 +4,7 @@
 
 Win32 でウィンドウを管理し、 Vulkan で UI を描画します。文字の整形とマスク生成には<br>
 Windows 標準の DirectWrite を使い、マスクを Vulkan テクスチャにキャッシュします。<br>
-Scene と Game はそれぞれドッキング領域内に Vulkan の描画面を持ちます。
+Scene と Preview はそれぞれドッキング領域内に Vulkan の描画面を持ちます。
 
 ## サンプルプロジェクト
 
@@ -25,15 +25,15 @@ Scene または Hierarchy でオブジェクトを選び、 Inspector で編集�
 
 ## シーンの操作と再生
 
-**Scene** と **Game** は同じ Vulkan レンダリングパイプラインを使います。<br>
+**Scene** と **Preview** は同じ Vulkan レンダリングパイプラインを使います。<br>
 3D の Scene では右ドラッグで視線を変え、右ボタンを押しながら WASD と QE で移動し、<br>
 ホイールで画角を調節します。Scene での視点移動はプロジェクトの Camera を変更しません。<br>
 クリック選択は 2D 図形の形状と 3D モデルの投影範囲を使います。<br>
 個々の三角形やインスタンスは判定しないため、重なったモデルは Hierarchy から選択できます。
 
-**Play** で未保存の編集を含むシーンを1つ複製し、 Game タブに切り替えます。<br>
-再生中は Scene と Game が同じオブジェクトと時間を共有します。<br>
-カメラは独立しており、Scene だけを表示しても再生は続きます。Game をクリックすると入力がゲームに移り、<br>
+**Play** で未保存の編集を含むシーンを1つ複製し、 Preview タブに切り替えます。<br>
+再生中は Scene と Preview が同じオブジェクトと時間を共有します。<br>
+カメラは独立しており、Scene だけを表示しても再生は続きます。Preview をクリックすると入力が再生中のシーンに移り、<br>
 Esc で Editor に戻ります。Pause と 1/60 秒ずつのコマ送りは両方のビューに反映されます。
 
 再生中の Hierarchy と Inspector は再生用のシーンを編集します。<br>
@@ -215,8 +215,8 @@ div#workspace
             tabs
                 panel#scene "Scene"
                     viewport#grid
-                panel#game "Game"
-                    viewport#gameView
+                panel#preview "Preview"
+                    viewport#previewView
             tabs
                 panel#inspector "Inspector"
                     label#selection
@@ -230,7 +230,7 @@ div#workspace
 - F10 でメニューを開き、左右でメニュー、上下で項目を選択します。<br>
   Enter で実行、Esc で閉じます。履歴のない Undo / Redo は選択できません。
 
-Scene / Game と Project / Console は独立して切り替えられます。<br>
+Scene / Preview と Project / Console は独立して切り替えられます。<br>
 Inspectorの各軸は左クリックで増加、右クリックで減少します。移動は0.5単位、回転は5度、拡縮は 0.1単位です。<br>
 Resetで初期姿勢に戻し、Ctrl+ZとCtrl+Yで編集を取り消し・再実行できます。
 

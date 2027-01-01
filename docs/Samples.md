@@ -41,7 +41,7 @@ Android 8.0 以降が対象です。`AndroidEntry.cpp` の android_main から�
 `Window::Run` は Activity が再開済みで描画面がある間だけフレームを実行します。<br>
 `NativeHandle()` の ANativeWindow* は OS から借りたもので、フレームごとに取得してください。
 
-Setup.ps1 からの Android ビルドは既定で `projects/Android/Android.flint` と同じフォルダの `Game.fscript` を<br>
+Setup.ps1 からの Android ビルドは既定で `projects/Android/Android.flint` と同じフォルダの `Main.fscript` を<br>
 使用します。Windows ホストで fscript をビルドして C++ を生成し、 NDK でコンパイルします。
 
 ### Windows Vulkan サンプル

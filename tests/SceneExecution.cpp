@@ -64,7 +64,16 @@ int main()
     {
         return 5;
     }
-    auto _assembly = Script::Assembly::AOTGame();
+    auto _assembly = Script::Assembly::FromAOT();
+    constexpr sf4 INPUTS[]{ 3.f, 7.f };
+    Script::Context _context;
+    _context.inputs = INPUTS;
+    _context.entity = "target";
+    const auto* _readTarget = _assembly.Lookup("ReadTarget");
+    if (!_readTarget || !_readTarget->Native() || Script::Execute(*_readTarget, 1.f, _context) != 7.f)
+    {
+        return 8;
+    }
     const auto* _function = _assembly.Lookup("UpdateEntity");
     if (!_function || !_function->Native())
     {

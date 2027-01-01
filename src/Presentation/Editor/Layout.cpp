@@ -817,7 +817,7 @@ namespace FlintEngine::Editor
         docking.Emit(buffer, tree);
     }
 
-    Rect Workspace::ViewportBounds(Index panel, bool game) const
+    Rect Workspace::ViewportBounds(Index panel, bool isPreview) const
     {
         if (!docking.ContentBounds(tree, panel).height)
         {
@@ -825,6 +825,6 @@ namespace FlintEngine::Editor
         }
         const auto _copy = m_copies.find(panel.value);
         const auto& _tree = _copy == m_copies.end() ? tree : _copy->second->tree;
-        return _tree.BoundsOf(game ? "gameView" : "grid");
+        return _tree.BoundsOf(isPreview ? "previewView" : "grid");
     }
 }

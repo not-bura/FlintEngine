@@ -16,7 +16,7 @@ namespace FlintEngine
     {
         const Runtime::SceneObjects _source(FlintStd::move(scene.objects));
 #ifdef FLINT_SCENE_AOT
-        Runtime::SceneProgram _program(Script::Assembly::AOTGame(), Runtime::SceneProgram::Module(_source));
+        Runtime::SceneProgram _program(Script::Assembly::FromAOT(), Runtime::SceneProgram::Module(_source));
         auto _runtime = FlintStd::make_unique<Presentation::SceneViewport>(window.NativeHandle(), _source, FlintStd::move(_program));
 #else
         auto _runtime = Runtime::CreateViewport(window.NativeHandle(), _source, false, nullptr);

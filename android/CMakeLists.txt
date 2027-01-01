@@ -6,12 +6,12 @@ set(FLINT_HOST_COMPILER "${CMAKE_CURRENT_SOURCE_DIR}/../out/build/script-host/Re
 if(NOT EXISTS "${FLINT_HOST_COMPILER}")
     message(FATAL_ERROR "Build fscript on the host first or run Setup.ps1 -Target Android -Build")
 endif()
-set(FLINT_GAME_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/../projects/Android/Game.fscript" CACHE FILEPATH "Project script")
-if(FLINT_GAME_SCRIPT)
-    configure_file("${FLINT_GAME_SCRIPT}" Game.fscript COPYONLY)
-    set(source "${CMAKE_CURRENT_BINARY_DIR}/Game.fscript")
-    set(module "${CMAKE_CURRENT_BINARY_DIR}/Game.fassembly")
-    set(native "${CMAKE_CURRENT_BINARY_DIR}/Game.cpp")
+set(FLINT_PROJECT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/../projects/Android/Main.fscript" CACHE FILEPATH "Project script")
+if(FLINT_PROJECT_SCRIPT)
+    configure_file("${FLINT_PROJECT_SCRIPT}" Project.fscript COPYONLY)
+    set(source "${CMAKE_CURRENT_BINARY_DIR}/Project.fscript")
+    set(module "${CMAKE_CURRENT_BINARY_DIR}/SceneNative.fassembly")
+    set(native "${CMAKE_CURRENT_BINARY_DIR}/SceneNative.cpp")
     add_custom_command(OUTPUT "${native}"
         COMMAND "${FLINT_HOST_COMPILER}" build "${source}" "${module}"
         COMMAND "${FLINT_HOST_COMPILER}" scene-native "${module}" "${native}"
@@ -61,7 +61,7 @@ add_library(flint SHARED
     ../src/Presentation/Player/AndroidPlayer.cpp
     "${native}"
 )
-if(FLINT_GAME_SCRIPT)
+if(FLINT_PROJECT_SCRIPT)
     target_compile_definitions(flint PRIVATE FLINT_SCENE_AOT)
 endif()
 target_compile_features(flint PRIVATE cxx_std_20)

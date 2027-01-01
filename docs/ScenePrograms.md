@@ -20,7 +20,7 @@ cmake --build out/build/scene --config Release --target ScenePackages Editor Sam
 
    ```text script "Spinner" "Script Spinner" 0 0 0 0 0 0 0 1 1 1 ```
 
-3. Game.fscript の Shortcut を削除し、UpdateEntity を次のように変更します。
+3. Main.fscript の Shortcut を削除し、UpdateEntity を次のように変更します。
 
    ```text export fn UpdateEntity(seconds: float) -> float {
        if (cube.present) { entity.transform.rotation.y = entity.base.rotation.y + seconds * 115; }
@@ -51,21 +51,21 @@ Scene 構成での変更反映には再ビルドとシーンの再読み込み�
 新しいシェーダーでは TraceSettings が渡す定数とリソースの配置を合わせます。
 
 ScenePackages は `fscript pack` でビルド済みの import 先も検証してコピーします。<br>
-単体の Player ターゲットでは FLINT_PLAYER_SCENE の隣の Game.fscript と任意の Trace.comp が対象です。<br>
+単体の Player ターゲットでは FLINT_PLAYER_SCENE の隣の Main.fscript と任意の Trace.comp が対象です。<br>
 追加の import 先は別途用意してください。
 
 既存の描画機能を組み合わせる範囲なら C++ の登録作業は不要です。<br>
 新しい描画方式やデバイス入力を追加する場合は src/Presentation/Scene 側に処理とフックを実装します。<br>
 Android 版は選択した .flint の 2D・3D シーンを OpenGL ES 3.0 で描画します。<br>
-Editor の Android 設定では Interpreter が既定です。プロジェクトと同じフォルダにある Game.fscript を<br>
-単一の Game.fassembly として APK に格納し、SceneView で UpdateEntity を実行します。FaceColor、<br>
+Editor の Android 設定では Interpreter が既定です。プロジェクトと同じフォルダにある Main.fscript を<br>
+単一の Main.fassembly として APK に格納し、SceneView で UpdateEntity を実行します。FaceColor、<br>
 InstanceHeight、Height による色や形状の指定にも対応します。外部モジュールの import は使えません。<br>
-AOT では Game.fscript を C++ に変換して APK のネイティブライブラリに組み込みます。
+AOT では Main.fscript を C++ に変換して APK のネイティブライブラリに組み込みます。
 
 ## シーンの AOT ビルド
 
 Editor の File → Build から Windows の Scene または Android を選び、モードを AOT にして Build を実行します。<br>
-信頼できる Game.fscript を使用してください。Windows の Vulkan、DirectX、<br>
+信頼できる Main.fscript を使用してください。Windows の Vulkan、DirectX、<br>
 OpenGL はいずれも同じスクリプトを player.exe に組み込みます。スクリプトを変更したら再ビルドしてください。
 
 CMake から Scene をビルドする場合は `-DFLINT_SCRIPT_AOT=ON -DFLINT_SCRIPT_JIT=OFF` を指定します。<br>
@@ -121,7 +121,7 @@ entity.index は 0 始まりで、entity.count は総数、deltaTime はフレ�
 利用できる型やフィールドの一覧は [SceneAPI.h](../src/Domain/Script/SceneAPI.h) にあります。<br>
 異なる列挙型の代入、未定義名、読み取り専用フィールドへの書き込みはコンパイルエラーです。
 
-[Cornell](../projects/Cornell/Game.fscript) は独自の enum と構造体を使います。TraceState は最大 7 フィールド、<br>
+[Cornell](../projects/Cornell/Main.fscript) は独自の enum と構造体を使います。TraceState は最大 7 フィールド、<br>
 TracePayload は最大 14 フィールドを宣言順に配置します。TraceParameters の戻り値は蓄積回数の上限です。<br>
 出力はシェーダーの 28 ワード中 7、11、15、16..23、25..27 に格納され、24 はサンプル番号です。
 

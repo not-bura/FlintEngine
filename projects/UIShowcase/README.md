@@ -1,6 +1,6 @@
 # UI Showcase
 
-Windows 版 Editor の **File → Open Project...** から [UIShowcase.flint](UIShowcase.flint) を開くと、Game タブに UI が表示されます。再生操作は不要です。リポジトリのルートから起動する場合は次を実行します。
+Windows 版 Editor の **File → Open Project...** から [UIShowcase.flint](UIShowcase.flint) を開くと、Preview タブに UI が表示されます。再生操作は不要です。リポジトリのルートから起動する場合は次を実行します。
 
 ```powershell
 ./projects/UIShowcase/Preview.ps1

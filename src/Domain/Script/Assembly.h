@@ -14,12 +14,13 @@
 #include <memory>
 #include <string>
 #include <vector>
+
 namespace FlintEngine::Script
 {
-    inline constexpr ui4 INSTRUCTION_LIMIT = 10000000;
-    inline constexpr size MAX_BYTES = 1024 * 1024;
+    inline constexpr ui4 INSTRUCTION_LIMIT  = 10000000;
+    inline constexpr size MAX_BYTES         = 1024 * 1024;
 
-    enum class Op : ui1
+    enum class Operator : ui1
     {
         Literal,
         Copy,
@@ -47,41 +48,56 @@ namespace FlintEngine::Script
         SetProperty,
         LoadInput,
         StoreOutput,
-        LoadKey
+        LoadKey,
     };
 
     struct Context
     {
+    public:
         Span<const sf4> inputs{ nullptr, 0 };
         Span<sf4> outputs{ nullptr, 0 };
         Span<const ui1> keys{ nullptr, 0 };
         UTF8StringView entity = "";
         Span<const UTF8StringView> components{ nullptr, 0 };
+
         struct Field
         {
+        public:
             UTF8StringView type, key;
             sf4 value;
         };
+
         Span<Field> fields{ nullptr, 0 };
-        sf4 Named(Op op, UTF8StringView name, sf4 value) const;
-        sf4 Apply(Op op, sf4 index, sf4 value) const;
+        sf4 Named(Operator code, UTF8StringView name, sf4 value) const;
+        sf4 Apply(Operator code, sf4 index, sf4 value) const;
     };
+
     struct ContextSize
     {
-        ui4 inputs = 0, outputs = 0, keys = 0;
+    public:
+        ui4 inputs  = 0;
+        ui4 outputs = 0;
+        ui4 keys    = 0;
         bool named = false;
         void Check(const Context& context) const;
         void Include(const ContextSize& other);
     };
+
     struct Instruction
     {
-        Op op;
-        ui1 dst = 0, a = 0, b = 0;
+    public:
+        Operator code;
+        ui1 dst = 0;
+        ui1 a = 0;
+        ui1 b = 0;
         ui4 data = 0;
     };
+
     static_assert(sizeof(Instruction) == 8);
+
     class Function
     {
+    public:
         friend class Loader;
         friend class NativeEmitter;
         friend class Assembly;
@@ -99,6 +115,7 @@ namespace FlintEngine::Script
         {
             return m_required;
         }
+
         Function(const Function&) = default;
         Function& operator=(const Function&) = default;
 
@@ -109,23 +126,29 @@ namespace FlintEngine::Script
         FlintEngine::List<UTF8String> m_names;
         FlintEngine::List<FlintStd::shared_ptr<const Function>> m_calls;
     };
+
     inline constexpr ui4 ENTITY_INPUTS = 21;
     inline constexpr ui4 ENTITY_OUTPUTS = 9;
     inline constexpr ui4 MAX_BINDINGS = 256 - ENTITY_INPUTS;
+
     struct ComponentBinding
     {
-        UTF8String type, key;
+    public:
+        UTF8String type;
+        UTF8String key;
     };
+
     class Assembly
     {
     public:
         static void Package(const Path& path, const Path& destination);
         // NOTE: Defined by the generated scene translation unit linked into the Player.
-        static Assembly AOTGame();
+        static Assembly FromAOT();
         static Assembly FromBytes(UTF8String bytes);
         static Assembly Load(const Path& path);
         const Function* Lookup(UTF8StringView name) const;
         const Function& Find(UTF8StringView name) const;
+
         Span<const ComponentBinding> Bindings() const
         {
             return m_bindings;
@@ -137,5 +160,6 @@ namespace FlintEngine::Script
         FlintEngine::List<ComponentBinding> m_bindings;
         FlintStd::map<UTF8String, FlintStd::shared_ptr<const Function>, FlintStd::less<>> m_exports;
     };
+
     sf4 Execute(const Function& code, sf4 argument, Context context = {});
 }

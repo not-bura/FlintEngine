@@ -43,9 +43,9 @@ si4 FlintEngine::RunApplication(Window& window)
     {
         SceneObjects _objects(SceneSerializer::Read(UTF8Text(Asset(window, "main.flint"))).objects);
 #ifdef FLINT_SCENE_AOT
-        const SceneProgram _program(Script::Assembly::AOTGame());
+        const SceneProgram _program(Script::Assembly::FromAOT());
 #else
-        auto _bytes = Asset(window, "Game.fassembly");
+        auto _bytes = Asset(window, "Main.fassembly");
         const auto _program = _bytes.empty() ? SceneProgram{} : SceneProgram(Script::Assembly::FromBytes(FlintStd::move(_bytes)));
 #endif
         const auto _update = _program.BindContext("UpdateEntity");

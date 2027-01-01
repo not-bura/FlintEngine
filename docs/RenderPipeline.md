@@ -186,11 +186,11 @@ Vulkan の Compute Shader で壁、回転した箱、球と光線の交差を計
 カメラ、内部解像度、光源、材質の変更で蓄積を初期化します。露出など合成時の設定変更は蓄積を維持します。<br>
 上限を蓄積数より低く設定すると再計算します。部屋を離れると履歴画像を解放します。
 
-[Cornell の Game.fscript](../projects/Cornell/Game.fscript) の TraceInit と TraceParameters が描画パラメーターを決めます。<br>
+[Cornell の Main.fscript](../projects/Cornell/Main.fscript) の TraceInit と TraceParameters が描画パラメーターを決めます。<br>
 定数配置は [シーン実行 API](ScenePrograms.md) を参照してください。
 
 この経路は専用のレイトレーシング拡張を必要としません。部屋と箱は projects/Cornell/Trace.comp で定義し、<br>
-カメラと対象物の配置は .flint、光源や材質は Game.fscript で調整できます。<br>
+カメラと対象物の配置は .flint、光源や材質は Main.fscript で調整できます。<br>
 任意の三角形メッシュや BVH は対象外です。通常の 3D メッシュとは同一フレームで混在できません。<br>
 2D とオーバーレイ、 HDR 合成は既存の経路を共有します。<br>
 MSAA は 1× 固定で、画素内のサンプル位置を変えてアンチエイリアシングします。

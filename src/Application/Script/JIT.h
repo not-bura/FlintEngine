@@ -7,12 +7,12 @@ namespace FlintEngine::Script
 {
     class JITFunction
     {
-    public:
-        explicit JITFunction(const Function& source);
-        sf4 operator()(sf4 argument, Context context = {}) const;
-
     private:
         struct Image;
         FlintStd::shared_ptr<const Image> m_image;
+
+    public:
+        explicit JITFunction(const Function& source);
+        sf4 operator () (sf4 argument, Context context = {}) const;
     };
 }

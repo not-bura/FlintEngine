@@ -35,7 +35,7 @@ namespace FlintEngine
 #ifdef FLINT_SCRIPT
         const auto _start = GetTickCount64();
 #ifndef FLINT_SCRIPT_AOT
-        const auto _path = IO::ExecutableDirectory().Join(UTF8Text("Game.fassembly"));
+        const auto _path = IO::ExecutableDirectory().Join(UTF8Text("Main.fassembly"));
         const auto _load = [&]() -> FlintStd::function<sf4(sf4)>
         {
             const auto _assembly = Script::Assembly::Load(_path);

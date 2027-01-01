@@ -228,7 +228,7 @@ namespace FlintEngine::Editor
         {
             return;
         }
-        SceneObject _item{ {}, UTF8Text("GameObject"), UTF8Text("Transform"), {}, child ? Selected().depth + 1 : 0 };
+        SceneObject _item{ {}, UTF8Text("Scene Object"), UTF8Text("Transform"), {}, child ? Selected().depth + 1 : 0 };
         Commit({ child ? BranchEnd() : Objects().size(),
                  {},
                  {},

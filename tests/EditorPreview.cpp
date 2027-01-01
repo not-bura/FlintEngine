@@ -30,11 +30,11 @@ int main()
         for (const auto panel : _view.docking.Panels())
         {
             const auto _id = _source->Get(_source->elements[panel.value].id);
-            if (_id == "game" || _id == "scene")
+            if (_id == "preview" || _id == "scene")
             {
                 _view.docking.Select(panel);
                 _view.Arrange({ 0, 0, 1280, 800 });
-                const auto _r = _view.ViewportBounds(panel, _id == "game");
+                const auto _r = _view.ViewportBounds(panel, _id == "preview");
                 if (_r.width <= 0 || _r.height <= 0)
                 {
                     return 2;

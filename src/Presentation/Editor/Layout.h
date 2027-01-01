@@ -95,7 +95,7 @@ namespace FlintEngine::Editor
         Workspace& EditView();
         bool Showing(UI::Index type) const;
         void Execute(Command command);
-        UI::Rect ViewportBounds(UI::Index panel, bool game) const;
+        UI::Rect ViewportBounds(UI::Index panel, bool isPreview) const;
         HistoryPanel history;
         FlintEngine::List<ScrollBar> scrollBars;
         explicit Workspace(FlintStd::shared_ptr<const UI::Definition> source, SceneSession& session,

@@ -20,9 +20,9 @@ if ($GraphicsAPI -in 'OpenGL','DirectX') { $build += "-$GraphicsAPI" }
 [IO.Directory]::CreateDirectory("$PWD/out/build") | Out-Null
 $lock = [IO.File]::Open("$PWD/$build.lock", 'OpenOrCreate', 'ReadWrite', 'None')
 try {
-    $scriptSource = Join-Path (Split-Path -Parent $Scene) 'Game.fscript'
+    $scriptSource = Join-Path (Split-Path -Parent $Scene) 'Main.fscript'
     if ($Mode -eq 'AOT' -and !(Test-Path -LiteralPath $scriptSource -PathType Leaf)) {
-        throw 'AOT requires Game.fscript next to the project.'
+        throw 'AOT requires Main.fscript next to the project.'
     }
     if ($PlayerProfile -eq 'Android') {
         if ($Mode -notin 'Interpreter','AOT','Off') { throw 'Android supports Interpreter, AOT or Off.' }
@@ -56,7 +56,7 @@ try {
 
     $scriptEnabled = $PlayerProfile -eq '2D' -and $Mode -ne 'Off'
     if ($scriptEnabled -and !(Test-Path -LiteralPath $scriptSource)) {
-        throw '2D scripting requires Game.fscript next to the project.'
+        throw '2D scripting requires Main.fscript next to the project.'
     }
     $sceneAOT = $PlayerProfile -eq 'Scene' -and $Mode -eq 'AOT'
     if ($PlayerProfile -eq 'Scene' -and $Mode -eq 'Off') {
@@ -95,7 +95,7 @@ try {
                 foreach ($file in $scripts) {
                     $sources += [IO.File]::ReadAllText($file.FullName)
                 }
-                $scriptSource = Join-Path $PWD "$build/Game.fscript"
+                $scriptSource = Join-Path $PWD "$build/Main.fscript"
                 [IO.Directory]::CreateDirectory((Split-Path -Parent $scriptSource)) | Out-Null
                 [IO.File]::WriteAllText($scriptSource, ($sources -join "`n"))
             }

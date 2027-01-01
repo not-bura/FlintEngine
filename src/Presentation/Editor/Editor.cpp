@@ -34,7 +34,7 @@ namespace FlintEngine::Editor
         void (*onClosed)() = nullptr;
         FlintStd::function<void(PlaybackCommand)> onPlayback;
         SceneSession session = SceneSession::Empty();
-        GamePlayback playback;
+        ScenePlayback playback;
         ULONGLONG lastFrame = 0;
         FlintStd::shared_ptr<Panels> panels = FlintStd::make_shared<Panels>();
         FlintEngine::IO::ProjectFiles files;
@@ -249,18 +249,18 @@ namespace FlintEngine::Editor
             }
             if (projectView)
             {
-                ShowGame();
+                ShowPreviewPanel();
             }
         }
 
-        void ShowGame()
+        void ShowPreviewPanel()
         {
             const auto _select = [this](Workspace& view)
             {
                 for (auto panel : view.docking.Panels())
                 {
                     const auto _type = view.docking.TypeOf(panel);
-                    if (definition->Get(definition->elements[_type.value].id) == "game" && view.docking.Select(panel))
+                    if (definition->Get(definition->elements[_type.value].id) == "preview" && view.docking.Select(panel))
                     {
                         return true;
                     }
@@ -281,7 +281,7 @@ namespace FlintEngine::Editor
             }
             for (auto panel : workspace->docking.AllPanels())
             {
-                if (definition->Get(definition->elements[panel.value].id) == "game")
+                if (definition->Get(definition->elements[panel.value].id) == "preview")
                 {
                     workspace->docking.Restore(panel);
                     workspace->docking.Select(panel);
@@ -299,17 +299,17 @@ namespace FlintEngine::Editor
             {
                 const auto _type = view.docking.TypeOf(panel);
                 const auto _id = definition->Get(definition->elements[_type.value].id);
-                const bool _game = _id == "game";
-                if (!_game && _id != "scene")
+                const bool _isPreview = _id == "preview";
+                if (!_isPreview && _id != "scene")
                 {
                     continue;
                 }
-                const auto _bounds = view.ViewportBounds(panel, _game);
+                const auto _bounds = view.ViewportBounds(panel, _isPreview);
                 auto& _viewport = caption.viewports[panel.value];
                 if (!_viewport && _bounds.width > 0 && _bounds.height > 0 && session.Active())
                 {
                     _viewport = FlintStd::make_unique<VulkanViewport>(
-                        window, _game,
+                        window, _isPreview,
                         [this](size index)
                         {
                             auto& _scene = playback.Current(session);
@@ -323,7 +323,7 @@ namespace FlintEngine::Editor
                 }
                 if (_viewport)
                 {
-                    _viewport->Sync(_bounds, session, playback, _game ? projectView : nullptr);
+                    _viewport->Sync(_bounds, session, playback, _isPreview ? projectView : nullptr);
                     _viewport->RevealDropOutline(view.docking.DropPreview());
                 }
             }
@@ -365,9 +365,9 @@ namespace FlintEngine::Editor
                 }
                 else if (_id == "buildHint")
                 {
-                    _set(build.android ? "Android: Interpreter / AOT / Off (trusted Game.fscript only)"
-                                       : build.simple ? "2D: Off / Interpreter / JIT / AOT (trusted Game.fscript only)"
-                                                      : "Scene: Interpreter / JIT / AOT (trusted Game.fscript only)");
+                    _set(build.android ? "Android: Interpreter / AOT / Off (trusted Main.fscript only)"
+                                       : build.simple ? "2D: Off / Interpreter / JIT / AOT (trusted Main.fscript only)"
+                                                      : "Scene: Interpreter / JIT / AOT (trusted Main.fscript only)");
                 }
                 else if (_id == "buildOutput")
                 {
@@ -920,7 +920,7 @@ namespace FlintEngine::Editor
                     }
                     if (command == PlaybackCommand::Play)
                     {
-                        ShowGame();
+                        ShowPreviewPanel();
                     }
                     UpdateViews();
                 };

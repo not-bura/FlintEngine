@@ -10,7 +10,7 @@ cmake --install out/build/script --config Release --component Player --prefix ou
 ctest --test-dir out/build/script -C Release -R FlintScript --output-on-failure
 ```
 
-配布には package 内の player.exe、main.flint、Game.fassembly を使う。<br>
+配布には package 内の player.exe、main.flint、Main.fassembly を使う。<br>
 別のソースを指定する場合は構成時に FLINT_SCRIPT_SOURCE を設定する。<br>
 通常の Player は FLINT_SCRIPT が既定で OFF のためアセンブリを要求しない。
 
@@ -18,8 +18,8 @@ ctest --test-dir out/build/script -C Release -R FlintScript --output-on-failure
 
 ```powershell
 $tool = "out/build/script/Release/fscript.exe"
-& $tool build projects/Shapes2D/Game.fscript out/build/script/package/Game.fassembly
-& $tool run out/build/script/package/Game.fassembly Damage 7
+& $tool build projects/Shapes2D/Main.fscript out/build/script/package/Main.fassembly
+& $tool run out/build/script/package/Main.fassembly Damage 7
 ```
 
 Damage は 15 を返す。Player 起動中に build したら、Player にフォーカスして F5 を押す。<br>
@@ -84,7 +84,7 @@ Windows x64、リトルエンディアン。バージョンは上位から Major
 2. import ごとにモジュール名、公開関数名。<br>
    続いてコンポーネントのバインド数 1 バイトと、各バインドの型名とプロパティ名（present は有無の判定）。
 3. export ごとに関数名、2バイトの命令数、命令列、名前付き命令の文字列。最後に名前長 0。
-4. 各命令は Assembly.h の Op、出力、入力 A、入力 B が各1バイト、追加データが4バイト。<br>
+4. `Assembly.h` の `Instruction` は、命令の種類を示す `code`（`Operator` 型）、出力、入力 A、入力 B が各1バイト、追加データが4バイトです。<br>
    追加データは単精度定数、関数内の絶対ジャンプ先、または import と先行 export を並べた関数インデックス。
 
 LoadInput、StoreOutput、LoadKey は追加データに固定位置を格納する。<br>
@@ -120,12 +120,12 @@ $graph = "projects/Shapes2D/Pulse.fgraph"
 $demo = "out/build/script-jit/graph-demo"
 cmake --install out/build/script-jit --config Release --component Player --prefix $demo
 & $tool build $graph out/build/script-jit/Pulse.fscript
-& $tool build $graph "$demo/Game.fassembly"
-& $tool jit "$demo/Game.fassembly" BackgroundBlue -1
+& $tool build $graph "$demo/Main.fassembly"
+& $tool jit "$demo/Main.fassembly" BackgroundBlue -1
 & "$demo/player.exe"
 ```
 
-起動後は別の端末でグラフの定数を編集し、Game.fassembly を生成する行だけ再実行する。<br>
+起動後は別の端末でグラフの定数を編集し、Main.fassembly を生成する行だけ再実行する。<br>
 Player に戻り F5 で読み直す。生成した .fscript は確認用。<br>
 CMake の FLINT_SCRIPT_SOURCE に .fgraph のパスを直接指定することもできる。
 
@@ -145,7 +145,7 @@ cmake -S . -B out/build/script-jit -A x64 -DFLINT_BUILD_EDITOR=OFF `
 cmake --build out/build/script-jit --config Release --target Player ScriptJITTests
 cmake --install out/build/script-jit --config Release --component Player --prefix out/build/script-jit/package
 ctest --test-dir out/build/script-jit -C Release -R FlintScript --output-on-failure
-out/build/script-jit/Release/fscript.exe jit out/build/script-jit/package/Game.fassembly Damage 7
+out/build/script-jit/Release/fscript.exe jit out/build/script-jit/package/Main.fassembly Damage 7
 ```
 
 CLI の jit は指定した公開関数を変換して一度実行する。run は VM を使う。<br>
@@ -191,9 +191,9 @@ cmake --build out/build/script-aot --config Release --target Player
 cmake --install out/build/script-aot --config Release --component Player --prefix out/build/script-aot/package
 ```
 
-fscript native Game.fassembly Game.cpp で解決済みの依存関係を含む C++ を生成する。<br>
-CMake はこれを MSVC で GameNative.dll に変換する。Player は起動時に DLL をリンクする。<br>
-配布は player.exe、main.flint、GameNative.dll の3点。依存アセンブリを変更したら DLL も再ビルドする。<br>
+fscript native Main.fassembly Main.cpp で解決済みの依存関係を含む C++ を生成する。<br>
+CMake はこれを MSVC で MainNative.dll に変換する。Player は起動時に DLL をリンクする。<br>
+配布は player.exe、main.flint、MainNative.dll の3点。依存アセンブリを変更したら DLL も再ビルドする。<br>
 実行中の F5 更新と命令数の監視は VM 専用。AOT で無限ループは停止しない。
 
 ネイティブ ABI 0.1.0 では関数名に `vMajor_Minor_Patch` を含める。<br>

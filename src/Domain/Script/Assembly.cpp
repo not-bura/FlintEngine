@@ -30,13 +30,13 @@ namespace FlintEngine::Script
         named = named || other.named;
     }
 
-    sf4 Context::Named(Op op, UTF8StringView name, sf4 value) const
+    sf4 Context::Named(Operator code, UTF8StringView name, sf4 value) const
     {
         if (entity.empty())
         {
             throw FlintStd::runtime_error("Missing entity context");
         }
-        if (op == Op::Property || op == Op::SetProperty)
+        if (code == Operator::Property || code == Operator::SetProperty)
         {
             const auto _dot = name.find('.');
             if (_dot != UTF8StringView::NPOS)
@@ -45,7 +45,7 @@ namespace FlintEngine::Script
                 {
                     if (_field.type == name.substr(0, _dot) && _field.key == name.substr(_dot + 1))
                     {
-                        if (op == Op::SetProperty)
+                        if (code == Operator::SetProperty)
                         {
                             if (!FlintStd::isfinite(value))
                             {
@@ -59,19 +59,19 @@ namespace FlintEngine::Script
             }
             throw FlintStd::runtime_error(("Missing component property: " + UTF8String(name)).c_str());
         }
-        return static_cast<sf4>(op == Op::Entity ? entity == name
+        return static_cast<sf4>(code == Operator::Entity ? entity == name
                                                  : FlintStd::ranges::find(components, name) != components.end());
     }
 
-    sf4 Context::Apply(Op op, sf4 index, sf4 value) const
+    sf4 Context::Apply(Operator code, sf4 index, sf4 value) const
     {
-        const auto _limit = op == Op::Held ? keys.size() : op == Op::Write ? outputs.size() : inputs.size();
+        const auto _limit = code == Operator::Held ? keys.size() : code == Operator::Write ? outputs.size() : inputs.size();
         if (!FlintStd::isfinite(index) || index < 0 || index >= static_cast<sf4>(_limit) || index != FlintStd::floor(index))
         {
             throw FlintStd::runtime_error("Invalid script context index");
         }
         const auto _i = static_cast<size>(index);
-        if (op == Op::Write)
+        if (code == Operator::Write)
         {
             if (!FlintStd::isfinite(value))
             {
@@ -79,7 +79,7 @@ namespace FlintEngine::Script
             }
             return outputs[_i] = value;
         }
-        return op == Op::Held ? static_cast<sf4>(keys[_i] != 0) : inputs[_i];
+        return code == Operator::Held ? static_cast<sf4>(keys[_i] != 0) : inputs[_i];
     }
 
     sf4 Function::Invoke(const Function& code, sf4 argument, ui4& budget, ui4 depth, Context context)
@@ -98,87 +98,87 @@ namespace FlintEngine::Script
             auto& _out = _r[_i.dst];
             const auto _a = _r[_i.a];
             const auto _b = _r[_i.b];
-            switch (_i.op)
+            switch (_i.code)
             {
-            case Op::LoadInput:
+            case Operator::LoadInput:
                 _out = context.inputs[_i.data];
                 break;
-            case Op::StoreOutput:
+            case Operator::StoreOutput:
                 if (!FlintStd::isfinite(_a))
                 {
                     throw FlintStd::runtime_error("Invalid script output");
                 }
                 context.outputs[_i.data] = _a;
                 break;
-            case Op::LoadKey:
+            case Operator::LoadKey:
                 _out = static_cast<sf4>(context.keys[_i.data] != 0);
                 break;
-            case Op::Literal:
+            case Operator::Literal:
                 _out = FlintStd::bit_cast<sf4>(_i.data);
                 break;
-            case Op::Copy:
+            case Operator::Copy:
                 _out = _a;
                 break;
-            case Op::Add:
+            case Operator::Add:
                 _out = _a + _b;
                 break;
-            case Op::Sub:
+            case Operator::Sub:
                 _out = _a - _b;
                 break;
-            case Op::Mul:
+            case Operator::Mul:
                 _out = _a * _b;
                 break;
-            case Op::Div:
+            case Operator::Div:
                 _out = _a / _b;
                 break;
-            case Op::Neg:
+            case Operator::Neg:
                 _out = -_a;
                 break;
-            case Op::Has:
-            case Op::Entity:
-            case Op::Property:
-            case Op::SetProperty:
-                _out = context.Named(_i.op, code.m_names[_i.data], _a);
+            case Operator::Has:
+            case Operator::Entity:
+            case Operator::Property:
+            case Operator::SetProperty:
+                _out = context.Named(_i.code, code.m_names[_i.data], _a);
                 break;
-            case Op::Mod:
+            case Operator::Mod:
                 _out = FlintStd::fmod(_a, _b);
                 break;
-            case Op::Read:
-            case Op::Write:
-            case Op::Held:
-                _out = context.Apply(_i.op, _a, _b);
+            case Operator::Read:
+            case Operator::Write:
+            case Operator::Held:
+                _out = context.Apply(_i.code, _a, _b);
                 break;
-            case Op::Sin:
+            case Operator::Sin:
                 _out = FlintStd::sin(_a);
                 break;
-            case Op::Cos:
+            case Operator::Cos:
                 _out = FlintStd::cos(_a);
                 break;
-            case Op::Less:
+            case Operator::Less:
                 _out = _a < _b;
                 break;
-            case Op::Equal:
+            case Operator::Equal:
                 _out = _a == _b;
                 break;
-            case Op::BranchLessFalse:
+            case Operator::BranchLessFalse:
                 if (!(_a < _b))
                 {
                     _pc = _i.data;
                 }
                 break;
-            case Op::Branch:
+            case Operator::Branch:
                 if (!_a)
                 {
                     _pc = _i.data;
                 }
                 break;
-            case Op::Jump:
+            case Operator::Jump:
                 _pc = _i.data;
                 break;
-            case Op::Call:
+            case Operator::Call:
                 _out = Invoke(*code.m_calls[_i.data], _a, budget, depth + 1, context);
                 break;
-            case Op::Return:
+            case Operator::Return:
                 return _a;
             }
         }

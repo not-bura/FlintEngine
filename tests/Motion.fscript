@@ -1,5 +1,10 @@
 component Motion motion { speed: float; }
 
+export fn ReadTarget(index) {
+    if (entity("target")) { return read(index); }
+    return 0;
+}
+
 export fn UpdateEntity(seconds: float) -> float {
     if (motion.present) {
         entity.transform.position.x += input.axis("Horizontal") * motion.speed * deltaTime;

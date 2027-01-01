@@ -16,6 +16,7 @@ namespace FlintEngine::Runtime
     public:
         using Callback = FlintStd::function<sf4(sf4, Script::Context)>;
         Callback BindContext(UTF8StringView name) const;
+
         auto Bindings() const
         {
             return m_assembly.Bindings();
@@ -25,12 +26,14 @@ namespace FlintEngine::Runtime
             const auto* _fn = m_assembly.Lookup("UpdateEntity");
             return _fn && _fn->Required().named;
         }
+
         using Curve = FlintStd::function<sf4(sf4)>;
-        explicit SceneProgram(Script::Assembly assembly, UTF8String name = "Game")
+        explicit SceneProgram(Script::Assembly assembly, UTF8String name = "Main")
             : m_name(FlintStd::move(name))
             , m_assembly(FlintStd::move(assembly))
         {
         }
+
         SceneProgram() = default;
         static UTF8String Module(const SceneObjects& source);
         SceneProgram(const SceneObjects& source, const Path& library);

@@ -12,7 +12,7 @@
 
 namespace FlintEngine::Editor
 {
-    void GamePlayback::Command(PlaybackCommand command, const SceneSession& source)
+    void ScenePlayback::Command(PlaybackCommand command, const SceneSession& source)
     {
         switch (command)
         {
@@ -45,7 +45,7 @@ namespace FlintEngine::Editor
         }
     }
 
-    void GamePlayback::Advance(float seconds)
+    void ScenePlayback::Advance(float seconds)
     {
         if (scene.Active() && !paused)
         {
@@ -53,9 +53,9 @@ namespace FlintEngine::Editor
         }
     }
 
-    VulkanViewport::VulkanViewport(HWND parent, bool game, FlintStd::function<void(size)> select,
+    VulkanViewport::VulkanViewport(HWND parent, bool isPreview, FlintStd::function<void(size)> select,
                                    FlintStd::function<void(const UTF8Text&)> error)
-        : m_game(game)
+        : m_isPreview(isPreview)
         , m_select(FlintStd::move(select))
         , m_error(FlintStd::move(error))
     {
@@ -68,7 +68,7 @@ namespace FlintEngine::Editor
         {
             throw FlintStd::runtime_error("Cannot register Vulkan viewport");
         }
-        m_window = CreateWindowW(_type.lpszClassName, game ? L"Game" : L"Scene", WS_CHILD | WS_CLIPSIBLINGS, 0, 0, 1, 1,
+        m_window = CreateWindowW(_type.lpszClassName, isPreview ? L"Preview" : L"Scene", WS_CHILD | WS_CLIPSIBLINGS, 0, 0, 1, 1,
                                  parent, nullptr, _type.hInstance, this);
         if (!m_window)
         {
@@ -112,7 +112,7 @@ namespace FlintEngine::Editor
         }
         if (m_runtime && m_visible && !IsIconic(GetAncestor(m_window, GA_ROOT)))
         {
-            m_dirty = !m_runtime->Frame(seconds, m_game && m_playing && !m_paused);
+            m_dirty = !m_runtime->Frame(seconds, m_isPreview && m_playing && !m_paused);
             if (!m_dirty)
             {
                 ++m_frames;
@@ -177,7 +177,7 @@ namespace FlintEngine::Editor
         }
     }
 
-    void VulkanViewport::Sync(UI::Rect bounds, const SceneSession& scene, GamePlayback& playback,
+    void VulkanViewport::Sync(UI::Rect bounds, const SceneSession& scene, ScenePlayback& playback,
                               FlintStd::shared_ptr<const UI::Definition> view)
     {
         const bool _newView = m_view != view;
@@ -256,7 +256,7 @@ namespace FlintEngine::Editor
                 m_dirty = true;
             }
             const bool _step = _playing && playback.paused && m_steps != playback.steps;
-            const bool _focus = m_game && _playing && !playback.paused && (_restart || m_paused);
+            const bool _focus = m_isPreview && _playing && !playback.paused && (_restart || m_paused);
             if (!m_visible || _restart || m_paused != playback.paused)
             {
                 m_last = GetTickCount64();
@@ -336,7 +336,7 @@ namespace FlintEngine::Editor
             if (message == WM_TIMER && _view->m_runtime && _view->m_visible)
             {
                 const auto _now = GetTickCount64();
-                const bool _navigate = !_view->m_game && GetCapture() == window;
+                const bool _navigate = !_view->m_isPreview && GetCapture() == window;
                 const float _seconds = FlintStd::min(0.1f, float(_now - _view->m_last) * 0.001f);
                 if (_navigate)
                 {
@@ -353,14 +353,14 @@ namespace FlintEngine::Editor
                 _view->m_last = _now;
                 return 0;
             }
-            if (message == WM_KILLFOCUS && _view->m_game && _view->m_playing)
+            if (message == WM_KILLFOCUS && _view->m_isPreview && _view->m_playing)
             {
                 Runtime::HandleInput(_view->m_playback->world, { window, message, key, data });
             }
             if (_view->m_runtime &&
                 (message == WM_KEYDOWN || message == WM_KEYUP || (message >= WM_MOUSEFIRST && message <= WM_MOUSELAST)))
             {
-                if (message == WM_LBUTTONDOWN && !_view->m_game)
+                if (message == WM_LBUTTONDOWN && !_view->m_isPreview)
                 {
                     _view->m_select(_view->m_runtime->Pick(short(LOWORD(data)), short(HIWORD(data))));
                     return 0;
@@ -370,16 +370,16 @@ namespace FlintEngine::Editor
                     SetFocus(GetParent(window));
                     return 0;
                 }
-                if ((_view->m_playing && !_view->m_paused) || !_view->m_game)
+                if ((_view->m_playing && !_view->m_paused) || !_view->m_isPreview)
                 {
                     if (message == WM_RBUTTONDOWN || message == WM_LBUTTONDOWN)
                     {
                         SetFocus(window);
                     }
-                    if (_view->m_game || message == WM_RBUTTONDOWN || message == WM_RBUTTONUP ||
+                    if (_view->m_isPreview || message == WM_RBUTTONDOWN || message == WM_RBUTTONUP ||
                         message == WM_MOUSEMOVE || message == WM_MOUSEWHEEL)
                     {
-                        if (_view->m_game && (message == WM_KEYDOWN || message == WM_KEYUP))
+                        if (_view->m_isPreview && (message == WM_KEYDOWN || message == WM_KEYUP))
                         {
                             if (Runtime::HandleInput(_view->m_playback->world, { window, message, key, data }))
                             {
@@ -387,12 +387,12 @@ namespace FlintEngine::Editor
                             }
                         }
                         _view->m_runtime->Message({ window, message, key, data });
-                        if (!_view->m_game && message == WM_RBUTTONDOWN)
+                        if (!_view->m_isPreview && message == WM_RBUTTONDOWN)
                         {
                             _view->m_last = GetTickCount64();
                             SetTimer(window, 1, 16, nullptr);
                         }
-                        if (!_view->m_game && (message == WM_MOUSEWHEEL || message == WM_RBUTTONUP))
+                        if (!_view->m_isPreview && (message == WM_MOUSEWHEEL || message == WM_RBUTTONUP))
                         {
                             _view->Draw(0);
                         }

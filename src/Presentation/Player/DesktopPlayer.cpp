@@ -28,13 +28,13 @@ namespace FlintEngine
             }
 #endif
 #ifdef FLINT_SCENE_AOT
-            _program = Runtime::SceneProgram(Script::Assembly::AOTGame());
+            _program = Runtime::SceneProgram(Script::Assembly::FromAOT());
 #elif defined(FLINT_PLAYER_ASSEMBLY)
             const auto _root = IO::ExecutableDirectory();
-            const auto _game = _root.Native() / "Game.fassembly";
-            if (FlintStd::filesystem::is_regular_file(_game))
+            const auto _entryAssembly = _root.Native() / "Main.fassembly";
+            if (FlintStd::filesystem::is_regular_file(_entryAssembly))
             {
-                _program = Runtime::SceneProgram(Script::Assembly::Load(Path::FromNative(_game)));
+                _program = Runtime::SceneProgram(Script::Assembly::Load(Path::FromNative(_entryAssembly)));
             }
             else
             {

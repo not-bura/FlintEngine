@@ -18,8 +18,8 @@ Release 版を生成します。Graphics API は Vulkan が既定です。<br>
 [環境別のビルド手順と対応範囲](FShader.md) を参照してください。
 
 Scene は Interpreter、JIT、AOT、2D はさらに Off を選べます。<br>
-Scene の AOT はプロジェクトと同じフォルダの Game.fscript を player.exe に組み込みます。<br>
-2D のスクリプトには同じフォルダの Game.fscript と BackgroundBlue が必要です。
+Scene の AOT はプロジェクトと同じフォルダの Main.fscript を player.exe に組み込みます。<br>
+2D のスクリプトには同じフォルダの Main.fscript と BackgroundBlue が必要です。
 
 > [!WARNING]
 > AOT は信頼できるコードにのみ使用してください。
@@ -52,6 +52,6 @@ cmake --install out/build/windows-x64/obj --config Release --component Player --
 
 配布時は `player.exe` と `main.flint` に加え、Scene 構成では `Scenes` フォルダも含めます。<br>
 初期シーンは Shapes2D です。<br>
-別のシーンは `player.exe path/to/game.flint` で指定するか、CMake の `FLINT_PLAYER_SCENE` に設定します。<br>
+別のシーンは `player.exe path/to/project.flint` で指定するか、CMake の `FLINT_PLAYER_SCENE` に設定します。<br>
 ビルド先の main.flint は Player のビルド時に更新されるため、編集には元のファイルを使います。<br>
 `--smoke` を先頭に指定すると非表示でフレームを描画し、成功時に終了値 0 を返します。

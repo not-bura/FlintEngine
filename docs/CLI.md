@@ -28,7 +28,7 @@ $bin = "./out/build/windows-x64/bin/Debug"
 flint> help
 flint> command list
 flint> ui check
-flint> scene check "D:\My Game\main.flint"
+flint> scene check "D:\My Project\main.flint"
 flint> exit
 ```
 

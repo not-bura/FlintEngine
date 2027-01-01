@@ -37,7 +37,7 @@ namespace FlintEngine::Script
         };
         struct Resume
         {
-            Op op;
+            Operator code;
             UTF8String name;
             ui4 src, second;
             ui4 dst;
@@ -97,19 +97,19 @@ namespace FlintEngine::Script
                 Word(bits);
                 Emit({ 0x66, 0x0f, 0x6e, static_cast<ui1>(0xc0 | (dst << 3)) }); // movd xmm,eax
             }
-            void Memory(ui1 op, ui1 xmm, ui4 slot)
+            void Memory(ui1 opcode, ui1 xmm, ui4 slot)
             {
-                Emit({ 0xf3, 0x0f, op, static_cast<ui1>(0x81 | (xmm << 3)) });
+                Emit({ 0xf3, 0x0f, opcode, static_cast<ui1>(0x81 | (xmm << 3)) });
                 Word(4 + slot * 4);
             }
-            void Reg(ui1 op, ui1 dst, ui1 src)
+            void Reg(ui1 opcode, ui1 dst, ui1 src)
             {
-                if (op == 0x10)
+                if (opcode == 0x10)
                 {
                     Emit({ 0x0f, 0x28, static_cast<ui1>(0xc0 | (dst << 3) | src) });
                     return;
                 }
-                Emit({ 0xf3, 0x0f, op, static_cast<ui1>(0xc0 | (dst << 3) | src) });
+                Emit({ 0xf3, 0x0f, opcode, static_cast<ui1>(0xc0 | (dst << 3) | src) });
             }
         };
     }
@@ -150,16 +150,16 @@ namespace FlintEngine::Script
             FlintEngine::Array<ui4, 256> _scores{};
             for (const auto& _i : source.m_body)
             {
-                if (_i.op >= Op::Add && _i.op <= Op::Div)
+                if (_i.code >= Operator::Add && _i.code <= Operator::Div)
                 {
                     _scores[_i.dst] += 3;
                 }
-                if (_i.op != Op::Literal && _i.op != Op::Jump)
+                if (_i.code != Operator::Literal && _i.code != Operator::Jump)
                 {
                     ++_scores[_i.a];
                 }
-                if ((_i.op >= Op::Add && _i.op <= Op::Div) || _i.op == Op::BranchLessFalse || _i.op == Op::Less ||
-                    _i.op == Op::Equal)
+                if ((_i.code >= Operator::Add && _i.code <= Operator::Div) || _i.code == Operator::BranchLessFalse || _i.code == Operator::Less ||
+                    _i.code == Operator::Equal)
                 {
                     ++_scores[_i.b];
                 }
@@ -197,18 +197,18 @@ namespace FlintEngine::Script
                 m_code.Memory(0x11, 0, slot);
             }
         }
-        void Binary(ui1 op, ui4 rhs)
+        void Binary(ui1 opcode, ui4 rhs)
         {
             if (m_xmm[rhs])
             {
-                m_code.Reg(op, 0, m_xmm[rhs]);
+                m_code.Reg(opcode, 0, m_xmm[rhs]);
             }
             else
             {
-                m_code.Memory(op, 0, rhs);
+                m_code.Memory(opcode, 0, rhs);
             }
         }
-        void Math(Op op, ui4 src, ui4 second, ui4 dst, UTF8String name = {})
+        void Math(Operator code, ui4 src, ui4 second, ui4 dst, UTF8String name = {})
         {
             // Yield to the host for libm, then resume with the same frame and instruction budget.
             for (ui4 i = 0; i < 256; ++i)
@@ -220,7 +220,7 @@ namespace FlintEngine::Script
             }
             m_code.Emit({ 0x89, 0x11 });
             m_code.Exit(static_cast<ui4>(m_code.math.size() + 2));
-            m_code.math.push_back({ op, FlintStd::move(name), src, second, dst, m_code.Here() });
+            m_code.math.push_back({ code, FlintStd::move(name), src, second, dst, m_code.Here() });
             for (ui4 i = 0; i < 256; ++i)
             {
                 if (m_xmm[i])
@@ -229,10 +229,10 @@ namespace FlintEngine::Script
                 }
             }
         }
-        static ui1 Arithmetic(Op op)
+        static ui1 Arithmetic(Operator code)
         {
-            constexpr ui1 OPS[] = { 0x58, 0x5c, 0x59, 0x5e };
-            return OPS[static_cast<ui1>(op) - static_cast<ui1>(Op::Add)];
+            constexpr ui1 OPCODES[] = { 0x58, 0x5c, 0x59, 0x5e };
+            return OPCODES[static_cast<ui1>(code) - static_cast<ui1>(Operator::Add)];
         }
 
         // A straight chain of arithmetic with constants can stay entirely in XMM0.
@@ -247,17 +247,17 @@ namespace FlintEngine::Script
             ui1 _current = 0;
             for (const auto& _i : fn.m_body)
             {
-                if (_i.op == Op::Literal && _i.dst != _current)
+                if (_i.code == Operator::Literal && _i.dst != _current)
                 {
                     _known[_i.dst] = true;
                     _bits[_i.dst] = _i.data;
                 }
-                else if (_i.op >= Op::Add && _i.op <= Op::Div && _i.a == _current && _known[_i.b])
+                else if (_i.code >= Operator::Add && _i.code <= Operator::Div && _i.a == _current && _known[_i.b])
                 {
                     _current = _i.dst;
                     _known[_current] = false;
                 }
-                else if (_i.op != Op::Return || &_i != &fn.m_body.back() || _i.a != _current)
+                else if (_i.code != Operator::Return || &_i != &fn.m_body.back() || _i.a != _current)
                 {
                     return false;
                 }
@@ -267,14 +267,14 @@ namespace FlintEngine::Script
             m_checks.push_back(m_code.Jump(0x82));
             for (const auto& _i : fn.m_body)
             {
-                if (_i.op == Op::Literal)
+                if (_i.code == Operator::Literal)
                 {
                     _bits[_i.dst] = _i.data;
                 }
-                else if (_i.op != Op::Return)
+                else if (_i.code != Operator::Return)
                 {
                     m_code.Immediate(_bits[_i.b], 5);
-                    m_code.Reg(Arithmetic(_i.op), 0, 5);
+                    m_code.Reg(Arithmetic(_i.code), 0, 5);
                 }
             }
             return true;
@@ -304,23 +304,23 @@ namespace FlintEngine::Script
         {
             auto _adjust = FlintEngine::List<si4>::WithSize(body.size());
             auto _incoming = FlintEngine::List<ui4>::WithSize(body.size());
-            for (const auto& _op : body)
+            for (const auto& _instruction : body)
             {
-                if (_op.op == Op::Jump || _op.op == Op::Branch || _op.op == Op::BranchLessFalse)
+                if (_instruction.code == Operator::Jump || _instruction.code == Operator::Branch || _instruction.code == Operator::BranchLessFalse)
                 {
-                    ++_incoming[_op.data];
+                    ++_incoming[_instruction.data];
                 }
             }
             for (size i = 0; i < body.size(); ++i)
             {
                 const auto& _test = body[i];
-                if (_test.op != Op::BranchLessFalse && _test.op != Op::Branch)
+                if (_test.code != Operator::BranchLessFalse && _test.code != Operator::Branch)
                 {
                     continue;
                 }
                 const size _left = i + 1;
                 const size _right = _test.data;
-                if (_right <= _left || body[_right - 1].op != Op::Jump)
+                if (_right <= _left || body[_right - 1].code != Operator::Jump)
                 {
                     continue;
                 }
@@ -332,7 +332,7 @@ namespace FlintEngine::Script
                 bool _simple = true;
                 for (size j = _left; j < _join; ++j)
                 {
-                    if ((j != _left && j != _right && starts[j]) || (j != _right - 1 && body[j].op >= Op::Branch))
+                    if ((j != _left && j != _right && starts[j]) || (j != _right - 1 && body[j].code >= Operator::Branch))
                     {
                         _simple = false;
                         break;
@@ -365,17 +365,17 @@ namespace FlintEngine::Script
             _starts.back() = true;
             for (size i = 0; i < _body.size(); ++i)
             {
-                const auto& _op = _body[i];
-                for (auto _r : { _op.a, _op.b, _op.dst })
+                const auto& _instruction = _body[i];
+                for (auto _r : { _instruction.a, _instruction.b, _instruction.dst })
                 {
                     _width = FlintStd::max(_width, static_cast<ui4>(_r) + 1);
                 }
-                if (_op.op == Op::Jump || _op.op == Op::Branch || _op.op == Op::BranchLessFalse)
+                if (_instruction.code == Operator::Jump || _instruction.code == Operator::Branch || _instruction.code == Operator::BranchLessFalse)
                 {
-                    _starts[_op.data] = true;
+                    _starts[_instruction.data] = true;
                     _starts[i + 1] = true;
                 }
-                if (_op.op == Op::Return || _op.op == Op::Call)
+                if (_instruction.code == Operator::Return || _instruction.code == Operator::Call)
                 {
                     _starts[i + 1] = true;
                 }
@@ -397,7 +397,7 @@ namespace FlintEngine::Script
             const auto _repeatTest = [&](size index)
             {
                 const auto& _jump = _body[index];
-                return _jump.op == Op::Jump && _jump.data < index && _body[_jump.data].op == Op::BranchLessFalse &&
+                return _jump.code == Operator::Jump && _jump.data < index && _body[_jump.data].code == Operator::BranchLessFalse &&
                        _body[_jump.data].data == index + 1;
             };
             const auto _adjust = FoldCosts(_body, _starts);
@@ -433,8 +433,8 @@ namespace FlintEngine::Script
                     }
                     // Each cycle crosses a backward edge. Check before it, at calls and at exits.
                     const auto& _last = _body[_end - 1];
-                    if (_last.op == Op::Return || _last.op == Op::Call ||
-                        ((_last.op == Op::Jump || _last.op == Op::Branch || _last.op == Op::BranchLessFalse) &&
+                    if (_last.code == Operator::Return || _last.code == Operator::Call ||
+                        ((_last.code == Operator::Jump || _last.code == Operator::Branch || _last.code == Operator::BranchLessFalse) &&
                          _last.data < _end))
                     {
                         m_checks.push_back(m_code.Jump(0x88));
@@ -444,13 +444,13 @@ namespace FlintEngine::Script
                 const auto _a = base + _i.a;
                 const auto _b = base + _i.b;
                 const auto _dst = base + _i.dst;
-                switch (_i.op)
+                switch (_i.code)
                 {
-                case Op::LoadInput:
+                case Operator::LoadInput:
                     m_code.Emit({ 0xf3, 0x41, 0x0f, 0x10, 0x80 }); // movss xmm0, [r8 + offset]
                     m_code.Word(_i.data * 4);
                     break;
-                case Op::StoreOutput:
+                case Operator::StoreOutput:
                     Load(_a);
                     // Reject NaN and infinity before publishing the value.
                     m_code.Emit({ 0x66, 0x0f, 0x7e, 0xc0, 0x25 });
@@ -461,69 +461,69 @@ namespace FlintEngine::Script
                     m_code.Emit({ 0xf3, 0x41, 0x0f, 0x11, 0x81 }); // movss [r9 + offset], xmm0
                     m_code.Word(_i.data * 4);
                     continue;
-                case Op::LoadKey:
+                case Operator::LoadKey:
                     m_code.Emit({ 0x48, 0x8b, 0x81 });
                     m_code.Word(offsetof(Frame, keys));
                     m_code.Emit({ 0x80, 0xb8 });
                     m_code.Word(_i.data);
                     m_code.Emit({ 0, 0x0f, 0x95, 0xc0, 0x0f, 0xb6, 0xc0, 0xf3, 0x0f, 0x2a, 0xc0 });
                     break;
-                case Op::Literal:
+                case Operator::Literal:
                     m_code.Immediate(_i.data);
                     break;
-                case Op::Copy:
+                case Operator::Copy:
                     Load(_a);
                     break;
-                case Op::Add:
-                case Op::Sub:
-                case Op::Mul:
-                case Op::Div:
+                case Operator::Add:
+                case Operator::Sub:
+                case Operator::Mul:
+                case Operator::Div:
                 {
                     if (_dst == _a && m_xmm[_dst])
                     {
                         if (m_xmm[_b])
                         {
-                            m_code.Reg(Arithmetic(_i.op), m_xmm[_dst], m_xmm[_b]);
+                            m_code.Reg(Arithmetic(_i.code), m_xmm[_dst], m_xmm[_b]);
                         }
                         else
                         {
-                            m_code.Memory(Arithmetic(_i.op), m_xmm[_dst], _b);
+                            m_code.Memory(Arithmetic(_i.code), m_xmm[_dst], _b);
                         }
                         continue;
                     }
                     Load(_a);
-                    Binary(Arithmetic(_i.op), _b);
+                    Binary(Arithmetic(_i.code), _b);
                     break;
                 }
-                case Op::Neg:
+                case Operator::Neg:
                     Load(_a, 5);
                     m_code.Immediate(0x80000000u);
                     m_code.Emit({ 0x0f, 0x57, 0xc5 });
                     break;
-                case Op::Less:
-                case Op::Equal:
+                case Operator::Less:
+                case Operator::Equal:
                     Load(_a);
                     Binary(0xc2, _b);
-                    m_code.Emit({ static_cast<ui1>(_i.op == Op::Less) });
+                    m_code.Emit({ static_cast<ui1>(_i.code == Operator::Less) });
                     m_code.Reg(0x10, 5, 0);
                     m_code.Immediate(0x3f800000);
                     m_code.Emit({ 0x0f, 0x54, 0xc5 });
                     break;
-                case Op::Property:
-                case Op::SetProperty:
-                case Op::Has:
-                case Op::Entity:
-                    Math(_i.op, _a, _b, _dst, fn.m_names[_i.data]);
+                case Operator::Property:
+                case Operator::SetProperty:
+                case Operator::Has:
+                case Operator::Entity:
+                    Math(_i.code, _a, _b, _dst, fn.m_names[_i.data]);
                     continue;
-                case Op::Sin:
-                case Op::Cos:
-                case Op::Read:
-                case Op::Write:
-                case Op::Held:
-                case Op::Mod:
-                    Math(_i.op, _a, _b, _dst);
+                case Operator::Sin:
+                case Operator::Cos:
+                case Operator::Read:
+                case Operator::Write:
+                case Operator::Held:
+                case Operator::Mod:
+                    Math(_i.code, _a, _b, _dst);
                     continue;
-                case Op::Call:
+                case Operator::Call:
                     Load(_a);
                     if (depth < 64 && TryChain(*fn.m_calls[_i.data]))
                     {
@@ -532,16 +532,16 @@ namespace FlintEngine::Script
                     }
                     Generate(*fn.m_calls[_i.data], base + _width, _dst, depth + 1);
                     continue;
-                case Op::BranchLessFalse:
+                case Operator::BranchLessFalse:
                     Compare(_b, _a);
                     _fixups.push_back({ m_code.Jump(0x86), _i.data });
                     continue;
-                case Op::Branch:
+                case Operator::Branch:
                     Load(_a);
                     m_code.Emit({ 0x0f, 0x57, 0xed, 0x0f, 0x2e, 0xc5, 0x7a, 0x06 }); // unordered counts as true
                     _fixups.push_back({ m_code.Jump(0x84), _i.data });
                     continue;
-                case Op::Jump:
+                case Operator::Jump:
                     if (_repeatTest(pc))
                     {
                         // Repeat the header test at the tail and fall through on loop exit.
@@ -552,7 +552,7 @@ namespace FlintEngine::Script
                     }
                     _fixups.push_back({ m_code.Jump(), _i.data });
                     continue;
-                case Op::Return:
+                case Operator::Return:
                     Load(_a);
                     if (base)
                     {
@@ -638,11 +638,11 @@ namespace FlintEngine::Script
             const auto& _resume = m_image->math.at(_status - 2);
             const auto _x = _frame.slots[_resume.src];
             const auto _y = _frame.slots[_resume.second];
-            _frame.slots[_resume.dst] = !_resume.name.empty()   ? context.Named(_resume.op, _resume.name, _x)
-                                        : _resume.op == Op::Sin ? FlintStd::sin(_x)
-                                        : _resume.op == Op::Cos ? FlintStd::cos(_x)
-                                        : _resume.op == Op::Mod ? FlintStd::fmod(_x, _y)
-                                                                : context.Apply(_resume.op, _x, _y);
+            _frame.slots[_resume.dst] = !_resume.name.empty()   ? context.Named(_resume.code, _resume.name, _x)
+                                        : _resume.code == Operator::Sin ? FlintStd::sin(_x)
+                                        : _resume.code == Operator::Cos ? FlintStd::cos(_x)
+                                        : _resume.code == Operator::Mod ? FlintStd::fmod(_x, _y)
+                                                                : context.Apply(_resume.code, _x, _y);
             _offset = _resume.offset;
         }
     }
