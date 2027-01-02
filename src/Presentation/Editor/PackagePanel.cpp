@@ -14,85 +14,6 @@
 
 namespace FlintEngine::Editor
 {
-    PackagePanel::~PackagePanel()
-    {
-        if (importProcess)
-        {
-            CloseHandle(importProcess);
-        }
-    }
-
-    void PackagePanel::StartImport(HWND window, const File& source)
-    {
-        if (importProcess)
-        {
-            throw FlintStd::runtime_error("An import is already running");
-        }
-        stage = FlintStd::filesystem::temp_directory_path() /
-                FlintStd::NativeString(FlintStd::format("FlintImport-{}-{}", GetCurrentProcessId(), GetTickCount64()));
-        if (!FlintStd::filesystem::create_directory(stage))
-        {
-            throw FlintStd::runtime_error("Cannot create import folder");
-        }
-        wchar_t _system[MAX_PATH]{};
-        GetSystemDirectoryW(_system, MAX_PATH);
-        const auto _shell = FlintStd::wstring(_system) + L"\\WindowsPowerShell\\v1.0\\powershell.exe";
-        const auto _base = IO::ExecutableDirectory();
-        auto _script = _base.Native() / "tools/ReadPackage.ps1";
-        if (!FlintStd::filesystem::exists(_script))
-        {
-            _script = File(FLINT_ROOT) / "tools/ReadPackage.ps1";
-        }
-        auto _command = L"powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass "
-                        L"-File \"" +
-                        _script.wstring() + L"\" -Source \"" + source.wstring() + L"\" -Stage \"" + stage.wstring() +
-                        L"\"";
-        STARTUPINFOW _startup{ sizeof(STARTUPINFOW) };
-        PROCESS_INFORMATION _process{};
-        if (!CreateProcessW(_shell.c_str(), _command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr,
-                            _script.parent_path().c_str(), &_startup, &_process))
-        {
-            FlintStd::filesystem::remove(stage);
-            throw FlintStd::runtime_error("Cannot start package import");
-        }
-        CloseHandle(_process.hThread);
-        importProcess = _process.hProcess;
-        SetTimer(GetAncestor(window, GA_ROOTOWNER), 5, 250, nullptr);
-        status = "Reading package...";
-    }
-
-    bool PackagePanel::Poll(HWND window)
-    {
-        if (!importProcess || WaitForSingleObject(importProcess, 0) != WAIT_OBJECT_0)
-        {
-            return false;
-        }
-        KillTimer(window, 5);
-        DWORD _code = 1;
-        GetExitCodeProcess(importProcess, &_code);
-        CloseHandle(importProcess);
-        importProcess = nullptr;
-        status = "Import failed. Check the URL, Git installation or archive layout.";
-        if (!_code)
-        {
-            try
-            {
-                const auto _p = store.Import(stage / "content/package.json");
-                Reset();
-                selected = _p.id;
-                version = _p.version;
-                status = "Added to registry: " + selected;
-            }
-            catch (...)
-            {
-                status = "Invalid package or duplicate version";
-            }
-        }
-        FlintStd::error_code _error;
-        FlintStd::filesystem::remove_all(stage, _error);
-        return true;
-    }
-
     void PackagePanel::Sync(const Path& project)
     {
         const auto _root = project.Empty() ? File{} : project.Native().parent_path() / L"Packages";
@@ -243,18 +164,12 @@ namespace FlintEngine::Editor
         OPENFILENAMEW _dialog{};
         _dialog.lStructSize = sizeof(_dialog);
         _dialog.hwndOwner = window;
-        _dialog.lpstrFilter = L"Flint packages\0package.json;*.fscript;*.tgz;*.tar.gz;*.zip\0";
+        _dialog.lpstrFilter = L"Flint packages (*.fpackage)\0*.fpackage\0";
         _dialog.lpstrFile = _name;
         _dialog.nMaxFile = 32768;
         _dialog.Flags = OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR;
         if (GetOpenFileNameW(&_dialog))
         {
-            const auto _ext = Lower(FlintStd::FromNativeString(File(_name).extension().string()));
-            if (_ext == ".tgz" || _ext == ".gz" || _ext == ".zip")
-            {
-                StartImport(window, _name);
-                return;
-            }
             const auto _p = store.Import(_name);
             Reset();
             selected = _p.id;
@@ -280,21 +195,8 @@ namespace FlintEngine::Editor
                 status = store.warning.empty() ? "Registry refreshed" : store.warning;
                 return;
             }
-            if (id == "pkgGit" || id == "pkgName")
+            if (id == "pkgName")
             {
-                if (id == "pkgGit")
-                {
-                    if (!query.starts_with("https://") ||
-                        query.find_first_not_of(
-                            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._/:") != query.NPOS)
-                    {
-                        typing = window;
-                        status = "Paste an HTTPS Git URL into search, then click + Git URL";
-                        return;
-                    }
-                    StartImport(window, ToWide(query));
-                    return;
-                }
                 const auto _at = query.find('@');
                 const auto* _package = store.Find(query.substr(0, _at), _at == query.NPOS ? "" : query.substr(_at + 1));
                 if (!_package)
@@ -397,7 +299,7 @@ namespace FlintEngine::Editor
         }
         catch (...)
         {
-            status = "Invalid package.json. Check name, version and dependencies.";
+            status = "Invalid .fpackage. Check name, version and dependencies.";
         }
     }
 
@@ -462,7 +364,7 @@ namespace FlintEngine::Editor
                                                                     : "";
             _cell(0, 60 + i * 44, _split, 23, _item.title, _bg, _text, "select", _item.id);
             _cell(0, 83 + i * 44, _split, 21,
-                  (_item.legacy ? "Script" : _item.version) + UTF8String("   ") + _state, _bg, _accent, "select",
+                  _item.version + UTF8String("   ") + _state, _bg, _accent, "select",
                   _item.id);
         }
         _cell(0, _h - 24, _split, 24, FlintStd::format("{} packages  /  Sort: {}", _list.size(), SORTS[sort]), _bar,
@@ -480,7 +382,7 @@ namespace FlintEngine::Editor
                   !query.empty() ? "No matches"
                   : source == 2  ? "No updates available"
                   : source       ? "No packages installed"
-                                 : "Add package.json or a .fscript file to get started",
+                                 : "Add a .fpackage file to get started",
                   _base, _dim);
             return;
         }
@@ -519,9 +421,7 @@ namespace FlintEngine::Editor
             {
                 if (item.id == selected)
                 {
-                    _line(item.legacy ? "Standalone script"
-                                      : item.version + (_installed && item.version == _pin ? "    Installed"
-                                                                                           : "    Select version"),
+                    _line(item.version + (_installed && item.version == _pin ? "    Installed" : "    Select version"),
                           "version", item.version);
                 }
             }
@@ -546,16 +446,13 @@ namespace FlintEngine::Editor
         else if (tab == 5)
         {
             FlintStd::error_code _error;
-            if (!_p.legacy)
+            for (const auto& item :
+                 FlintStd::filesystem::directory_iterator(_p.source.parent_path() / "Samples~", _error))
             {
-                for (const auto& item :
-                     FlintStd::filesystem::directory_iterator(_p.source.parent_path() / "Samples~", _error))
+                if (item.path().extension() == ".fscript" && item.is_regular_file(_error))
                 {
-                    if (item.path().extension() == ".fscript" && item.is_regular_file(_error))
-                    {
-                        const auto _name = Path::FromNative(item.path().filename()).ToUTF8();
-                        _line("Import   " + UTF8String(_name.View()), "sample", UTF8String(_name.View()));
-                    }
+                    const auto _name = Path::FromNative(item.path().filename()).ToUTF8();
+                    _line("Import   " + UTF8String(_name.View()), "sample", UTF8String(_name.View()));
                 }
             }
             if (_lines.empty())
@@ -576,10 +473,7 @@ namespace FlintEngine::Editor
             {
                 try
                 {
-                    document =
-                        _p.legacy
-                            ? ""
-                            : PackageStore::Read(_p.source.parent_path() / (tab == 3 ? "README.md" : "CHANGELOG.md"));
+                    document = PackageStore::Read(_p.source.parent_path() / (tab == 3 ? "README.md" : "CHANGELOG.md"));
                     UTF8Text _validated(document);
                 }
                 catch (...)

@@ -44,12 +44,11 @@ namespace FlintEngine::Editor
         const auto _line = [&](si4 y, Color32 color, UTF8String label)
         { _draw({ _card.x + 14, _card.y + y, _card.width - 28, 23 }, _surface, color, FlintStd::move(label)); };
         _line(6, _text, "Remove from project?");
-        _line(32, _focus, id + (version.empty() ? "" : "  " + version));
+        _line(32, _focus, id + "  " + version);
         if (_card.height >= 140)
         {
             _line(62, { 181, 194, 210, 255 },
-                  version.empty() ? "The installed script file will be deleted."
-                                  : "Unused dependencies will also be removed.");
+                  "Unused dependencies will also be removed.");
         }
         _draw(_layout.cancel, { 58, 70, 85, 255 }, confirm ? _text : _focus, confirm ? "Cancel" : "> Cancel");
         _draw(_layout.remove, { 134, 54, 63, 255 }, _text, confirm ? "> Remove" : "Remove");

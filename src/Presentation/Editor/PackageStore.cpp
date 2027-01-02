@@ -93,21 +93,29 @@ namespace FlintEngine::Editor
             return _items;
         }
 
+        File Definition(const File& folder)
+        {
+            File _definition;
+            for (const auto& item : fs::directory_iterator(folder))
+            {
+                if (_wcsicmp(item.path().extension().c_str(), L".fpackage") == 0)
+                {
+                    Require(_definition.empty() && !Linked(item.path()) && item.is_regular_file(),
+                            "Expected one .fpackage file at the package root");
+                    _definition = item.path();
+                }
+            }
+            Require(!_definition.empty(), "Missing .fpackage file");
+            return _definition;
+        }
+
         Package Parse(const File& file)
         {
             Package _p;
             _p.source = file;
             Require(!Linked(file), "Missing or linked package");
-            if (_wcsicmp(file.extension().c_str(), L".fscript") == 0)
-            {
-                _p.legacy = true;
-                _p.title = UTF8(file.stem());
-                _p.id = "file:" + UTF8(file.filename());
-                _p.description = "Standalone FlintScript";
-                return _p;
-            }
+            Require(_wcsicmp(file.extension().c_str(), L".fpackage") == 0, "Select a .fpackage file");
 
-            Require(file.filename() == L"package.json", "Select package.json or a .fscript file");
             const auto _json = JsonObject::Parse(ToHString(PackageStore::Read(file)));
             _p.id = FromWide(_json.GetNamedString(L"name"));
             _p.version = FromWide(_json.GetNamedString(L"version"));
@@ -128,11 +136,6 @@ namespace FlintEngine::Editor
         {
             fs::create_directories(destination);
             Require(!Linked(destination), "Linked package directory");
-            if (package.legacy)
-            {
-                fs::copy_file(package.source, destination / package.source.filename());
-                return;
-            }
             const auto _target = destination / FlintStd::NativeString(package.id + "@" + package.version);
             for (auto dir = fs::canonical(destination); ; dir = dir.parent_path())
             {
@@ -148,20 +151,22 @@ namespace FlintEngine::Editor
             try
             {
                 const auto _base = package.source.parent_path();
-                for (const auto& item : fs::recursive_directory_iterator(_base))
+                for (auto it = fs::recursive_directory_iterator(_base); it != fs::recursive_directory_iterator(); ++it)
                 {
+                    const auto& item = *it;
+                    if (item.path().filename() == L".git")
+                    {
+                        it.disable_recursion_pending();
+                        continue;
+                    }
                     const auto _relative = item.path().lexically_relative(_base);
                     Require(!Linked(item.path()), "Linked package files are unsupported");
                     if (!item.is_regular_file())
                     {
                         continue;
                     }
-                    const auto _ext = item.path().extension();
-                    if (_relative == L"package.json" || _ext == L".md" || _ext == L".fscript")
-                    {
-                        fs::create_directories((_stage / _relative).parent_path());
-                        fs::copy_file(item.path(), _stage / _relative);
-                    }
+                    fs::create_directories((_stage / _relative).parent_path());
+                    fs::copy_file(item.path(), _stage / _relative);
                 }
                 fs::rename(_stage, _target);
             }
@@ -226,7 +231,7 @@ namespace FlintEngine::Editor
                 direct = Dependencies(_data, L"dependencies");
                 resolved = Dependencies(_data, L"resolved");
             }
-            const auto _scan = [&](const File& folder, bool scriptsOnly, bool local)
+            const auto _scan = [&](const File& folder, bool local)
             {
                 if (!fs::exists(folder))
                 {
@@ -239,24 +244,19 @@ namespace FlintEngine::Editor
                     {
                         continue;
                     }
-                    const bool _folder = item.is_directory();
-                    if (_folder ? scriptsOnly || !fs::exists(item.path() / "package.json") :
-                        _wcsicmp(item.path().extension().c_str(), L".fscript") != 0)
+                    if (!item.is_directory())
                     {
                         continue;
                     }
                     try
                     {
-                        auto _p = Parse(_folder ? item.path() / "package.json" : item.path());
-                        if (_folder && UTF8(item.path().filename()) != _p.id + "@" + _p.version)
+                        auto _p = Parse(Definition(item.path()));
+                        if (local && UTF8(item.path().filename()) != _p.id + "@" + _p.version)
                         {
                             continue;
                         }
                         _p.local = local;
-                        if (local && _p.legacy)
-                        {
-                            resolved[_p.id] = direct[_p.id] = "";
-                        }
+
                         if (!Find(_p.id, _p.version))
                         {
                             catalog.push_back(FlintStd::move(_p));
@@ -270,14 +270,12 @@ namespace FlintEngine::Editor
             };
             if (!root.empty())
             {
-                _scan(root, true, true);
-                _scan(root / "Cache", false, true);
-                _scan(root / "Registry", false, false);
+                _scan(root / "Cache", true);
             }
-            _scan(registry, false, false);
+            _scan(registry, false);
             if (!bundled.empty())
             {
-                _scan(bundled, false, false);
+                _scan(bundled, false);
             }
             FlintStd::sort(catalog.begin(), catalog.end(), [](const auto& a, const auto& b)
             {
@@ -302,7 +300,8 @@ namespace FlintEngine::Editor
 
     PackageStore::Package PackageStore::Import(const File& source)
     {
-        const auto _package = Parse(source);
+        const auto _package = Parse(fs::absolute(source));
+        Require(fs::equivalent(Definition(_package.source.parent_path()), _package.source), "Invalid package root");
         Copy(_package, registry);
         Load();
         return _package;
@@ -314,30 +313,14 @@ namespace FlintEngine::Editor
         Require(!blocked, warning);
         fs::create_directories(root);
         Require(!Linked(root), "Linked project directory");
-        if (package.legacy)
-        {
-            if (remove)
-            {
-                Require(package.source.parent_path() == root && fs::is_regular_file(package.source), "Invalid script");
-                fs::remove(package.source);
-            }
-            else
-            {
-                Copy(package, root);
-            }
-            Load();
-            return;
-        }
 
-        Versions _requested, _resolved;
-        for (const auto& [id, version] : direct)
+        Versions _requested = direct;
+        Versions _resolved;
+        if (remove)
         {
-            if (!version.empty() && id != package.id)
-            {
-                _requested[id] = version;
-            }
+            _requested.erase(package.id);
         }
-        if (!remove)
+        else
         {
             _requested[package.id] = package.version;
         }
