@@ -27,13 +27,6 @@ namespace FlintEngine::Editor
         UTF8String selected, version, query, status, document;
         si4 source = 0, sort = 0, tab = 0, first = 0, offset = 0;
         HWND typing = nullptr;
-        HANDLE importProcess = nullptr;
-        File stage;
-
-        ~PackagePanel();
-
-        void StartImport(HWND window, const File& source);
-        bool Poll(HWND window);
 
         void Sync(const Path& project);
         void Reset();

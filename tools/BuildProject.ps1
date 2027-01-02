@@ -71,9 +71,7 @@ try {
     if ($scriptEnabled -or $sceneAOT) {
         $packages = Join-Path (Split-Path -Parent $Scene) 'Packages'
         if (Test-Path -LiteralPath $packages -PathType Container) {
-            $scripts = @(Get-ChildItem -LiteralPath $packages -File -Filter '*.fscript' |
-                Where-Object { $_.Extension -eq '.fscript' -and !($_.Attributes -band [IO.FileAttributes]::ReparsePoint) } |
-                Sort-Object Name)
+            $scripts = @()
             $manifest = Join-Path $packages 'manifest.json'
             if (Test-Path -LiteralPath $manifest) {
                 $lockData = [IO.File]::ReadAllText($manifest) | ConvertFrom-Json
@@ -83,18 +81,26 @@ try {
                         throw 'Invalid package identifier or version'
                     }
                     $folder = Join-Path $packages "Cache/$($entry.Name)@$($entry.Value)"
-                    if (!(Test-Path -LiteralPath "$folder/package.json" -PathType Leaf)) { throw "Missing package $folder" }
-                    if (Test-Path -LiteralPath "$folder/Runtime" -PathType Container) {
-                        $scripts += @(Get-ChildItem -LiteralPath "$folder/Runtime" -File -Recurse -Filter '*.fscript' |
-                            Where-Object { !($_.Attributes -band [IO.FileAttributes]::ReparsePoint) } | Sort-Object FullName)
+                    $definitions = @(Get-ChildItem -LiteralPath $folder -File -Filter '*.fpackage' -Force)
+                    if ($definitions.Count -ne 1) { throw "Expected one .fpackage in $folder" }
+                    $package = [IO.File]::ReadAllText($definitions[0].FullName) | ConvertFrom-Json
+                    if ($package.name -cne $entry.Name -or $package.version -cne $entry.Value) {
+                        throw "Package does not match manifest: $folder"
+                    }
+                    $sampleRoot = [IO.Path]::GetFullPath((Join-Path $folder 'Samples~')) + [IO.Path]::DirectorySeparatorChar
+                    $files = Get-ChildItem -LiteralPath $folder -File -Recurse -Filter '*.fscript' |
+                        Where-Object {
+                            !$_.FullName.StartsWith($sampleRoot, [StringComparison]::OrdinalIgnoreCase) -and
+                            !($_.Attributes -band [IO.FileAttributes]::ReparsePoint)
+                        } | Sort-Object FullName
+                    foreach ($file in $files) {
+                        $scripts += [IO.File]::ReadAllText($file.FullName)
                     }
                 }
             }
             if ($scripts.Count) {
                 $sources = @([IO.File]::ReadAllText($scriptSource))
-                foreach ($file in $scripts) {
-                    $sources += [IO.File]::ReadAllText($file.FullName)
-                }
+                $sources += $scripts
                 $scriptSource = Join-Path $PWD "$build/Main.fscript"
                 [IO.Directory]::CreateDirectory((Split-Path -Parent $scriptSource)) | Out-Null
                 [IO.File]::WriteAllText($scriptSource, ($sources -join "`n"))

@@ -181,7 +181,6 @@ if(FLINT_BUILD_EDITOR)
     flint_scene_library(Editor bin)
     install(FILES ${scene_modules} DESTINATION Scenes COMPONENT Editor)
     install(DIRECTORY assets/packages DESTINATION assets COMPONENT Editor)
-    install(FILES tools/ReadPackage.ps1 DESTINATION tools COMPONENT Editor)
 endif()
 
 add_library(FlintWindow STATIC EXCLUDE_FROM_ALL src/Presentation/Window.cpp src/Presentation/GUI.h)

@@ -21,7 +21,6 @@ namespace FlintEngine::Editor
             UTF8String id, title, version, author, description;
             Versions dependencies;
             FlintEngine::Array<ui4, 3> number = decltype(number)::Filled(0);
-            bool legacy = false;
             bool local = false;
         };
 

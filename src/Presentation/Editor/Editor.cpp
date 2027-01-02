@@ -2412,11 +2412,6 @@ namespace FlintEngine::Editor
                 return 0;
             }
             case WM_TIMER:
-                if (window == mainWindow && key == 5 && packages.Poll(window))
-                {
-                    UpdateViews();
-                    return 0;
-                }
                 if (window == mainWindow && key == 4 && build.process)
                 {
                     if (WaitForSingleObject(build.process, 0) == WAIT_OBJECT_0)
