@@ -42,6 +42,7 @@ Array<ui4, SLOT_COUNT> m_slots = decltype(m_slots)::Filled(0);
 
 ## 書式
 
+- 演算子オーバーロードの宣言と定義では、operator と演算子の間、演算子と引数リストの間に空白を1個ずつ置く。例は `operator == (const T& rhs)`、`operator [] (::size index)`、`operator () ()`。変換演算子も `operator UTF8StringView ()` とする。
 - UTF-8、BOM なし、LF、末尾改行、空白4個の字下げを使う。タブは使わない。
 - 波括弧は Allman 形式。制御文は本体が1文でも必ず囲み、改行して字下げする。
 - コンストラクターの初期化子は先頭から改行し、1段下げて行頭の `:` と `,` を揃える。その直後と二項演算子の前後、カンマの後、空でない初期化リストの内側に空白を置く。

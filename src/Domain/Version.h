@@ -41,7 +41,7 @@ namespace FlintEngine
         {
             return m_value;
         }
-        constexpr auto operator<=>(const Version&) const = default;
+        constexpr auto operator <=> (const Version&) const = default;
 
         constexpr Bytes LittleEndian() const noexcept
         {

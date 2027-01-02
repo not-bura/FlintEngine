@@ -69,7 +69,7 @@ namespace FlintEngine
         {
             return !m_size;
         }
-        constexpr T& operator[](::size index) const noexcept
+        constexpr T& operator [] (::size index) const noexcept
         {
             return m_data[index];
         }

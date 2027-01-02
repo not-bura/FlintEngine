@@ -14,8 +14,8 @@ namespace FlintEngine
 
     public:
         constexpr UTF8Char(char32_t value = 0);
-        constexpr UTF8Char& operator=(const UTF8Char&) & = default;
-        constexpr auto operator<=>(const UTF8Char&) const noexcept = default;
+        constexpr UTF8Char& operator = (const UTF8Char&) & = default;
+        constexpr auto operator <=> (const UTF8Char&) const noexcept = default;
 
         constexpr char32_t Value() const noexcept
         {

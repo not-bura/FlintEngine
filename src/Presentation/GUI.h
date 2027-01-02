@@ -20,7 +20,7 @@ namespace FlintEngine
     {
     public:
         Window(const Window&) = delete;
-        Window& operator=(const Window&) = delete;
+        Window& operator = (const Window&) = delete;
 
         si4 Run(const FlintStd::function<void()>& onFrame);
 

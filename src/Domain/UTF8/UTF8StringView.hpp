@@ -2,13 +2,13 @@
 
 namespace FlintEngine
 {
-    constexpr UTF8StringView::Iterator& UTF8StringView::Iterator::operator++()
+    constexpr UTF8StringView::Iterator& UTF8StringView::Iterator::operator ++ ()
     {
         m_current += (**this).GetSize();
         return *this;
     }
 
-    constexpr UTF8StringView::Iterator UTF8StringView::Iterator::operator++(int)
+    constexpr UTF8StringView::Iterator UTF8StringView::Iterator::operator ++ (int)
     {
         auto _previous = *this;
         ++*this;
@@ -44,7 +44,7 @@ namespace FlintEngine
         return _offset;
     }
 
-    constexpr UTF8Char UTF8StringView::operator[](::size index) const
+    constexpr UTF8Char UTF8StringView::operator [] (::size index) const
     {
         const auto _offset = ByteOffset(index);
         return UTF8Char::Decode(m_pointer + _offset, m_length - _offset);

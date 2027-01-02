@@ -136,17 +136,17 @@ namespace FlintEngine
         }
 
         Array(const Array&) = delete;
-        Array& operator=(const Array&) = delete;
+        Array& operator = (const Array&) = delete;
 
         Array(Array&&) noexcept = default;
-        Array& operator=(Array&&) noexcept = default;
+        Array& operator = (Array&&) noexcept = default;
 
         static Array Empty(AllocatorTraits<A> allocator = {}) noexcept
         {
             return Array(0, allocator);
         }
 
-        ::size Length() const noexcept
+        constexpr ::size Length() const noexcept
         {
             return this->size();
         }

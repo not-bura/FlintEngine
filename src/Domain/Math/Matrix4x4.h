@@ -50,7 +50,7 @@ namespace FlintEngine
         static Matrix4x4 RotationY(float radians) noexcept;
         static Matrix4x4 RotationZ(float radians) noexcept;
 
-        constexpr Matrix4x4 operator*(const Matrix4x4& rhs) const noexcept
+        constexpr Matrix4x4 operator * (const Matrix4x4& rhs) const noexcept
         {
             if (!FlintStd::is_constant_evaluated())
             {

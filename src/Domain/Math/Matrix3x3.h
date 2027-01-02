@@ -39,7 +39,7 @@ namespace FlintEngine
             return { { _c, _s, 0, -_s, _c, 0, 0, 0, 1 } };
         }
 
-        constexpr Matrix3x3 operator*(const Matrix3x3& rhs) const noexcept
+        constexpr Matrix3x3 operator * (const Matrix3x3& rhs) const noexcept
         {
             Matrix3x3 _result;
             const auto& _b = rhs.values;

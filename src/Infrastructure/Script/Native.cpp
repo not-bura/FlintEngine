@@ -46,10 +46,10 @@ struct Wide
     __m256 lanes;
     Wide(float x) : lanes(_mm256_set1_ps(x)) {}
     Wide(__m256 x) : lanes(x) {}
-    Wide operator+(Wide b) const { return _mm256_add_ps(lanes,b.lanes); }
-    Wide operator-(Wide b) const { return _mm256_sub_ps(lanes,b.lanes); }
-    Wide operator*(Wide b) const { return _mm256_mul_ps(lanes,b.lanes); }
-    Wide operator/(Wide b) const { return _mm256_div_ps(lanes,b.lanes); }
+    Wide operator + (Wide b) const { return _mm256_add_ps(lanes,b.lanes); }
+    Wide operator - (Wide b) const { return _mm256_sub_ps(lanes,b.lanes); }
+    Wide operator * (Wide b) const { return _mm256_mul_ps(lanes,b.lanes); }
+    Wide operator / (Wide b) const { return _mm256_div_ps(lanes,b.lanes); }
 };
 #endif
 )cpp";

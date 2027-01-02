@@ -21,7 +21,7 @@ namespace FlintEngine
         static Path FromNative(const UTF8String&) = delete;
 #endif
         static Path FromUTF8(const UTF8Text& text);
-        bool operator==(const Path&) const = default;
+        bool operator == (const Path&) const = default;
         bool Empty() const noexcept
         {
             return m_value.empty();

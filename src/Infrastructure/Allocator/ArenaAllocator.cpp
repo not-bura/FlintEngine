@@ -31,11 +31,6 @@ namespace FlintEngine
     {
     }
 
-    ::size ArenaAllocator::Used() const noexcept
-    {
-        return m_used;
-    }
-
     void ArenaAllocator::Reset() noexcept
     {
         m_used = 0;

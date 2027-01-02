@@ -67,7 +67,10 @@ namespace FlintEngine::Editor
         const UTF8Text& CachedSnapshot() const&& = delete;
         UTF8Text Snapshot() const;
         static SceneSession Restore(const UTF8Text& data);
-        const FlintEngine::List<SceneObject>& Objects() const;
+        const FlintEngine::List<SceneObject>& Objects() const
+        {
+            return m_objects.Read();
+        }
         const Runtime::SceneObjects& Source() const
         {
             return m_objects;

@@ -158,7 +158,7 @@ namespace FlintEngine::Presentation
     public:
         AndroidRenderer() = default;
         AndroidRenderer(const AndroidRenderer&) = delete;
-        AndroidRenderer& operator=(const AndroidRenderer&) = delete;
+        AndroidRenderer& operator = (const AndroidRenderer&) = delete;
 
         ~AndroidRenderer()
         {

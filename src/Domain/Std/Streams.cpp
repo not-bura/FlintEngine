@@ -2,19 +2,19 @@
 
 namespace FlintEngine
 {
-    std::ostream& operator<<(std::ostream& output, UTF8Char value)
+    std::ostream& operator << (std::ostream& output, UTF8Char value)
     {
         char _bytes[4]{};
         const auto _width = value.Encode(_bytes);
         return output.write(_bytes, _width);
     }
 
-    std::ostream& operator<<(std::ostream& output, UTF8StringView value)
+    std::ostream& operator << (std::ostream& output, UTF8StringView value)
     {
         return output << std::string_view(value.data(), value.size());
     }
 
-    std::istream& operator>>(std::istream& input, UTF8String& value)
+    std::istream& operator >> (std::istream& input, UTF8String& value)
     {
         std::string _token;
         if (input >> _token)
@@ -41,12 +41,12 @@ namespace FlintStd
         return { value };
     }
 
-    ostream& operator<<(ostream& output, QuotedString field)
+    ostream& operator << (ostream& output, QuotedString field)
     {
         return output << quoted(field.value.View());
     }
 
-    istream& operator>>(istream& input, QuotedString field)
+    istream& operator >> (istream& input, QuotedString field)
     {
         std::string _token;
         if (input >> std::quoted(_token))

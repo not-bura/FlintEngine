@@ -117,7 +117,7 @@ namespace FlintEngine::Script
         }
 
         Function(const Function&) = default;
-        Function& operator=(const Function&) = default;
+        Function& operator = (const Function&) = default;
 
     private:
         sf4 (*m_native)(sf4, const Context&, ui4&, ui4) = nullptr;

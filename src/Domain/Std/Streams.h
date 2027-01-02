@@ -34,9 +34,9 @@ namespace FlintStd
 
 namespace FlintEngine
 {
-    std::ostream& operator<<(std::ostream& output, UTF8Char value);
-    std::ostream& operator<<(std::ostream& output, UTF8StringView value);
-    std::istream& operator>>(std::istream& input, UTF8String& value);
+    std::ostream& operator << (std::ostream& output, UTF8Char value);
+    std::ostream& operator << (std::ostream& output, UTF8StringView value);
+    std::istream& operator >> (std::istream& input, UTF8String& value);
 }
 
 namespace FlintStd
@@ -53,6 +53,6 @@ namespace FlintStd
     };
 
     QuotedString quoted(FlintEngine::UTF8String& value);
-    ostream& operator<<(ostream& output, QuotedString field);
-    istream& operator>>(istream& input, QuotedString field);
+    ostream& operator << (ostream& output, QuotedString field);
+    istream& operator >> (istream& input, QuotedString field);
 }

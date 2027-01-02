@@ -605,13 +605,13 @@ namespace FlintEngine::Script
             VirtualFree(code, 0, MEM_RELEASE);
         }
         Image(const Image&) = delete;
-        Image& operator=(const Image&) = delete;
+        Image& operator = (const Image&) = delete;
     };
     JITFunction::JITFunction(const Function& source)
         : m_image(FlintStd::make_shared<Image>(source))
     {
     }
-    sf4 JITFunction::operator()(sf4 argument, Context context) const
+    sf4 JITFunction::operator () (sf4 argument, Context context) const
     {
         using Entry = ui4 (*)(Frame*, ui4, const sf4*, sf4*);
         m_image->required.Check(context);

@@ -36,15 +36,15 @@ namespace FlintEngine
             {
             }
 
-            constexpr UTF8Char operator*() const
+            constexpr UTF8Char operator * () const
             {
                 return UTF8Char::Decode(m_current, m_end - m_current);
             }
 
-            constexpr Iterator& operator++();
-            constexpr Iterator operator++(int);
+            constexpr Iterator& operator ++ ();
+            constexpr Iterator operator ++ (int);
 
-            constexpr bool operator==(const Iterator&) const noexcept = default;
+            constexpr bool operator == (const Iterator&) const noexcept = default;
         };
 
         static constexpr ::size NPOS = static_cast<::size>(-1);
@@ -58,8 +58,14 @@ namespace FlintEngine
             : UTF8StringView(source, std::char_traits<char>::length(source))
         {
         }
-        UTF8StringView(const char8_t* source, ::size length) noexcept;
-        UTF8StringView(const char8_t* source) noexcept;
+        UTF8StringView(const char8_t* source, ::size length) noexcept
+            : UTF8StringView(reinterpret_cast<const char*>(source), length)
+        {
+        }
+        UTF8StringView(const char8_t* source) noexcept
+            : UTF8StringView(reinterpret_cast<const char*>(source))
+        {
+        }
 
         constexpr const char* data() const noexcept
         {
@@ -88,7 +94,7 @@ namespace FlintEngine
         constexpr UTF8Byte ByteAt(::size offset) const;
         constexpr ::size Length() const;
         constexpr ::size ByteOffset(::size index) const;
-        constexpr UTF8Char operator[](::size index) const;
+        constexpr UTF8Char operator [] (::size index) const;
         constexpr UTF8Char front() const
         {
             return *begin();
@@ -132,12 +138,12 @@ namespace FlintEngine
         constexpr ::size find_last_not_of(UTF8Char value) const noexcept;
     };
 
-    constexpr bool operator==(UTF8StringView left, UTF8StringView right) noexcept
+    constexpr bool operator == (UTF8StringView left, UTF8StringView right) noexcept
     {
         return left.size() == right.size() && !left.Compare(right);
     }
 
-    constexpr auto operator<=>(UTF8StringView left, UTF8StringView right) noexcept
+    constexpr auto operator <=> (UTF8StringView left, UTF8StringView right) noexcept
     {
         return left.Compare(right) <=> 0;
     }

@@ -60,7 +60,6 @@ add_library(FlintDomain STATIC
     src/Domain/Math/Vector2.cpp
     src/Domain/Math/Vector3.cpp
     src/Domain/Math/Vector4.cpp
-    src/Domain/UTF8/UTF8Memory.cpp
 )
 flint_headers(FlintDomain Domain)
 target_link_libraries(FlintDomain PUBLIC FlintCore)

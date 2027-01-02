@@ -8,6 +8,10 @@
 
 using FlintEngine::Span;
 
+static_assert(FlintEngine::List<int>().empty());
+static_assert(FlintEngine::List<int>().data() == nullptr);
+static_assert(FlintEngine::List<int>().Capacity() == 0);
+
 namespace FlintEngine
 {
     struct AllocationCounter

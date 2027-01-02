@@ -24,15 +24,21 @@ namespace FlintEngine::IO
         {
             throw FlintStd::runtime_error("Choose a new project folder");
         }
+
         GUID _guid{};
         wchar_t _id[39]{};
         if (FAILED(CoCreateGuid(&_guid)) || !StringFromGUID2(_guid, _id, 39))
         {
             throw FlintStd::runtime_error("Cannot create world ID");
         }
+
         const auto _name = path.Stem();
         std::ostringstream _manifest;
-        _manifest << "format = 1\n\nProject:\n    name = " << std::quoted(FlintStd::NativeString(_name.View())) << '\n';
+        _manifest
+            << "format = 1\n\nProject:\n    name = "
+            << std::quoted(FlintStd::NativeString(_name.View()))
+            << '\n';
+
         const UTF8Text _project(FlintStd::FromNativeString(_manifest.str()));
         Runtime::WorldDocument::Parse(_project).children.front().Text("name");
         Runtime::WorldDocument _document;

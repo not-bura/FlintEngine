@@ -34,7 +34,7 @@ namespace FlintStd
 
 template <> struct std::hash<FlintEngine::UTF8StringView>
 {
-    ::size operator()(FlintEngine::UTF8StringView text) const noexcept
+    ::size operator () (FlintEngine::UTF8StringView text) const noexcept
     {
         return std::hash<std::string_view>{}({ text.data(), text.size() });
     }

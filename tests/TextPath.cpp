@@ -12,6 +12,14 @@
 
 using namespace FlintEngine;
 
+static_assert(UTF8String().empty() && UTF8String().ByteLength() == 0);
+static_assert(*UTF8String().data() == u8'\0');
+static_assert(UTF8Text().Empty());
+static_assert([] {
+    constexpr UTF8Memory TEXT(u8"あ");
+    return TEXT.end() - TEXT.begin() == 3;
+}());
+
 static_assert(FlintStd::same_as<UTF8String::value_type, UTF8Char>);
 static_assert(FlintStd::same_as<decltype(UTF8String().data()), UTF8Byte*>);
 static_assert(FlintStd::same_as<decltype(UTF8String()[0]), UTF8Char>);

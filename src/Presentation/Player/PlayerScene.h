@@ -178,7 +178,7 @@ namespace FlintEngine::Presentation
         }
 
         PlayerScene(const PlayerScene&) = delete;
-        PlayerScene& operator=(const PlayerScene&) = delete;
+        PlayerScene& operator = (const PlayerScene&) = delete;
 
         PlayerFrame& Frame(si4 width, si4 height, sf4 seconds)
         {

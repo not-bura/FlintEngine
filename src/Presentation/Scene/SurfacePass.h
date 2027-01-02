@@ -42,7 +42,7 @@ namespace FlintEngine::Presentation
         SurfacePass(RenderContext& context, const Camera3D& camera, RenderPipeline::Pass3D lights,
                     const SceneView& scene, const Runtime::SceneProgram& program, RenderPipeline& target);
         SurfacePass(const SurfacePass&) = delete;
-        SurfacePass& operator=(const SurfacePass&) = delete;
+        SurfacePass& operator = (const SurfacePass&) = delete;
 
         void Configure(Span<const sf4> values);
     };

@@ -23,7 +23,7 @@ namespace FlintEngine::RenderGraph
         ui4 height = 0;
         ui4 divisor = 1;
 
-        constexpr bool operator==(const TargetSize&) const = default;
+        constexpr bool operator == (const TargetSize&) const = default;
 
         constexpr bool IsValid() const noexcept
         {

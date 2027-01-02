@@ -60,7 +60,7 @@ namespace FlintEngine::Editor
                        FlintStd::function<void(const UTF8Text&)> error);
         ~VulkanViewport();
         VulkanViewport(const VulkanViewport&) = delete;
-        VulkanViewport& operator=(const VulkanViewport&) = delete;
+        VulkanViewport& operator = (const VulkanViewport&) = delete;
         void Sync(UI::Rect bounds, const SceneSession& scene, ScenePlayback& playback,
                   FlintStd::shared_ptr<const UI::Definition> view = {});
         void Tick(float seconds);

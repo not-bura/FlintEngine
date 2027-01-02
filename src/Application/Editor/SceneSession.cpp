@@ -70,11 +70,6 @@ namespace FlintEngine::Editor
         return _result;
     }
 
-    const FlintEngine::List<SceneObject>& SceneSession::Objects() const
-    {
-        return m_objects.Read();
-    }
-
     const SceneObject& SceneSession::Selected() const
     {
         return Objects().at(m_selected);

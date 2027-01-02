@@ -23,14 +23,14 @@ namespace FlintEngine::UI
     struct Index
     {
         ui4 value = ~ui4(0);
-        bool operator==(const Index&) const = default;
+        bool operator == (const Index&) const = default;
     };
 
     struct ElementHandle
     {
         Index index;
         ui8 generation = 0;
-        bool operator==(const ElementHandle&) const = default;
+        bool operator == (const ElementHandle&) const = default;
     };
 
     struct StringId
@@ -196,7 +196,7 @@ namespace FlintEngine::UI
     public:
         explicit Tree(FlintStd::shared_ptr<const Definition> source);
         Tree(const Tree&) = delete;
-        Tree& operator=(const Tree&) = delete;
+        Tree& operator = (const Tree&) = delete;
 
         ElementHandle Handle(Index index) const;
         State* Resolve(ElementHandle handle);

@@ -10,19 +10,28 @@ namespace FlintEngine
         UTF8String m_bytes;
 
     public:
-        UTF8Text() = default;
+        constexpr UTF8Text() = default;
         explicit UTF8Text(UTF8String bytes);
-        auto operator<=>(const UTF8Text&) const = default;
-        bool operator==(const UTF8Text&) const = default;
+        auto operator <=> (const UTF8Text&) const = default;
+        bool operator == (const UTF8Text&) const = default;
 
-        bool operator==(UTF8StringView text) const noexcept;
+        bool operator == (UTF8StringView text) const noexcept
+        {
+            return View() == text;
+        }
 
-        bool Empty() const noexcept;
+        constexpr bool Empty() const noexcept
+        {
+            return m_bytes.empty();
+        }
 
-        UTF8StringView View() const& noexcept;
+        UTF8StringView View() const& noexcept
+        {
+            return m_bytes;
+        }
 
         UTF8StringView View() const&& = delete;
 
-        UTF8Text operator+(const UTF8Text& other) const;
+        UTF8Text operator + (const UTF8Text& other) const;
     };
 }

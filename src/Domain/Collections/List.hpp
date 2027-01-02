@@ -52,9 +52,9 @@ namespace FlintEngine
 
     public:
         using value_type = T;
-        List() noexcept = default;
+        constexpr List() noexcept = default;
 
-        explicit List(Traits allocator) noexcept
+        constexpr explicit List(Traits allocator) noexcept
             : m_allocator(allocator)
         {
         }
@@ -70,25 +70,25 @@ namespace FlintEngine
             _result.resize(count);
             return _result;
         }
-        static List Empty(Traits allocator = {}) noexcept
+        static constexpr List Empty(Traits allocator = {}) noexcept
         {
             return List(allocator);
         }
 
-        T* Pointer() noexcept
+        constexpr T* Pointer() noexcept
         {
             return m_buffer;
         }
-        const T* Pointer() const noexcept
+        constexpr const T* Pointer() const noexcept
         {
             return m_buffer;
         }
 
-        ::size Count() const noexcept
+        constexpr ::size Count() const noexcept
         {
             return size();
         }
-        ::size Capacity() const noexcept
+        constexpr ::size Capacity() const noexcept
         {
             return capacity();
         }
@@ -150,7 +150,7 @@ namespace FlintEngine
             return *this;
         }
 
-        ~List()
+        constexpr ~List()
         {
             clear();
             if (m_buffer)
@@ -167,63 +167,63 @@ namespace FlintEngine
             std::swap(m_capacity, other.m_capacity);
         }
 
-        T* data() noexcept
+        constexpr T* data() noexcept
         {
             return m_buffer;
         }
-        const T* data() const noexcept
-        {
-            return m_buffer;
-        }
-
-        T* begin() noexcept
-        {
-            return m_buffer;
-        }
-        const T* begin() const noexcept
+        constexpr const T* data() const noexcept
         {
             return m_buffer;
         }
 
-        T* end() noexcept
+        constexpr T* begin() noexcept
+        {
+            return m_buffer;
+        }
+        constexpr const T* begin() const noexcept
+        {
+            return m_buffer;
+        }
+
+        constexpr T* end() noexcept
         {
             return m_buffer + m_size;
         }
-        const T* end() const noexcept
+        constexpr const T* end() const noexcept
         {
             return m_buffer + m_size;
         }
 
-        auto rbegin() const noexcept
+        constexpr auto rbegin() const noexcept
         {
             return std::make_reverse_iterator(end());
         }
-        auto rend() const noexcept
+        constexpr auto rend() const noexcept
         {
             return std::make_reverse_iterator(begin());
         }
 
-        ::size size() const noexcept
+        constexpr ::size size() const noexcept
         {
             return m_size;
         }
-        ::size capacity() const noexcept
+        constexpr ::size capacity() const noexcept
         {
             return m_capacity;
         }
-        bool empty() const noexcept
+        constexpr bool empty() const noexcept
         {
             return !m_size;
         }
-        T& operator [] (::size index) noexcept
+        constexpr T& operator [] (::size index) noexcept
         {
             return m_buffer[index];
         }
-        const T& operator [] (::size index) const noexcept
+        constexpr const T& operator [] (::size index) const noexcept
         {
             return m_buffer[index];
         }
-        const T& at(::size index) const
+        constexpr const T& at(::size index) const
         {
             if (index >= m_size)
             {
@@ -231,35 +231,35 @@ namespace FlintEngine
             }
             return m_buffer[index];
         }
-        T& at(::size index)
+        constexpr T& at(::size index)
         {
             return const_cast<T&>(std::as_const(*this).at(index));
         }
 
-        T& front() noexcept
+        constexpr T& front() noexcept
         {
             return *m_buffer;
         }
-        const T& front() const noexcept
+        constexpr const T& front() const noexcept
         {
             return *m_buffer;
         }
 
-        T& back() noexcept
+        constexpr T& back() noexcept
         {
             return m_buffer[m_size - 1];
         }
-        const T& back() const noexcept
+        constexpr const T& back() const noexcept
         {
             return m_buffer[m_size - 1];
         }
 
-        bool operator == (const List& other) const
+        constexpr bool operator == (const List& other) const
         {
             return size() == other.size() && std::equal(begin(), end(), other.begin());
         }
 
-        void clear() noexcept
+        constexpr void clear() noexcept
         {
             std::destroy_n(m_buffer, m_size);
             m_size = 0;

@@ -75,95 +75,12 @@ namespace FlintEngine
         resize(length, value);
     }
 
-    const char* UTF8String::Bytes() const noexcept
-    {
-        return reinterpret_cast<const char*>(data());
-    }
-
-    char* UTF8String::Bytes() noexcept
-    {
-        return reinterpret_cast<char*>(data());
-    }
-
-    const char* UTF8String::c_str() const noexcept
-    {
-        return Bytes();
-    }
-
-    ::size UTF8String::size() const noexcept
-    {
-        return m_bytes.empty() ? 0 : m_bytes.size() - 1;
-    }
-
-    bool UTF8String::empty() const noexcept
-    {
-        return !size();
-    }
-
-    UTF8Byte* UTF8String::data() noexcept
-    {
-        return m_bytes.empty() ? &m_zero : m_bytes.data();
-    }
-    const UTF8Byte* UTF8String::data() const noexcept
-    {
-        return m_bytes.empty() ? &m_zero : m_bytes.data();
-    }
-    UTF8StringView::Iterator UTF8String::begin() const noexcept
-    {
-        return View().begin();
-    }
-    UTF8StringView::Iterator UTF8String::end() const noexcept
-    {
-        return View().end();
-    }
-    ::size UTF8String::Length() const
-    {
-        return View().Length();
-    }
-    ::size UTF8String::ByteLength() const noexcept
-    {
-        return size();
-    }
-    UTF8Byte& UTF8String::ByteAt(::size offset)
-    {
-        if (offset >= size())
-        {
-            throw std::out_of_range("UTF-8 byte offset");
-        }
-        return m_bytes[offset];
-    }
-    UTF8Byte UTF8String::ByteAt(::size offset) const
-    {
-        return View().ByteAt(offset);
-    }
-    UTF8Char UTF8String::operator[](::size index) const
-    {
-        return View()[index];
-    }
-    UTF8Char UTF8String::front() const
-    {
-        return View().front();
-    }
-    UTF8Char UTF8String::back() const
-    {
-        return View().back();
-    }
     void UTF8String::Set(::size index, UTF8Char value)
     {
         const auto _at = View().ByteOffset(index);
         const auto _width = UTF8Char::Decode(Bytes() + _at, size() - _at).GetSize();
         char _bytes[4]{};
         Replace(_at, _width, { _bytes, value.Encode(_bytes) });
-    }
-
-    UTF8StringView UTF8String::View() const noexcept
-    {
-        return { Bytes(), size() };
-    }
-
-    UTF8String::operator UTF8StringView() const noexcept
-    {
-        return View();
     }
 
     void UTF8String::reserve(::size length)
@@ -231,12 +148,12 @@ namespace FlintEngine
         return append(value.substr(offset, count));
     }
 
-    UTF8String& UTF8String::operator+=(UTF8StringView value)
+    UTF8String& UTF8String::operator += (UTF8StringView value)
     {
         return append(value);
     }
 
-    UTF8String& UTF8String::operator+=(UTF8Char value)
+    UTF8String& UTF8String::operator += (UTF8Char value)
     {
         push_back(value);
         return *this;
@@ -267,19 +184,14 @@ namespace FlintEngine
         return UTF8String(View().substr(offset, length));
     }
 
-    int UTF8String::compare(::size offset, ::size length, UTF8StringView text) const
-    {
-        return View().substr(offset, length).Compare(text);
-    }
-
-    UTF8String operator+(UTF8StringView left, UTF8StringView right)
+    UTF8String operator + (UTF8StringView left, UTF8StringView right)
     {
         UTF8String _result(left);
         _result += right;
         return _result;
     }
 
-    UTF8String operator+(UTF8StringView left, UTF8Char right)
+    UTF8String operator + (UTF8StringView left, UTF8Char right)
     {
         UTF8String _result(left);
         _result.push_back(right);

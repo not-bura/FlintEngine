@@ -20,9 +20,9 @@ namespace FlintEngine
             : value(FlintStd::move(text))
         {
         }
-        auto operator<=>(const EntityId&) const = default;
-        bool operator==(const EntityId&) const = default;
-        bool operator==(UTF8StringView text) const
+        auto operator <=> (const EntityId&) const = default;
+        bool operator == (const EntityId&) const = default;
+        bool operator == (UTF8StringView text) const
         {
             return value == text;
         }
